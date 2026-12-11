@@ -1,0 +1,451 @@
+- generic [active] [ref=e1]:
+  - link "Saltar para o conteúdo" [ref=e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=e3]:
+    - strong [ref=e5]: Protótipo com dados sintéticos.
+    - generic [ref=e6]: Clientes, NIF, pessoas, valores e documentos são fictícios. Nada é gravado.
+    - link "Índice de ecrãs" [ref=e7] [cursor=pointer]:
+      - /url: "#/"
+  - generic [ref=e9]:
+    - complementary "Navegação principal" [ref=e10]:
+      - generic [ref=e11]:
+        - link [ref=e12] [cursor=pointer]:
+          - /url: "#/s03-dashboard"
+          - img "Razão Dinâmica, ir para o painel" [ref=e13]
+        - button "Fechar menu" [ref=e14] [cursor=pointer]
+      - button "Procurar ou ir para Ctrl K" [ref=e17] [cursor=pointer]:
+        - text: Procurar ou ir para
+        - generic [ref=e20]: Ctrl K
+      - navigation [ref=e21]:
+        - generic [ref=e22]:
+          - generic [ref=e23]: Operação fiscal
+          - list "Operação fiscal" [ref=e24]:
+            - listitem [ref=e25]:
+              - link "Painel" [ref=e26] [cursor=pointer]:
+                - /url: "#/s03-dashboard"
+            - listitem [ref=e29]:
+              - link "Mapa mensal 10 em atraso" [ref=e30] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal"
+                - text: Mapa mensal
+                - generic "10 em atraso" [ref=e33]: "10"
+            - listitem [ref=e34]:
+              - link "Calendário fiscal" [ref=e35] [cursor=pointer]:
+                - /url: "#/s10-calendario-fiscal"
+            - listitem [ref=e38]:
+              - link "Tarefas" [ref=e39] [cursor=pointer]:
+                - /url: "#/s11-tarefas-lista"
+            - listitem [ref=e42]:
+              - link "Fecho mensal" [ref=e43] [cursor=pointer]:
+                - /url: "#/s14-fecho-mensal"
+        - generic [ref=e46]:
+          - generic [ref=e47]: Clientes e documentos
+          - list "Clientes e documentos" [ref=e48]:
+            - listitem [ref=e49]:
+              - link "Clientes" [ref=e50] [cursor=pointer]:
+                - /url: "#/s04-clientes"
+            - listitem [ref=e53]:
+              - link "Cofre de acessos" [ref=e54] [cursor=pointer]:
+                - /url: "#/s07-cofre-acessos"
+            - listitem [ref=e57]:
+              - link "Gestão documental" [ref=e58] [cursor=pointer]:
+                - /url: "#/s17-documentos"
+            - listitem [ref=e61]:
+              - link "Pedidos de documentos 15" [ref=e62] [cursor=pointer]:
+                - /url: "#/s18-pedidos-documentos"
+                - text: Pedidos de documentos
+                - generic [ref=e65]: "15"
+            - listitem [ref=e66]:
+              - link "Leads" [ref=e67] [cursor=pointer]:
+                - /url: "#/s21-leads"
+        - generic [ref=e70]:
+          - generic [ref=e71]: Financeiro
+          - list "Financeiro" [ref=e72]:
+            - listitem [ref=e73]:
+              - link "Contratos e avenças" [ref=e74] [cursor=pointer]:
+                - /url: "#/s15-contratos"
+            - listitem [ref=e77]:
+              - link "Honorários e cobranças" [ref=e78] [cursor=pointer]:
+                - /url: "#/s16-honorarios"
+            - listitem [ref=e81]:
+              - link "Registo de horas" [ref=e82] [cursor=pointer]:
+                - /url: "#/s19-registo-horas"
+            - listitem [ref=e85]:
+              - link "Rentabilidade" [ref=e86] [cursor=pointer]:
+                - /url: "#/s20-rentabilidade"
+        - generic [ref=e89]:
+          - generic [ref=e90]: Equipa e administração
+          - list "Equipa e administração" [ref=e91]:
+            - listitem [ref=e92]:
+              - link "Equipa" [ref=e93] [cursor=pointer]:
+                - /url: "#/s22-equipa"
+            - listitem [ref=e96]:
+              - link "Permissões" [ref=e97] [cursor=pointer]:
+                - /url: "#/s23-permissoes"
+            - listitem [ref=e100]:
+              - link "Relatórios" [ref=e101] [cursor=pointer]:
+                - /url: "#/s24-relatorios"
+            - listitem [ref=e104]:
+              - link "Auditoria" [ref=e105] [cursor=pointer]:
+                - /url: "#/s25-auditoria"
+            - listitem [ref=e108]:
+              - link "Integrações" [ref=e109] [cursor=pointer]:
+                - /url: "#/s26-integracoes"
+            - listitem [ref=e112]:
+              - link "Configurações" [ref=e113] [cursor=pointer]:
+                - /url: "#/s27-configuracoes"
+      - generic [ref=e116]: Protótipo RD-01, dados de 09/12/2026 (sintéticos)
+    - generic [ref=e117]:
+      - banner [ref=e118]:
+        - button "Abrir menu" [ref=e119] [cursor=pointer]
+        - navigation "Localização" [ref=e122]:
+          - link "Razão Dinâmica" [ref=e123] [cursor=pointer]:
+            - /url: "#/s03-dashboard"
+          - generic [aria-hidden] [ref=e124]: /
+          - generic [ref=e125]: Mapa de navegação e correspondência S01 a S32
+        - generic [ref=e126]:
+          - generic [ref=e127]: Ver como
+          - combobox "Simular papel" [ref=e128]:
+            - option "Sócio/Gestor" [selected]
+            - option "Contabilista certificado"
+            - option "Técnico de contabilidade"
+            - option "Administrativo/Financeiro"
+            - option "Administrador"
+            - option "Auditor só leitura"
+        - button "Procurar (Ctrl K)" [ref=e129] [cursor=pointer]
+        - generic "Sessão de Helena Matos, utilizador fictício" [ref=e132]: HM
+      - main [ref=e133]:
+        - generic [ref=e135]:
+          - heading "Mapa de navegação" [level=1] [ref=e136]
+          - generic [ref=e137]: "Quatro grupos no menu do gabinete, portal separado, correspondência das 32 telas originais com o mockup. Estado: Proposto."
+        - generic [ref=e138]:
+          - heading "Percursos principais" [level=2] [ref=e140]
+          - list [ref=e142]:
+            - listitem [ref=e143]:
+              - strong [ref=e144]: Atenção do dia
+              - generic [ref=e145]:
+                - link "Painel" [ref=e146] [cursor=pointer]:
+                  - /url: "#/s03-dashboard"
+                - link "Mapa mensal (atrasos)" [ref=e150] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=at"
+                - link "Detalhe da obrigação" [ref=e154] [cursor=pointer]:
+                  - /url: "#/s09-detalhe-obrigacao?c=C002&o=ivad"
+            - listitem [ref=e155]:
+              - strong [ref=e156]: Encontrar um cliente
+              - generic [ref=e157]:
+                - link "Lista" [ref=e158] [cursor=pointer]:
+                  - /url: "#/s04-clientes"
+                - link "Ficha" [ref=e162] [cursor=pointer]:
+                  - /url: "#/s06-ficha-cliente?id=C002"
+                - link "Documentos" [ref=e166] [cursor=pointer]:
+                  - /url: "#/s17-documentos"
+            - listitem [ref=e167]:
+              - strong [ref=e168]: Trabalho da equipa
+              - generic [ref=e169]:
+                - link "Tarefas" [ref=e170] [cursor=pointer]:
+                  - /url: "#/s11-tarefas-lista"
+                - link "Kanban" [ref=e174] [cursor=pointer]:
+                  - /url: "#/s12-tarefas-kanban"
+                - link "Detalhe" [ref=e178] [cursor=pointer]:
+                  - /url: "#/s13-detalhe-tarefa?id=T01"
+            - listitem [ref=e179]:
+              - strong [ref=e180]: Cliente externo
+              - generic [ref=e181]:
+                - link "Portal" [ref=e182] [cursor=pointer]:
+                  - /url: "#/s28-portal-dashboard"
+                - link "Pedido" [ref=e186] [cursor=pointer]:
+                  - /url: "#/s29-portal-documentos"
+                - link "Entrega" [ref=e190] [cursor=pointer]:
+                  - /url: "#/s29-portal-documentos"
+        - generic [ref=e191]:
+          - generic [ref=e192]:
+            - heading "Operação fiscal" [level=2] [ref=e194]
+            - paragraph [ref=e195]: O que exige ação este mês
+            - region "Operação fiscal" [ref=e196]:
+              - table [ref=e197]:
+                - rowgroup [ref=e198]:
+                  - row [ref=e199]:
+                    - columnheader "ID" [ref=e200]
+                    - columnheader "Ecrã" [ref=e201]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e202]
+                - rowgroup [ref=e203]:
+                  - row [ref=e204]:
+                    - cell [ref=e205]:
+                      - strong [ref=e206]: S03
+                    - cell [ref=e207]:
+                      - link "Painel" [ref=e208] [cursor=pointer]:
+                        - /url: "#/s03-dashboard"
+                    - cell "Mantido. Indicadores ligam ao mapa, pedidos e honorários já filtrados." [ref=e209]
+                  - row [ref=e210]:
+                    - cell [ref=e211]:
+                      - strong [ref=e212]: S08
+                    - cell [ref=e213]:
+                      - link "Mapa mensal" [ref=e214] [cursor=pointer]:
+                        - /url: "#/s08-mapa-mensal"
+                    - cell "Mantido. Mês e filtros ficam guardados ao navegar." [ref=e215]
+                  - row [ref=e216]:
+                    - cell [ref=e217]:
+                      - strong [ref=e218]: S09
+                    - cell [ref=e219]:
+                      - link "Detalhe da obrigação" [ref=e220] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao"
+                    - cell "Aberto a partir de uma célula; «Voltar ao mapa» repõe mês e filtros." [ref=e221]
+                  - row [ref=e222]:
+                    - cell [ref=e223]:
+                      - strong [ref=e224]: S10
+                    - cell [ref=e225]:
+                      - link "Calendário fiscal" [ref=e226] [cursor=pointer]:
+                        - /url: "#/s10-calendario-fiscal"
+                    - cell "Mantido." [ref=e227]
+                  - row [ref=e228]:
+                    - cell [ref=e229]:
+                      - strong [ref=e230]: S11
+                    - cell [ref=e231]:
+                      - link "Tarefas (lista)" [ref=e232] [cursor=pointer]:
+                        - /url: "#/s11-tarefas-lista"
+                    - 'cell "Mesmo item de menu que S12: alternância Lista e Quadro." [ref=e233]'
+                  - row [ref=e234]:
+                    - cell [ref=e235]:
+                      - strong [ref=e236]: S12
+                    - cell [ref=e237]:
+                      - link "Tarefas (Kanban)" [ref=e238] [cursor=pointer]:
+                        - /url: "#/s12-tarefas-kanban"
+                    - cell "Vista alternativa de S11." [ref=e239]
+                  - row [ref=e240]:
+                    - cell [ref=e241]:
+                      - strong [ref=e242]: S13
+                    - cell [ref=e243]:
+                      - link "Detalhe de tarefa" [ref=e244] [cursor=pointer]:
+                        - /url: "#/s13-detalhe-tarefa"
+                    - cell "Aberto a partir de S11 ou S12." [ref=e245]
+                  - row [ref=e246]:
+                    - cell [ref=e247]:
+                      - strong [ref=e248]: S14
+                    - cell [ref=e249]:
+                      - link "Fecho mensal" [ref=e250] [cursor=pointer]:
+                        - /url: "#/s14-fecho-mensal"
+                    - cell "Mantido; também acessível pelo separador do cliente." [ref=e251]
+          - generic [ref=e252]:
+            - heading "Clientes e documentos" [level=2] [ref=e254]
+            - paragraph [ref=e255]: Tudo o que pertence a um cliente
+            - region "Clientes e documentos" [ref=e256]:
+              - table [ref=e257]:
+                - rowgroup [ref=e258]:
+                  - row [ref=e259]:
+                    - columnheader "ID" [ref=e260]
+                    - columnheader "Ecrã" [ref=e261]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e262]
+                - rowgroup [ref=e263]:
+                  - row [ref=e264]:
+                    - cell [ref=e265]:
+                      - strong [ref=e266]: S04
+                    - cell [ref=e267]:
+                      - link "Lista de clientes" [ref=e268] [cursor=pointer]:
+                        - /url: "#/s04-clientes"
+                    - cell "Mantido. Porta de entrada para a ficha." [ref=e269]
+                  - row [ref=e270]:
+                    - cell [ref=e271]:
+                      - strong [ref=e272]: S05
+                    - cell [ref=e273]:
+                      - link "Novo cliente" [ref=e274] [cursor=pointer]:
+                        - /url: "#/s05-novo-cliente"
+                    - cell "Botão de S04 e destino de «Converter lead» em S21." [ref=e275]
+                  - row [ref=e276]:
+                    - cell [ref=e277]:
+                      - strong [ref=e278]: S06
+                    - cell [ref=e279]:
+                      - link "Ficha do cliente" [ref=e280] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C002"
+                    - cell "Os 13 separadores concentram S07 (Acessos), S14 (Fecho), S17 (Documentos), S18 (Pedidos), S15 e S16 (Contratos e Honorários) e S19 (Horas), filtrados por cliente." [ref=e281]
+                  - row [ref=e282]:
+                    - cell [ref=e283]:
+                      - strong [ref=e284]: S07
+                    - cell [ref=e285]:
+                      - link "Cofre de acessos" [ref=e286] [cursor=pointer]:
+                        - /url: "#/s07-cofre-acessos"
+                    - cell "Vista global no menu; vista por cliente no separador Acessos." [ref=e287]
+                  - row [ref=e288]:
+                    - cell [ref=e289]:
+                      - strong [ref=e290]: S17
+                    - cell [ref=e291]:
+                      - link "Gestão documental" [ref=e292] [cursor=pointer]:
+                        - /url: "#/s17-documentos"
+                    - cell "Vista global no menu; vista por cliente no separador Documentos." [ref=e293]
+                  - row [ref=e294]:
+                    - cell [ref=e295]:
+                      - strong [ref=e296]: S18
+                    - cell [ref=e297]:
+                      - link "Pedidos de documentos" [ref=e298] [cursor=pointer]:
+                        - /url: "#/s18-pedidos-documentos"
+                    - cell "Vista global no menu; atalho no Painel." [ref=e299]
+                  - row [ref=e300]:
+                    - cell [ref=e301]:
+                      - strong [ref=e302]: S21
+                    - cell [ref=e303]:
+                      - link "Leads" [ref=e304] [cursor=pointer]:
+                        - /url: "#/s21-leads"
+                    - cell "Mantido no grupo por ser a origem de novos clientes." [ref=e305]
+          - generic [ref=e306]:
+            - heading "Financeiro" [level=2] [ref=e308]
+            - paragraph [ref=e309]: Dinheiro e tempo
+            - region "Financeiro" [ref=e310]:
+              - table [ref=e311]:
+                - rowgroup [ref=e312]:
+                  - row [ref=e313]:
+                    - columnheader "ID" [ref=e314]
+                    - columnheader "Ecrã" [ref=e315]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e316]
+                - rowgroup [ref=e317]:
+                  - row [ref=e318]:
+                    - cell [ref=e319]:
+                      - strong [ref=e320]: S15
+                    - cell [ref=e321]:
+                      - link "Contratos e avenças" [ref=e322] [cursor=pointer]:
+                        - /url: "#/s15-contratos"
+                    - cell "Mantido." [ref=e323]
+                  - row [ref=e324]:
+                    - cell [ref=e325]:
+                      - strong [ref=e326]: S16
+                    - cell [ref=e327]:
+                      - link "Honorários e cobranças" [ref=e328] [cursor=pointer]:
+                        - /url: "#/s16-honorarios"
+                    - cell "Mantido. Aceita o filtro «vencidos» vindo do Painel." [ref=e329]
+                  - row [ref=e330]:
+                    - cell [ref=e331]:
+                      - strong [ref=e332]: S19
+                    - cell [ref=e333]:
+                      - link "Registo de horas" [ref=e334] [cursor=pointer]:
+                        - /url: "#/s19-registo-horas"
+                    - cell "Mantido; alimenta S20." [ref=e335]
+                  - row [ref=e336]:
+                    - cell [ref=e337]:
+                      - strong [ref=e338]: S20
+                    - cell [ref=e339]:
+                      - link "Rentabilidade" [ref=e340] [cursor=pointer]:
+                        - /url: "#/s20-rentabilidade"
+                    - cell "Mantido." [ref=e341]
+          - generic [ref=e342]:
+            - heading "Equipa e administração" [level=2] [ref=e344]
+            - paragraph [ref=e345]: Pessoas, regras e controlo
+            - region "Equipa e administração" [ref=e346]:
+              - table [ref=e347]:
+                - rowgroup [ref=e348]:
+                  - row [ref=e349]:
+                    - columnheader "ID" [ref=e350]
+                    - columnheader "Ecrã" [ref=e351]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e352]
+                - rowgroup [ref=e353]:
+                  - row [ref=e354]:
+                    - cell [ref=e355]:
+                      - strong [ref=e356]: S22
+                    - cell [ref=e357]:
+                      - link "Equipa e carga" [ref=e358] [cursor=pointer]:
+                        - /url: "#/s22-equipa"
+                    - cell "Mantido." [ref=e359]
+                  - row [ref=e360]:
+                    - cell [ref=e361]:
+                      - strong [ref=e362]: S23
+                    - cell [ref=e363]:
+                      - link "Permissões" [ref=e364] [cursor=pointer]:
+                        - /url: "#/s23-permissoes"
+                    - cell "Mantido." [ref=e365]
+                  - row [ref=e366]:
+                    - cell [ref=e367]:
+                      - strong [ref=e368]: S24
+                    - cell [ref=e369]:
+                      - link "Relatórios" [ref=e370] [cursor=pointer]:
+                        - /url: "#/s24-relatorios"
+                    - cell "Mantido." [ref=e371]
+                  - row [ref=e372]:
+                    - cell [ref=e373]:
+                      - strong [ref=e374]: S25
+                    - cell [ref=e375]:
+                      - link "Auditoria" [ref=e376] [cursor=pointer]:
+                        - /url: "#/s25-auditoria"
+                    - cell "Mantido." [ref=e377]
+                  - row [ref=e378]:
+                    - cell [ref=e379]:
+                      - strong [ref=e380]: S26
+                    - cell [ref=e381]:
+                      - link "Integrações" [ref=e382] [cursor=pointer]:
+                        - /url: "#/s26-integracoes"
+                    - cell "Antigo grupo «Sistema» fundido neste grupo." [ref=e383]
+                  - row [ref=e384]:
+                    - cell [ref=e385]:
+                      - strong [ref=e386]: S27
+                    - cell [ref=e387]:
+                      - link "Configurações e regras" [ref=e388] [cursor=pointer]:
+                        - /url: "#/s27-configuracoes"
+                    - 'cell "Inclui o motor de obrigações (separador «Regras»). Por validar: ecrã próprio (DR do inventário)." [ref=e389]'
+          - generic [ref=e390]:
+            - heading "Acesso (fora do menu)" [level=2] [ref=e392]
+            - paragraph [ref=e393]: Antes de entrar
+            - region "Acesso (fora do menu)" [ref=e394]:
+              - table [ref=e395]:
+                - rowgroup [ref=e396]:
+                  - row [ref=e397]:
+                    - columnheader "ID" [ref=e398]
+                    - columnheader "Ecrã" [ref=e399]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e400]
+                - rowgroup [ref=e401]:
+                  - row [ref=e402]:
+                    - cell [ref=e403]:
+                      - strong [ref=e404]: S01
+                    - cell [ref=e405]:
+                      - link "Iniciar sessão" [ref=e406] [cursor=pointer]:
+                        - /url: "#/s01-login"
+                    - cell "Mantido." [ref=e407]
+                  - row [ref=e408]:
+                    - cell [ref=e409]:
+                      - strong [ref=e410]: S02
+                    - cell [ref=e411]:
+                      - link "Recuperar acesso" [ref=e412] [cursor=pointer]:
+                        - /url: "#/s02-recuperacao-acesso"
+                    - cell "Mantido." [ref=e413]
+          - generic [ref=e414]:
+            - heading "Portal do cliente" [level=2] [ref=e416]
+            - paragraph [ref=e417]: Área própria, sem menu do gabinete
+            - region "Portal do cliente" [ref=e418]:
+              - table [ref=e419]:
+                - rowgroup [ref=e420]:
+                  - row [ref=e421]:
+                    - columnheader "ID" [ref=e422]
+                    - columnheader "Ecrã" [ref=e423]
+                    - columnheader "Onde ficou a funcionalidade" [ref=e424]
+                - rowgroup [ref=e425]:
+                  - row [ref=e426]:
+                    - cell [ref=e427]:
+                      - strong [ref=e428]: S28
+                    - cell [ref=e429]:
+                      - link "Início" [ref=e430] [cursor=pointer]:
+                        - /url: "#/s28-portal-dashboard"
+                    - 'cell "Linguagem simples: «O que precisamos de si»." [ref=e431]'
+                  - row [ref=e432]:
+                    - cell [ref=e433]:
+                      - strong [ref=e434]: S29
+                    - cell [ref=e435]:
+                      - link "Documentos e pedidos" [ref=e436] [cursor=pointer]:
+                        - /url: "#/s29-portal-documentos"
+                    - cell "Entrega de documentos em resposta a um pedido." [ref=e437]
+                  - row [ref=e438]:
+                    - cell [ref=e439]:
+                      - strong [ref=e440]: S30
+                    - cell [ref=e441]:
+                      - link "Obrigações e pagamentos" [ref=e442] [cursor=pointer]:
+                        - /url: "#/s30-portal-obrigacoes"
+                    - cell "Nunca mostra notas internas." [ref=e443]
+                  - row [ref=e444]:
+                    - cell [ref=e445]:
+                      - strong [ref=e446]: S31
+                    - cell [ref=e447]:
+                      - link "Honorários" [ref=e448] [cursor=pointer]:
+                        - /url: "#/s31-portal-honorarios"
+                    - 'cell "Por validar: acesso de utilizadores PU." [ref=e449]'
+                  - row [ref=e450]:
+                    - cell [ref=e451]:
+                      - strong [ref=e452]: S32
+                    - cell [ref=e453]:
+                      - link "Comunicações" [ref=e454] [cursor=pointer]:
+                        - /url: "#/s32-portal-comunicacoes"
+                    - 'cell "Aviso fixo: não enviar senhas por mensagem." [ref=e455]'
+        - paragraph [ref=e456]: "Fusões: S11, S12 e S13 partilham um item de menu; S07, S14, S15, S16, S17, S18 e S19 existem também como separadores da ficha S06. Nenhuma funcionalidade foi removida. Itens «Por validar» dependem de decisão do Luiz."
+  - status

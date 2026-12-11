@@ -1,0 +1,10 @@
+{
+  // Worker do ERP: API + ficheiros do backoffice. O database_id real só existe depois de criar a base (ver docs/MVP-PLANO.md).
+  "name": "rd-erp",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "rd-erp", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ]
+}

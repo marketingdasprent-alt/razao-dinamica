@@ -1,0 +1,253 @@
+- generic [active] [ref=f20e1]:
+  - link "Saltar para o conteúdo" [ref=f20e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=f20e3]:
+    - strong [ref=f20e5]: Ambiente local com dados fictícios.
+    - generic [ref=f20e6]: Alterações no mapa, estados e comentários ficam guardados neste computador. Utilize apenas dados fictícios.
+    - link "Mapa de navegação" [ref=f20e7] [cursor=pointer]:
+      - /url: "#/navegacao"
+  - generic [ref=f20e9]:
+    - complementary "Navegação principal" [ref=f20e10]:
+      - link [ref=f20e12] [cursor=pointer]:
+        - /url: "#/s03-dashboard"
+        - img "Razão Dinâmica, ir para o painel" [ref=f20e13]
+      - navigation "Áreas de trabalho" [ref=f20e14]:
+        - list "Painel" [ref=f20e15]:
+          - listitem [ref=f20e16]:
+            - link "Painel" [ref=f20e17] [cursor=pointer]:
+              - /url: "#/s03-dashboard"
+          - listitem [ref=f20e20]:
+            - link "Tarefas 12 urgentes" [ref=f20e21] [cursor=pointer]:
+              - /url: "#/s11-tarefas-lista"
+              - text: Tarefas
+              - generic "12 urgentes" [ref=f20e24]: "12"
+          - listitem [ref=f20e25]:
+            - link "Agenda fiscal" [ref=f20e26] [cursor=pointer]:
+              - /url: "#/s10-calendario-fiscal"
+        - group [ref=f20e29]:
+          - generic "Clientes" [ref=f20e30] [cursor=pointer]
+          - list "Clientes" [ref=f20e33]:
+            - listitem [ref=f20e34]:
+              - link "Carteira de clientes" [ref=f20e35] [cursor=pointer]:
+                - /url: "#/s04-clientes"
+            - listitem [ref=f20e38]:
+              - link "Pedidos de documentos 15" [ref=f20e39] [cursor=pointer]:
+                - /url: "#/s18-pedidos-documentos"
+                - text: Pedidos de documentos
+                - generic [ref=f20e42]: "15"
+            - listitem [ref=f20e43]:
+              - link "Gestão documental" [ref=f20e44] [cursor=pointer]:
+                - /url: "#/s17-documentos"
+            - listitem [ref=f20e47]:
+              - link "Cofre de acessos" [ref=f20e48] [cursor=pointer]:
+                - /url: "#/s07-cofre-acessos"
+            - listitem [ref=f20e51]:
+              - link "Leads" [ref=f20e52] [cursor=pointer]:
+                - /url: "#/s21-leads"
+        - group [ref=f20e55]:
+          - generic "Operação fiscal" [ref=f20e56] [cursor=pointer]
+        - group [ref=f20e59]:
+          - generic "Financeiro" [ref=f20e60] [cursor=pointer]
+        - group [ref=f20e63]:
+          - generic "Gestão do gabinete" [ref=f20e64] [cursor=pointer]
+      - generic [ref=f20e67]:
+        - heading "Acesso rápido" [level=2] [ref=f20e68]
+        - link "Novo cliente" [ref=f20e69] [cursor=pointer]:
+          - /url: "#/s05-novo-cliente"
+        - link "Pedir documentos" [ref=f20e72] [cursor=pointer]:
+          - /url: "#/s18-pedidos-documentos?new=1"
+        - link "Registar documento" [ref=f20e75] [cursor=pointer]:
+          - /url: "#/s17-documentos"
+      - group [ref=f20e78]:
+        - generic "Protótipo" [ref=f20e79] [cursor=pointer]
+      - generic [ref=f20e80]: Protótipo RD-01 · dados sintéticos de 09/12/2026
+    - generic [ref=f20e81]:
+      - banner [ref=f20e82]:
+        - button "Recolher navegação lateral" [expanded] [ref=f20e83] [cursor=pointer]
+        - button "Procurar cliente, NIF, documento ou tarefa (Ctrl K)" [ref=f20e86] [cursor=pointer]:
+          - generic [ref=f20e89]: Procurar cliente, NIF, documento ou tarefa...
+          - generic [ref=f20e90]: Ctrl K
+        - button "Alternar entre tema claro e escuro" [ref=f20e91] [cursor=pointer]
+        - button "Notificações" [ref=f20e96] [cursor=pointer]
+        - generic "Utilizador fictício. Clique para mudar de perfil (simulação)." [ref=f20e100]:
+          - generic [aria-hidden] [ref=f20e101]: NT
+          - generic [ref=f20e102]:
+            - generic [ref=f20e103]: Nuno Teixeira
+            - generic [ref=f20e104]: Administrador
+          - combobox "Simular papel (ver como)" [ref=f20e108] [cursor=pointer]:
+            - option "Administrador" [selected]
+            - option "Administrativo"
+      - main [ref=f20e109]:
+        - generic [ref=f20e110]:
+          - navigation "Localização" [ref=f20e111]:
+            - link "Clientes" [ref=f20e112] [cursor=pointer]:
+              - /url: "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+            - generic [ref=f20e116]: Brisamar Têxteis, SA
+          - generic [ref=f20e117]:
+            - generic [ref=f20e121]:
+              - heading "Brisamar Têxteis, SA" [level=1] [ref=f20e122]
+              - generic [ref=f20e123]:
+                - generic [ref=f20e124]: C002
+                - generic [ref=f20e125]: NIF 999 107 213
+                - generic [ref=f20e126]: Coletiva
+                - generic [ref=f20e127]: Ativo
+            - generic [ref=f20e129]:
+              - link "Voltar à carteira" [ref=f20e130] [cursor=pointer]:
+                - /url: "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+              - button "Nova tarefa" [ref=f20e133] [cursor=pointer]
+              - link "Pedir documentos" [ref=f20e136] [cursor=pointer]:
+                - /url: "#/s18-pedidos-documentos?new=C002"
+              - link "Editar" [ref=f20e139] [cursor=pointer]:
+                - /url: "#/s05-novo-cliente?id=C002"
+              - link "Ver no mapa" [ref=f20e142] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal?y=2026&m=10&q=Brisamar+T%C3%AAxteis%2C+SA"
+          - navigation "Secções do cliente" [ref=f20e145]:
+            - link "Visão geral" [ref=f20e146] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=visao-geral"
+            - link "Ficha do cliente" [ref=f20e149] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=ficha-do-cliente"
+            - link "Operação" [ref=f20e152] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=operacao"
+            - link "Documentação" [ref=f20e155] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=documentacao"
+            - link "Financeiro" [ref=f20e158] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=financeiro"
+            - link "Acessos e comunicação" [ref=f20e161] [cursor=pointer]:
+              - /url: "#/s06-ficha-cliente?id=C002&tab=acessos-e-comunicacao"
+          - region "Visão geral" [ref=f20e164]:
+            - generic [ref=f20e165]:
+              - generic [ref=f20e170]:
+                - generic [ref=f20e171]: Avença mensal
+                - generic [ref=f20e172]: 180,00 €
+              - generic [ref=f20e177]:
+                - generic [ref=f20e178]: Trabalhadores
+                - generic [ref=f20e179]: "16"
+              - generic [ref=f20e184]:
+                - generic [ref=f20e185]: Regime de IVA
+                - generic [ref=f20e186]: Mensal
+              - generic [ref=f20e191]:
+                - generic [ref=f20e192]: Equipa responsável
+                - generic [ref=f20e193]: Inês Barros · Tiago Freitas
+            - generic [ref=f20e194]:
+              - generic [ref=f20e195]:
+                - generic [ref=f20e196]:
+                  - generic [ref=f20e197]:
+                    - generic [ref=f20e198]:
+                      - generic [ref=f20e202]:
+                        - heading "Obrigações do mês" [level=2] [ref=f20e203]
+                        - generic [ref=f20e204]: Novembro 2026
+                      - link "Ver mapa mensal →" [ref=f20e205] [cursor=pointer]:
+                        - /url: "#/s08-mapa-mensal?y=2026&m=10&q=Brisamar+T%C3%AAxteis%2C+SA"
+                    - list [ref=f20e206]:
+                      - listitem [ref=f20e207]:
+                        - link "e-fatura" [ref=f20e208] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=efat"
+                        - generic [ref=f20e209]: Concluída
+                        - generic [ref=f20e212]: 05/12
+                      - listitem [ref=f20e213]:
+                        - link "IVA decl." [ref=f20e214] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=ivad"
+                        - generic [ref=f20e215]: Pendente
+                        - generic [ref=f20e218]: 20/01
+                      - listitem [ref=f20e219]:
+                        - link "IVA pag." [ref=f20e220] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=ivap"
+                        - generic [ref=f20e221]: A aguardar documentação
+                        - generic [ref=f20e224]: 25/01
+                      - listitem [ref=f20e225]:
+                        - link "DMR" [ref=f20e226] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=dmr"
+                        - generic [ref=f20e227]: Submetida
+                        - generic [ref=f20e230]: 10/12
+                      - listitem [ref=f20e231]:
+                        - link "Retenções" [ref=f20e232] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=ret"
+                        - generic [ref=f20e233]: Submetida
+                        - generic [ref=f20e236]: 20/12
+                      - listitem [ref=f20e237]:
+                        - link "SS decl." [ref=f20e238] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=ssdr"
+                        - generic [ref=f20e239]: Bloqueada
+                        - generic [ref=f20e242]: 10/12
+                      - listitem [ref=f20e243]:
+                        - link "SS contrib." [ref=f20e244] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=ssp"
+                        - generic [ref=f20e245]: Em execução
+                        - generic [ref=f20e248]: 20/12
+                      - listitem [ref=f20e249]:
+                        - link "Fecho" [ref=f20e250] [cursor=pointer]:
+                          - /url: "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=C002&o=fecho"
+                        - generic [ref=f20e251]: Em execução
+                        - generic [ref=f20e254]: 15/12
+                  - generic [ref=f20e255]:
+                    - heading "Tarefas do cliente" [level=2] [ref=f20e261]
+                    - group "Filtrar tarefas" [ref=f20e262]:
+                      - button "Todas" [ref=f20e263] [cursor=pointer]
+                      - button "Em aberto 1" [pressed] [ref=f20e264] [cursor=pointer]:
+                        - text: Em aberto
+                        - generic [ref=f20e265]: "1"
+                      - button "Concluídas" [ref=f20e266] [cursor=pointer]
+                    - list [ref=f20e267]:
+                      - listitem [ref=f20e268]:
+                        - link "Atualizar ficha de enquadramento" [ref=f20e270] [cursor=pointer]:
+                          - /url: "#/s13-detalhe-tarefa?id=T1043"
+                        - generic [ref=f20e271]: Baixa
+                        - generic [ref=f20e272]: 21/12
+                    - link "Ver todas as tarefas →" [ref=f20e274] [cursor=pointer]:
+                      - /url: "#/s11-tarefas-lista"
+                - generic [ref=f20e275]:
+                  - generic [ref=f20e276]:
+                    - heading "Informações principais" [level=2] [ref=f20e282]
+                    - generic [ref=f20e283]:
+                      - term [ref=f20e284]: CAE
+                      - definition [ref=f20e285]: 45200 – Manutenção de veículos
+                      - term [ref=f20e286]: Tipo
+                      - definition [ref=f20e287]: Coletiva
+                      - term [ref=f20e288]: Cliente desde
+                      - definition [ref=f20e289]: "2017"
+                      - term [ref=f20e290]: Etiquetas
+                      - definition [ref=f20e291]:
+                        - generic [ref=f20e292]: Avença mensal
+                        - generic [ref=f20e293]: Salários
+                  - generic [ref=f20e294]:
+                    - generic [ref=f20e295]:
+                      - heading "Documentos recentes" [level=2] [ref=f20e300]
+                      - link "Ver todos →" [ref=f20e301] [cursor=pointer]:
+                        - /url: "#/s17-documentos?c=C002"
+                    - list [ref=f20e302]:
+                      - listitem [ref=f20e303]:
+                        - generic [aria-hidden] [ref=f20e304]: PDF
+                        - link "Mapa de férias – Novembro 2026" [ref=f20e305] [cursor=pointer]:
+                          - /url: "#/s17-documentos?c=C002"
+                        - generic [ref=f20e306]: Por validar
+                      - listitem [ref=f20e307]:
+                        - generic [aria-hidden] [ref=f20e308]: PDF
+                        - link "Mapa de férias – Outubro 2026" [ref=f20e309] [cursor=pointer]:
+                          - /url: "#/s17-documentos?c=C002"
+                        - generic [ref=f20e310]: Validado
+                      - listitem [ref=f20e311]:
+                        - generic [aria-hidden] [ref=f20e312]: PDF
+                        - link "Extrato bancário – Novembro 2026" [ref=f20e313] [cursor=pointer]:
+                          - /url: "#/s17-documentos?c=C002"
+                        - generic [ref=f20e314]: Por validar
+              - generic [ref=f20e315]:
+                - generic [ref=f20e316]:
+                  - heading "Alertas e pendências" [level=2] [ref=f20e322]
+                  - list [ref=f20e323]:
+                    - listitem [ref=f20e324]:
+                      - generic [ref=f20e327]: Sem honorários vencidos.
+                    - listitem [ref=f20e328]:
+                      - generic [ref=f20e331]: Aguardar documentação da IVA pag.
+                    - listitem [ref=f20e332]:
+                      - generic [ref=f20e335]: SS decl. bloqueada
+                    - listitem [ref=f20e336]:
+                      - generic [ref=f20e339]: 1 pedido de documentos em aberto
+                - generic [ref=f20e340]:
+                  - heading "Atividade recente" [level=2] [ref=f20e346]
+                  - list [ref=f20e347]:
+                    - listitem [ref=f20e348]:
+                      - generic [ref=f20e350]: Alterou estado no mapa mensal
+                      - generic [ref=f20e351]: Hoje
+                  - link "Ver histórico completo →" [ref=f20e353] [cursor=pointer]:
+                    - /url: "#/s06-ficha-cliente?id=C002&tab=acessos-e-comunicacao"
+  - status

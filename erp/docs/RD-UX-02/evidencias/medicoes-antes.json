@@ -1,0 +1,210 @@
+[
+  {
+    "id": "UX-01",
+    "largura": 1280,
+    "interacoes": 0,
+    "mudancas": 0,
+    "tempoMs": 15,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-01-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Boa tarde, Tiago. Tarefas da equipa: 1; vista própria no painel: 0."
+  },
+  {
+    "id": "UX-02",
+    "largura": 1280,
+    "interacoes": 5,
+    "mudancas": 1,
+    "tempoMs": 199,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-02-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Nome abriu a ficha; resultados por NIF: 0."
+  },
+  {
+    "id": "UX-03",
+    "largura": 1280,
+    "interacoes": 1,
+    "mudancas": 0,
+    "tempoMs": 80,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-03-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Painel de célula abriu, motivo visível: true; sem ligação contextual a pedido."
+  },
+  {
+    "id": "UX-04",
+    "largura": 1280,
+    "interacoes": 1,
+    "mudancas": 0,
+    "tempoMs": 30,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-04-1280.png",
+    "erros": [],
+    "estado": "Simulado",
+    "detalhe": "Abriu arquivo contextual. Carregamento observado: mensagem simulada."
+  },
+  {
+    "id": "UX-05",
+    "largura": 1280,
+    "interacoes": 4,
+    "mudancas": 1,
+    "tempoMs": 244,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-05-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "CC gravou revisão para pronta para submissão no mapa."
+  },
+  {
+    "id": "UX-06",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 2,
+    "tempoMs": 265,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-06-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Prazo abriu o mapa. A ligação do calendário não contém a obrigação ou filtro de prazo."
+  },
+  {
+    "id": "UX-07",
+    "largura": 1280,
+    "interacoes": 0,
+    "mudancas": 0,
+    "tempoMs": 11,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-07-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Checklist visível (6 caixas), 0 selectores. Agregação por impedimento e persistência de fecho por validar."
+  },
+  {
+    "id": "UX-08",
+    "largura": 1280,
+    "interacoes": 0,
+    "mudancas": 0,
+    "tempoMs": 10,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-08-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Carga da equipa. Acções de distribuição visíveis: 0."
+  },
+  {
+    "id": "UX-09",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 2,
+    "tempoMs": 198,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-09-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Filtro de vencidos apresentou 6 linhas; ligação abriu a ficha do cliente."
+  },
+  {
+    "id": "UX-10",
+    "largura": 1280,
+    "interacoes": 3,
+    "mudancas": 0,
+    "tempoMs": 128,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-10-1280.png",
+    "erros": [],
+    "estado": "Simulado",
+    "detalhe": "Ficheiro sintético seleccionado e enviado na interface; marcadores de simulação visíveis: 2."
+  },
+  {
+    "id": "UX-11",
+    "largura": 1280,
+    "interacoes": 5,
+    "mudancas": 2,
+    "tempoMs": 500,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-11-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Filtros iguais antes e depois; posição horizontal 118 → 0 px."
+  },
+  {
+    "id": "UX-11",
+    "largura": 375,
+    "interacoes": 5,
+    "mudancas": 2,
+    "tempoMs": 437,
+    "medidas": {
+      "largura": 375,
+      "documento": 375,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-11-375.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Filtros iguais antes e depois; posição horizontal 465 → 0 px."
+  },
+  {
+    "id": "UX-12",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 0,
+    "tempoMs": 29,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "antes-ux-12-1280.png",
+    "erros": [],
+    "estado": "Falhou",
+    "detalhe": "Sugestões de ficha fora da carteira: 1."
+  }
+]

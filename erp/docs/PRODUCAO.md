@@ -1,4 +1,4 @@
-Estado: Proposto (nada foi publicado na Cloudflare)
+Estado: Confirmado (base e segredos criados; deploy de produção por fazer)
 
 # Colocar o ERP em produção
 
@@ -20,6 +20,51 @@ Execute dentro de `erp/`.
 6. 2.º fator: Zero Trust > Access > Applications, política "só e-mails da equipa" com código por e-mail, à frente de todo o domínio.
 7. Primeiro Sócio: `RD_PEPPER=<o mesmo valor> node scripts/criar-admin.mjs <email> "<nome>"`, executar o SQL gerado com `npx wrangler d1 execute rd-erp --remote --file <ficheiro>` e apagar o ficheiro. A palavra-passe temporária é mudada no primeiro acesso.
 8. Restante equipa: criada na aplicação pelo Sócio.
+
+## Estado real em 14/12/2026 (agente A4) [Facto verificado]
+Resumo: a base e os segredos existem na Cloudflare; falta publicar, importar e criar utilizadores (aguardam o integrador).
+
+| Item | Estado |
+|---|---|
+| Conta Cloudflare | `marketing.dasprent@gmail.com` (account `7a03f1c14324136d58e054b16940795e`), confirmada com `wrangler whoami` |
+| Zona `razaodinamica.pt` | Existe e está ativa nessa conta (zone `e43256500c0591a5d5e241fbba9ece63`) |
+| D1 `rd-erp` | Criada em WEUR, id `31c4f2f6-85e3-4fd7-a239-edb74c202716`, migrations 0001 a 0006 aplicadas (vazia) |
+| Segredos | `PEPPER` e `CHAVE_COFRE` (64 hex) definidos no Worker `rd-erp` (criado como rascunho, sem código). Cópia em `.local/segredos-producao.txt` |
+| Domínio | `app.razaodinamica.pt` em `wrangler.jsonc` (`routes` com `custom_domain`, `workers_dev` desligado). DNS e certificado criam-se no deploy |
+| Deploy | NÃO feito |
+| Backup | `scripts/backup-d1.mjs` corrido na base remota (vazia) e restauro testado: 10 tabelas, 0 linhas, como esperado |
+
+**Aviso ao dono:** guardar `.local/segredos-producao.txt` num gestor de senhas. Perder `PEPPER` invalida todas as senhas de login; perder `CHAVE_COFRE` perde todas as credenciais cifradas, sem recuperação.
+
+**Risco aceite (decisão do dono):** sem MFA nem Cloudflare Access por agora. O ecrã de login fica exposto na internet e só as senhas protegem a carteira e o cofre. Mitigação: senhas temporárias fortes, mudança obrigatória no primeiro acesso, limite de tentativas da aplicação, auditoria. Rever Access com código por e-mail (passo 6 acima) logo que possível, antes de crescer o cofre.
+
+## Importação de produção (a executar só quando o integrador mandar)
+1. O integrador fornece `.local/utilizadores-reais.csv` (cabeçalho `nome;perfil;email`, perfis SG, CC, TC, AF, AD, AU; tem de haver 1 SG).
+2. `node scripts/preparar-producao.mjs [--cc=<email CC>] [--tc-padrao=<email TC>]` gera `.local/producao/producao.sql` (utilizadores, 40 clientes, 105 acessos só com metadados) e `.local/producao/credenciais-temporarias.csv`. Não toca na Cloudflare. Usa o PEPPER de `.local/segredos-producao.txt`. Os clientes são validados pelo mesmo código do Worker.
+3. O script aborta se um técnico do Excel não tiver utilizador TC (hoje: Beatriz 17 clientes, Viseu 8, sem técnico 7), salvo `--tc-padrao`. Decisão pendente: quem fica como técnico desses clientes. Se Beatriz for só CC, ela vê a carteira como CC.
+4. Os 7 clientes sem regime de IVA entram como `trimestral` provisório (ver `.local/iva-por-validar.txt`); o CC corrige.
+5. Depois do deploy: `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv`.
+6. As senhas dos clientes (cofre) são importadas pelo script do agente A2, depois deste passo.
+
+## Deploy final (a partir da main integrada, dentro de `erp/`)
+```
+npx wrangler whoami                       # confirmar marketing.dasprent@gmail.com
+npm run check
+npx wrangler d1 migrations apply rd-erp --remote   # se houver migrations novas (0007+)
+npx wrangler deploy
+node scripts/preparar-producao.mjs ...    # ver acima
+npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql
+node scripts/backup-d1.mjs                # backup logo após importar; conferir contagens
+curl -I https://app.razaodinamica.pt/     # CSP, X-Frame-Options, HSTS
+```
+
+## Plano de reversão (voltar ao Excel)
+1. O Excel original fica intacto e guardado fora do computador de trabalho; durante o MVP continua a ser a fonte de verdade para senhas até o cofre ser validado.
+2. Antes de qualquer alteração em produção: `node scripts/backup-d1.mjs` e guardar o `.sql` com o `.sha256`, cifrado e fora da máquina.
+3. Problema na aplicação: tirar o endereço do ar com `npx wrangler delete` não é necessário; basta remover a rota (apagar `routes` e `npx wrangler deploy`) ou desativar o domínio em Workers > rd-erp > Settings > Domains. A equipa volta ao Excel imediatamente.
+4. Dados corrompidos: Time Travel da D1 (`npx wrangler d1 time-travel restore rd-erp --timestamp=<ISO>`, até 30 dias) ou restaurar o último `.sql` numa base nova.
+5. Suspeita de fuga de senhas: desativar utilizadores (`UPDATE utilizadores SET ativo=0`), rodar `CHAVE_COFRE` só com re-cifragem planeada (rodar sem re-cifrar torna o cofre ilegível), trocar as senhas dos clientes nos portais e seguir o procedimento de incidentes (72 h) do RGPD.
+6. Regressão de versão do código: `npx wrangler rollback`.
 
 ## Cópias de segurança
 - Time Travel da D1 (restauro até 30 dias) está sempre ativo.

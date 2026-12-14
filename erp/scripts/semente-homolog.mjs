@@ -67,6 +67,9 @@ for (const [i, titulo] of [[0, 'Extratos bancários do mês'], [0, 'Faturas de c
   const { pedido } = await json('POST', '/api/pedidos', { acao: 'criar', cliente: cli[i].id, titulo, descricao: 'Pedido sintético para homologação.', prazo: emDias(7 + pedidos.length) }, ck);
   pedidos.push(pedido);
 }
+for (const [i, assunto] of [[0, 'Dúvida sobre IVA de ensaio'], [1, 'Pedido de documentação de ensaio']]) {
+  await json('POST', '/api/contactos', { acao: 'criar', cliente: cli[i].id, canal: 'email', tipo: 'contacto', assunto, nota: 'Registo exclusivamente sintético.' }, ck);
+}
 for (const [i, nome] of [[0, 'Contacto Padaria Ensaio'], [1, 'Contacto Oficina Teste']]) {
   const email = `portal${i + 1}@homolog.test`;
   const conta = await json('POST', '/api/portal-contas', { cliente: cli[i].id, email, nome }, ck);

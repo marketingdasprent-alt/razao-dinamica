@@ -18,7 +18,7 @@ test('semente restaura dados sem documentos órfãos e permite envio pela API au
     for (const f of readdirSync('migrations').filter(x => x.endsWith('.sql')).sort()) db.exec(readFileSync(join('migrations', f), 'utf8'));
     assert.doesNotMatch(r.stdout, /PRAGMA\s+defer_foreign_keys/i);
     db.exec(r.stdout);
-    for (const [tabela, minimo] of Object.entries({ utilizadores: 6, clientes: 6, obrigacoes: 1, tarefas: 4, horas: 4, acessos: 3, segredos: 3, pedidos: 3, portal_utilizadores: 2 })) {
+    for (const [tabela, minimo] of Object.entries({ utilizadores: 6, clientes: 6, obrigacoes: 1, tarefas: 4, horas: 4, acessos: 3, segredos: 3, pedidos: 3, contactos: 2, portal_utilizadores: 2 })) {
       assert.ok(db.prepare(`SELECT count(*) AS n FROM ${tabela}`).get().n >= minimo, tabela);
     }
     for (const tabela of ['sessoes', 'portal_sessoes', 'documentos', 'pedido_documentos']) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${tabela}`).get().n, 0, tabela);

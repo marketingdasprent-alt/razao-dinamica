@@ -16,7 +16,7 @@
   const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
   const app = {
-    role: 'AD', density: 'normal', real: false, me: null, deveMudarPw: false,
+    role: 'AD', perfil: null, density: 'normal', real: false, me: null, deveMudarPw: false,
     map: { y: 2026, m: 10, q: '', owner: '', regime: '', st: null, risk: false, hidden: new Set(['m30']), sel: new Set(), undo: null },
     clients: { q: '', status: '', owner: '', page: 1, sort: 'name' },
     lastFocus: null
@@ -783,10 +783,12 @@
   const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
   function timeline(items) { return `<ol class="timeline">${items.map((i) => `<li><span class="tl-dot" aria-hidden="true"></span><div>${esc(i[0])}</div><div class="tl-meta">${esc(i[1])}, ${esc(i[2])}</div></li>`).join('')}</ol>`; }
   const cofreSlug = 's07-cofre-acessos';
+  const podeRevelar = () => app.real && ['SG', 'AF'].includes(app.perfil);
+  const precisaCredencial = (a) => ['segredo_externo', 'subutilizador_at', 'utilizador_proprio'].includes(a.type) && a.state !== 'revogado';
   const acessoSolicitavel = a => ['segredo_externo', 'subutilizador_at'].includes(a.type) &&
     ALL.includes(app.role);
   function cofreContexto(q = parse().q) {
-    const campos = ['q', 'plataforma', 'tipo', 'titular', 'estado', 'validade', 'pagina'];
+    const campos = ['q', 'plataforma', 'tipo', 'titular', 'estado', 'validade', 'cred', 'pagina'];
     return Object.fromEntries(campos.filter(k => q[k] !== undefined).map(k => [k, q[k]]));
   }
   function linkAcesso(a, modo) {
@@ -801,8 +803,10 @@
       { h: 'Válido até', f: (a) => (a.valid ? fmtD(a.valid) : '<span class="muted">Sem data</span>') },
       { h: 'Estado', f: (a) => esc(a.state) +
         `<span class="cofre-validade-compacta">Validade: ${fmtD(a.valid) || 'sem data'}</span>` },
-      { h: 'Pedido', f: (a) => acessoSolicitavel(a)
-        ? link(linkAcesso(a, 'pedido'), 'Pedir acesso', 'btn-sm', 'i-eye')
+      ...(app.real ? [{ h: 'Credencial', f: (a) => a.segredo ? tone('Guardada', 'success', 'i-key') : (precisaCredencial(a) ? tone('Sem credencial', 'warning', 'st-ad') : '<span class="muted">Não aplicável</span>') }] : []),
+      { h: 'Pedido', f: (a) => app.real && a.segredo && podeRevelar()
+        ? link(linkAcesso(a, 'detalhe'), 'Revelar', 'btn-sm btn-primary', 'i-eye')
+        : acessoSolicitavel(a) ? link(linkAcesso(a, 'pedido'), 'Pedir acesso', 'btn-sm', 'i-eye')
         : '<span class="muted">Indisponível para este acesso</span>' }
     ], list, { label: 'Acessos', ...o }) + '</div>';
   }
@@ -1211,7 +1215,7 @@
     expirada: 'Expirada',
     'sem-data': 'Sem data'
   };
-  const camposCofre = ['q', 'plataforma', 'tipo', 'titular', 'estado', 'validade'];
+  const camposCofre = ['q', 'plataforma', 'tipo', 'titular', 'estado', 'validade', 'cred'];
 
   function validarAcesso(a) {
     return a.valid ? (a.valid < R.TODAY ? 'expirada' : 'valida') : 'sem-data';
@@ -1229,7 +1233,8 @@
         (!filtros.tipo || a.type === filtros.tipo) &&
         (!filtros.titular || a.holder === filtros.titular) &&
         (!filtros.estado || a.state === filtros.estado) &&
-        (!filtros.validade || validarAcesso(a) === filtros.validade);
+        (!filtros.validade || validarAcesso(a) === filtros.validade) &&
+        (!filtros.cred || (filtros.cred === 'sem' ? precisaCredencial(a) && !a.segredo : !!a.segredo));
     });
   }
 
@@ -1257,7 +1262,8 @@
       tipo: lista('type', v => R.ACCESS_TYPES[v] || v),
       titular: lista('holder', v => U(v).name),
       estado: lista('state'),
-      validade: Object.entries(validadeCofre)
+      validade: Object.entries(validadeCofre),
+      cred: app.real ? [['sem', 'Sem credencial'], ['com', 'Com credencial']] : []
     };
     const filtros = { q: String(q.q || '').trim().slice(0, 120) };
     for (const [k, items] of Object.entries(opcoes)) filtros[k] = items.some(([valor]) => valor === q[k]) ? q[k] : '';
@@ -1281,10 +1287,12 @@
         ${select('titular', 'Titular', 'Todos os titulares')}
         ${select('estado', 'Estado', 'Todos os estados')}
         ${select('validade', 'Validade', 'Todas as validades')}
+        ${app.real ? select('cred', 'Credencial', 'Todas') : ''}
         <div class="actions"><button type="submit" class="btn btn-primary">Aplicar filtros</button>${link(urlCofre({}), 'Limpar filtros', 'btn-ghost')}</div>
       </form>
+      ${app.real ? `<p class="muted" role="status">${acessos.filter((a) => precisaCredencial(a) && !a.segredo).length} acessos sem credencial guardada. ${acessos.filter((a) => a.segredo).length} com credencial cifrada.</p>` : ''}
       <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos ${resultados.length ? '(' + (primeiro + 1) + ' a ' + (primeiro + list.length) + ')' : ''}</p>
-      <div class="mt-4">${accessTable(list, { empty: 'Nenhum acesso corresponde aos filtros.' })}</div>${paginacao}`);
+      <div class="mt-4">${accessTable(list, { empty: 'Nenhum acesso corresponde aos filtros.' })}</div>${paginacao}${app.real && app.perfil === 'SG' ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   };
   let revStep = 1;
   function abrirCofre(q) {
@@ -1300,7 +1308,7 @@
       panel('Detalhes do acesso', `<dl class="dl"><dt>Tipo</dt><dd>${esc(R.ACCESS_TYPES[a.type])}</dd>
         <dt>Titular</dt><dd>${avatar(a.holder, true)}</dd><dt>Validade</dt><dd>${fmtD(a.valid) || 'Sem data'}</dd>
         <dt>Estado</dt><dd>${esc(a.state)}</dd></dl>`) +
-      (app.real && a.segredo && ['SG', 'CC', 'TC'].includes(app.role) ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><div class="field"><label for="rv-j">Para que obrigação ou tarefa precisa deste acesso?</label><input class="input" id="rv-j" name="justificacao" minlength="10" maxlength="300" required></div><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Revelar credenciais</button><p class="sub">Fica registado quem revelou e porquê. Os valores desaparecem ao fim de 30 segundos.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
+      (podeRevelar() && a.segredo ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><div class="field"><label for="rv-j">Para que obrigação ou tarefa precisa deste acesso?</label><input class="input" id="rv-j" name="justificacao" minlength="10" maxlength="300" required></div><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Revelar credenciais</button><p class="sub">Fica registado quem revelou e porquê. Os valores desaparecem ao fim de 30 segundos. Há um limite de revelações por hora.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
   }
   S.pedido = (q, a) => {
     if (!a) return abrirCofre({ ...q, pedido: '1' });
@@ -2084,8 +2092,42 @@
     return page('Rentabilidade', `Avença contra o tempo registado em ${MONTHS[hj.getMonth()].toLowerCase()} de ${hj.getFullYear()}. O custo por hora ainda não está definido, por isso a margem não é calculada.`, '',
       table([{ h: 'Cliente', f: (r) => clientLink(r.c) }, { h: 'Avença', f: (r) => r.c.fee ? eur(r.c.fee) : 'Por definir', cls: 'num' }, { h: 'Horas', f: (r) => fmtHM(r.s), cls: 'num' }, { h: 'Avença por hora', f: (r) => r.c.fee && r.s ? eur(r.c.fee / (r.s / 3600)) : '', cls: 'num' }], linhas, { label: 'Rentabilidade por cliente' }));
   }
+  // Valor visível 30 s: texto via textContent, cópia por botão e limpeza também ao mudar de página.
+  let limparSegredo = null;
+  function mostrarSegredo(alvo, v, aoFechar) {
+    if (limparSegredo) limparSegredo();
+    alvo.textContent = '';
+    const dl = document.createElement('dl'); dl.className = 'dl mt-4';
+    for (const [t, x] of [['Utilizador', v.u], ['Senha', v.p], ['Código', v.c]]) {
+      if (!x) continue;
+      const dt = document.createElement('dt'); dt.textContent = t;
+      const dd = document.createElement('dd'); const cod = document.createElement('code'); cod.textContent = x;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm'; b.textContent = 'Copiar'; b.setAttribute('aria-label', 'Copiar ' + t.toLowerCase());
+      b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(x); b.textContent = 'Copiado'; } catch { b.textContent = 'Não foi possível copiar'; } });
+      dd.append(cod, ' ', b); dl.append(dt, dd);
+    }
+    const info = document.createElement('p'); info.className = 'sub'; let resto = 30;
+    const texto = () => { info.textContent = 'Este valor desaparece em ' + resto + ' s.'; };
+    texto(); alvo.append(dl, info);
+    const fim = () => { clearInterval(rel); window.removeEventListener('hashchange', fim); alvo.textContent = ''; limparSegredo = null; if (aoFechar) aoFechar(); };
+    const rel = setInterval(() => { resto--; if (resto <= 0) fim(); else texto(); }, 1000);
+    window.addEventListener('hashchange', fim); limparSegredo = fim;
+  }
+  async function carregarRegistoCofre() {
+    const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
+    try {
+      const { eventos } = await pedir('cofre/registo');
+      const nomes = { 'acesso.revelado': 'Revelou credenciais', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais' };
+      alvo.innerHTML = panel('Registo do cofre (últimos 200 eventos, só o sócio-gerente vê)', table([
+        { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
+        { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => esc(nomes[e.acao] || e.acao) },
+        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Justificação', f: (e) => esc(e.justificacao) },
+      ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' }));
+    } catch { alvo.innerHTML = '<p class="muted">Registo do cofre indisponível.</p>'; }
+  }
+  window.addEventListener('hashchange', () => setTimeout(carregarRegistoCofre, 0));
   const paraAcesso = (a) => ({ ...a, valid: a.valid ? dia(a.valid) : null });
-  const podeGerirAcessos = () => app.real && app.role === 'AD';
+  const podeGerirAcessos = () => app.real && ['SG', 'AF'].includes(app.perfil);
   const ESTADOS_ACESSO = ['ativo', 'a migrar para delegação', 'revogado'];
   function abrirAcesso(id) {
     const a = R.accesses.find((x) => x.id === id);
@@ -2129,9 +2171,7 @@
       botao.disabled = true; caixa.textContent = '';
       try {
         const v = await pedir('cofre/revelar', { id: form.dataset.cofreRevelar, justificacao: form.elements.justificacao.value });
-        const linha = (t, x) => x ? `<dt>${t}</dt><dd><code>${esc(x)}</code></dd>` : '';
-        saida.innerHTML = `<dl class="dl mt-4">${linha('Utilizador', v.u)}${linha('Senha', v.p)}${linha('Código', v.c)}</dl>`;
-        setTimeout(() => { saida.innerHTML = ''; botao.disabled = false; form.elements.justificacao.value = ''; }, 30000);
+        mostrarSegredo(saida, v, () => { botao.disabled = false; form.elements.justificacao.value = ''; });
       } catch (x) { caixa.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
     }
     if (form.matches('[data-acesso-pedido]')) {
@@ -2146,7 +2186,7 @@
   });
   async function arrancar(utilizador) {
     const eu = utilizador || (await pedir('auth/eu')).utilizador;
-    app.real = true; app.me = eu.id; app.role = ['AD', 'SG'].includes(eu.perfil) ? 'AD' : 'AF'; app.deveMudarPw = !!eu.deveMudarPw;
+    app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.role = ['AD', 'SG'].includes(eu.perfil) ? 'AD' : 'AF'; app.deveMudarPw = !!eu.deveMudarPw;
     if (app.deveMudarPw) return; // Só depois de trocar a palavra-passe temporária o servidor entrega dados.
     const d = await pedir('arranque');
     // Dados fictícios saem; só entram os reais. Obrigações, tarefas e cofre chegam nas fases 3 a 5.
@@ -2171,7 +2211,7 @@
     if (r && (r.status === 200 || r.status === 401)) {
       app.real = true; avisoReal();
       if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { toast('Não foi possível carregar os dados.', { error: true }); } }
-      render(); return;
+      render(); setTimeout(carregarRegistoCofre, 0); return;
     }
     carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });
   })();

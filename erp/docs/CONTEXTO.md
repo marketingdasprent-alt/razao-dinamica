@@ -8,8 +8,8 @@ Homologar os oito módulos do MVP com dados exclusivamente sintéticos, sem alte
 ## Feito nesta frente
 - Agentes A, B, C1, C2 e D integrados; portal usa `pedidos.receberDocumento`.
 - Gestão de contas do portal na ficha inclui criar, desativar e repor palavra temporária; sessões invalidadas e alterações auditadas.
-- Dez TODO transformados em testes integrados; `npm run check`: 168 aprovados, zero falhas e zero TODO, typecheck e build aprovados.
-- Conta de portal fictícia validada no navegador local; pedidos em 375 px e obrigações em 1280 px sem rolagem horizontal. Upload real e outros percursos visuais pendentes.
+- Dez TODO transformados em testes integrados; `npm run check`: 171 aprovados, zero falhas e zero TODO, typecheck e build aprovados.
+- Conta de portal fictícia validada no navegador local; pedidos em 375 px e obrigações em 1280 px sem rolagem horizontal; em homologação remota, acesso cruzado entre clientes devolveu 404. Upload real e outros percursos visuais pendentes.
 - D1 `rd-erp-homolog` migrada até `0016` e preenchida apenas com a semente sintética; após uma primeira tentativa revertida, o SQL foi ordenado e aplicado com sucesso.
 - Semente cobre seis perfis da equipa, dois utilizadores do portal, seis clientes, obrigações, tarefas, horas, acessos e pedidos. O documento sintético fica pendente de envio pela API.
 - `worker/armazenamento.mjs` prepara Supabase Storage privado; a decisão está em `DECISIONS.md` e os passos de painel em `docs/PRODUCAO.md`.
@@ -18,7 +18,7 @@ Homologar os oito módulos do MVP com dados exclusivamente sintéticos, sem alte
 1. Projeto Supabase `RD-ERP` e bucket privado `rd-erp-homolog-docs` foram informados pelo Luiz como Free; segredo instalado no Worker. Confirmar upload e eliminação reais.
 2. Verificar acesso privado e autorização, upload, download, exclusão e acesso cruzado contra o fornecedor real.
 3. Segredos isolados instalados, D1 semeada; não reaplicar a semente. Credenciais fictícias estão em `.local/remoto/homolog-contas.txt`, fora do git.
-4. Worker publicado em `https://rd-erp-homolog.marketing-dasprent.workers.dev`; autenticação sem sessão e `noindex` verificados. Upload ao Supabase retorna HTTP 400; diagnóstico em curso. Testar percursos completos em desktop e mobile.
+4. Worker publicado em `https://rd-erp-homolog.marketing-dasprent.workers.dev`; autenticação sem sessão e `noindex` verificados. Upload ao Supabase retorna HTTP 400; teste direto foi preparado em `.local/remoto/testar-storage.py` para o Luiz executar sem revelar a chave. Testar percursos completos em desktop e mobile.
 5. Atualizar matriz e QA com evidências finais, incluindo pendências de validação fiscal pelo CC.
 
 ## Decisões e armadilhas

@@ -50,13 +50,14 @@ export async function registar(db, sessao, p, hoje = new Date()) {
   const origem = p.origin === 'manual' ? 'manual' : 'cronometro';
   await db.prepare('INSERT INTO horas (id,utilizador,cliente,atividade,dia,segundos,faturavel,nota,origem,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .bind(p.id, sessao.id, cliente, p.activity, p.date, segundos, faturavel, nota, origem, Date.now()).run();
+  await auditar(db, sessao.id, 'horas.registadas', 'horas', p.id, { cliente, segundos, dia: p.date });
   return paraFront(await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first());
 }
 
 export async function apagar(db, sessao, id) {
   const h = typeof id === 'string' ? await db.prepare('SELECT * FROM horas WHERE id = ?').bind(id).first() : null;
   if (!h) throw new Falha(404, 'Registo indisponível.');
-  if (h.utilizador !== sessao.id && !['SG', 'AD'].includes(sessao.perfil)) throw new Falha(403, 'Só pode apagar os seus registos.');
+  if (h.utilizador !== sessao.id && !['SG', 'AD', 'AF'].includes(sessao.perfil)) throw new Falha(403, 'Só pode apagar os seus registos.');
   await db.prepare('DELETE FROM horas WHERE id = ?').bind(id).run();
   await auditar(db, sessao.id, 'horas.apagadas', 'horas', id, { de: h.utilizador, segundos: h.segundos, dia: h.dia });
 }

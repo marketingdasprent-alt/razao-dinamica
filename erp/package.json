@@ -13,7 +13,9 @@
     "build": "vite build",
     "check": "npm run typecheck && npm test && npm run build",
     "dev:worker": "wrangler dev --local --port 8787",
-    "db:migrar": "wrangler d1 migrations apply rd-erp --local"
+    "dev:ensaio": "wrangler dev --local --port 8788 --persist-to .local/ensaio-d1",
+    "db:migrar": "wrangler d1 migrations apply rd-erp --local",
+    "dev:ensaio-ux": "node scripts/ensaio-ux.mjs"
   },
   "dependencies": {
     "react": "19.1.1",

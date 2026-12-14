@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente } from './_helpers.mjs';
+import { ambiente, pedido, falha } from './_helpers.mjs';
+import { tratar } from '../worker/index.mjs';
 import { OBRIGACOES, prazo, feriados, diaUtilSeguinte, estadoRegras, validarRegra, pendencias, confirmarRegime, gerarPeriodo, versaoRegra } from '../worker/obrigacoes.mjs';
 
 const r = (id) => OBRIGACOES.find((x) => x.id === id);
@@ -128,4 +129,16 @@ test('AF opera obrigações de qualquer carteira: gera, submete, conclui, coment
   assert.ok((await passo('su', { anular: true })).eventos);
   assert.ok((await passo('su', { comentario: 'nota' })).eventos);
   assert.ok(ck.af && ids.af);
+});
+
+test('rotas HTTP de validar regra e confirmar regime respeitam o perfil', async () => {
+  const { env, ck, mk } = await ambiente();
+  const post = (c, b, k) => tratar(pedido('POST', c, b, ck[k]), env);
+  assert.equal(await falha(post('/api/obrigacoes/regras/validar', { id: 'dmr' }, 'tc1')), 403);
+  assert.equal((await (await post('/api/obrigacoes/regras/validar', { id: 'dmr', nota: 'ok' }, 'af')).json()).estado, 'validada');
+  const c = await mk({});
+  await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1 WHERE id = ?').bind(c.id).run();
+  assert.equal(await falha(post('/api/obrigacoes/regime/confirmar', { cliente: c.id }, 'tc1')), 403);
+  assert.equal((await (await post('/api/obrigacoes/regime/confirmar', { cliente: c.id }, 'sg')).json()).ok, true);
+  assert.equal(await falha(post('/api/obrigacoes/regime/confirmar', { cliente: c.id }, 'sg')), 404);
 });

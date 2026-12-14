@@ -4,11 +4,32 @@ import { podeLer } from './clientes.mjs';
 
 export const TIPOS = ['nomeacao_cc', 'representacao_ss', 'autorizacao_at', 'subutilizador_at', 'utilizador_proprio', 'segredo_externo', 'sem_acesso'];
 const ESTADOS = ['ativo', 'a migrar para delegação', 'revogado'];
-const ID = /^X-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+// X-uuid é o formato do ecrã; a_ + 12 hex vem das importações antigas da folha (têm de continuar editáveis).
+const ID = /^(?:X-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|a_[a-f0-9]{12})$/i;
 const ESCREVE = ['SG', 'AF'];
 const PEDE = ['SG', 'AF'];
 const dataOk = (s) => /^20\d{2}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
-const paraFront = (a) => ({ id: a.id, client: a.cliente, platform: a.plataforma, type: a.tipo, holder: a.titular, valid: a.validade, state: a.estado, ref: a.referencia, versao: a.ver, segredo: !!a.segredo });
+// Endereços oficiais de entrada (confirmados em 14/12/2026). Cada acesso pode ter um link próprio.
+export const LINKS = {
+  'Portal das Finanças': 'https://www.portaldasfinancas.gov.pt',
+  'Segurança Social Direta': 'https://www.seg-social.pt',
+  'Via CTT': 'https://www.viactt.pt',
+  'Certidão Permanente': 'https://www.gov.pt/servicos/consultar-a-certidao-permanente-de-registo-comercial',
+  'RCBE': 'https://rcbe.justica.gov.pt',
+  'IAPMEI': 'https://www.iapmei.pt',
+  'Coverflex': 'https://www.coverflex.pt',
+  'Relatório Único': 'https://www.relatoriounico.pt',
+};
+const paraFront = (a) => ({ id: a.id, client: a.cliente, platform: a.plataforma, type: a.tipo, holder: a.titular, valid: a.validade, state: a.estado, ref: a.referencia, versao: a.ver, segredo: !!a.segredo,
+  url: a.link || LINKS[a.plataforma] || '', urlPadrao: !a.link });
+// Só https e sem espaços: o link abre noutro separador, nunca executa código.
+function linkValido(v, plataforma) {
+  const u = typeof v === 'string' ? v.trim() : '';
+  if (!u || u === LINKS[plataforma]) return '';
+  let ok = false; try { const x = new URL(u); ok = x.protocol === 'https:' && !!x.hostname && !/\s/.test(u); } catch { /* inválido */ }
+  if (!ok || u.length > 300) throw new Falha(422, 'Indique um link https válido (até 300 caracteres).');
+  return u;
+}
 
 async function cliente(db, sessao, id) {
   const c = typeof id === 'string' ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(id).first() : null;
@@ -32,20 +53,23 @@ export async function gravar(db, sessao, p) {
   if (!plataforma || plataforma.length > 80 || !TIPOS.includes(p.type) || !ESTADOS.includes(p.state)) throw new Falha(422, 'Indique plataforma, tipo e estado válidos.');
   if (ref.length > 120 || /\s{0}(senha|password|palavra-?passe)\s*[:=]/i.test(ref)) throw new Falha(422, 'A referência deve apontar para o gestor externo e nunca conter a senha.');
   if (p.valid && !dataOk(p.valid)) throw new Falha(422, 'Indique uma data de validade válida.');
+  const linkNovo = p.url === undefined ? null : linkValido(p.url, plataforma);
   const t = await db.prepare('SELECT id FROM utilizadores WHERE id = ? AND ativo = 1').bind(p.holder).first();
   if (!t) throw new Falha(422, 'Titular inválido.');
   const agora = Date.now(); const atual = await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(p.id).first();
+  // Sem url no pedido mantém o link guardado (clientes antigos não o apagam por omissão).
+  const link = linkNovo ?? (atual?.link || '');
   if (!atual) {
     const dup = await db.prepare('SELECT id FROM acessos WHERE cliente = ? AND plataforma = ?').bind(c.id, plataforma).first();
     if (dup) throw new Falha(409, 'Este cliente já tem um acesso a esta plataforma.');
-    await db.prepare('INSERT INTO acessos (id,cliente,plataforma,tipo,titular,validade,estado,referencia,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .bind(p.id, c.id, plataforma, p.type, t.id, p.valid || null, p.state, ref, agora, agora).run();
+    await db.prepare('INSERT INTO acessos (id,cliente,plataforma,tipo,titular,validade,estado,referencia,link,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(p.id, c.id, plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, agora).run();
     await auditar(db, sessao.id, 'acesso.criado', 'acesso', p.id, { cliente: c.id, plataforma });
   } else {
     if (atual.cliente !== c.id) throw new Falha(409, 'Identificador já usado por outro cliente.');
     if (!Number.isSafeInteger(p.versao)) throw new Falha(409, 'O acesso foi alterado. Atualize a página.');
-    const r = await db.prepare('UPDATE acessos SET plataforma=?,tipo=?,titular=?,validade=?,estado=?,referencia=?,ver=ver+1,atualizado_em=? WHERE id=? AND ver=?')
-      .bind(plataforma, p.type, t.id, p.valid || null, p.state, ref, agora, p.id, p.versao).run();
+    const r = await db.prepare('UPDATE acessos SET plataforma=?,tipo=?,titular=?,validade=?,estado=?,referencia=?,link=?,ver=ver+1,atualizado_em=? WHERE id=? AND ver=?')
+      .bind(plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, p.id, p.versao).run();
     if ((r.meta?.changes ?? 0) !== 1) throw new Falha(409, 'O acesso foi alterado. Atualize a página.');
     await auditar(db, sessao.id, 'acesso.alterado', 'acesso', p.id, { cliente: c.id, plataforma });
   }

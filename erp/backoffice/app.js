@@ -5,6 +5,7 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const listaEmails = (v) => String(v || '').split(/[;,\s]+/).filter((x) => x.includes('@'));
   const ic = (id, cls) => `<svg class="i ${cls || ''}" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
   const fmtD = (d) => (d ? d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
   const fmtDs = (d) => (d ? d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' }) : '');
@@ -32,7 +33,10 @@
     try { sessionStorage.setItem(key, JSON.stringify(data)); } catch { /* Modo privado. */ }
   }
   const navState = lerPreferencia(navStateKey, {});
-  const referencia = { y: 2026, m: 10 };
+  // Referência temporal única: hoje (fuso do gabinete em modo real) e período de trabalho (mês anterior).
+  const referencia = window.RDUI.periodoPadrao(R.TODAY);
+  app.map.y = referencia.y; app.map.m = referencia.m;
+  const rotuloPeriodo = (y, m) => MONTHS[m].toLowerCase() + ' de ' + y;
   const refPeriodos = () => { const p = new Date(referencia.y, referencia.m - 1, 1); return [[p.getFullYear(), p.getMonth()], [referencia.y, referencia.m]]; };
   const filtroCarteira = (item) => {
     return carteiraVisivel().some(cliente => cliente.id === item.client);
@@ -150,9 +154,9 @@
   function table(cols, rows, o) {
     o = o || {};
     const head = cols.map((c, i) => `<th scope="col" class="${c.cls || ''} ${i === 0 && o.sticky ? 'sticky-col' : ''}">${c.h}</th>`).join('');
-    const body = rows.length ? rows.map((r) => `<tr>${cols.map((c, i) => i === 0 && o.sticky ? `<th scope="row" class="sticky-col ${c.cls || ''}" style="font-weight:400">${c.f(r)}</th>` : `<td class="${c.cls || ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')
-      : `<tr><td colspan="${cols.length}">${stateBox('empty', { compact: true, text: o.empty })}</td></tr>`;
-    return `<div class="table-wrap" ${o.label ? `role="region" aria-label="${esc(o.label)}" tabindex="0"` : ''}><table class="dt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${o.pager || ''}</div>`;
+    const body = rows.length ? rows.map((r) => `<tr ${o.rowAttr ? o.rowAttr(r) : ''}>${cols.map((c, i) => i === 0 && o.sticky ? `<th scope="row" class="sticky-col ${c.cls || ''}" style="font-weight:400">${c.f(r)}</th>` : `<td class="${c.cls || ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')
+      : `<tr><td colspan="${cols.length}">${stateBox('empty', { compact: true, title: o.emptyTitle, text: o.empty, actions: o.emptyActions || '' })}</td></tr>`;
+    return `<div class="table-wrap" ${o.label ? `role="region" aria-label="${esc(o.label)}" tabindex="0"` : ''}><table class="dt ${o.cls || ''}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${o.pager || ''}</div>`;
   }
   function panel(title, body, actions, noPad) {
     return `<section class="panel"><div class="panel-head"><h2>${esc(title)}</h2><span class="spacer"></span>${actions || ''}</div>${noPad ? body : `<div class="panel-body">${body}</div>`}</section>`;
@@ -226,22 +230,14 @@
   };
 
   /* ---------- Navegação e permissões ---------- */
-  const ALL = ['AF', 'AD'];
-  const GESTAO = ['AD'];
-  const NAV = [
-    { g: 'Painel', flat: true, items: [['s03-dashboard', 'Painel', 'i-grid', ALL], ['s11-tarefas-lista', 'Tarefas', 'i-tasks', ALL, ['s12-tarefas-kanban', 's13-detalhe-tarefa']], ['s10-calendario-fiscal', 'Agenda fiscal', 'i-cal', ALL]] },
-    { g: 'Clientes', icon: 'i-users', items: [['s04-clientes', 'Carteira de clientes', 'i-building', ALL, ['s05-novo-cliente', 's06-ficha-cliente']], ['s18-pedidos-documentos', 'Pedidos de documentos', 'i-inbox', ALL], ['s17-documentos', 'Gestão documental', 'i-file', ALL], ['s07-cofre-acessos', 'Cofre de acessos', 'i-key', ALL], ['s21-leads', 'Leads', 'i-funnel', ALL]] },
-    { g: 'Operação fiscal', icon: 'i-map', items: [['meu-trabalho', 'O meu trabalho', 'i-user', ALL], ['s08-mapa-mensal', 'Mapa mensal', 'i-map', ALL], ['s14-fecho-mensal', 'Fecho mensal', 'i-check-sq', ALL]] },
-    { g: 'Financeiro', icon: 'i-contract', items: [['s15-contratos', 'Contratos e avenças', 'i-contract', GESTAO], ['s16-honorarios', 'Honorários e cobranças', 'i-euro', GESTAO], ['s19-registo-horas', 'Registo de horas', 'i-clock', ALL], ['s20-rentabilidade', 'Rentabilidade', 'i-chart', GESTAO]] },
-    { g: 'Gestão do gabinete', icon: 'i-gear', items: [['s22-equipa', 'Equipa', 'i-users', GESTAO], ['s23-permissoes', 'Permissões', 'i-shield', GESTAO], ['s24-relatorios', 'Relatórios', 'i-report', ALL], ['s25-auditoria', 'Auditoria', 'i-audit', GESTAO], ['s26-integracoes', 'Integrações', 'i-plug', GESTAO], ['s27-configuracoes', 'Configurações', 'i-gear', ALL]] }
-  ];
-  const EXTRA_PERM = { 's05-novo-cliente': ALL, 's09-detalhe-obrigacao': ALL };
-  const navParent = (slug) => { for (const g of NAV) for (const it of g.items) if (it[0] === slug || (it[4] || []).includes(slug)) return it[0]; return slug === 's09-detalhe-obrigacao' ? 's08-mapa-mensal' : null; };
-  function allowed(slug) {
-    if (EXTRA_PERM[slug]) return EXTRA_PERM[slug].includes(app.role);
-    for (const g of NAV) for (const it of g.items) if (it[0] === slug || (it[4] || []).includes(slug)) return it[3].includes(app.role);
-    return true;
-  }
+  // Regras por perfil centralizadas em perfis.js (também testadas em Node).
+  const UI = window.RDUI;
+  const { ALL, GESTAO } = UI;
+  const inicio = () => '#/' + UI.inicio(app.role);
+  const navParent = (slug) => UI.ecraPai(slug);
+  const allowed = (slug) => UI.permitido(slug, app.role);
+  // Módulo sem dados reais quando ligado ao servidor: o ecrã explica em vez de mostrar zeros ou exemplos.
+  const disponivel = (slug) => UI.disponivel(slug, app.real);
   const ME = () => app.real ? app.me : ({ AF: 'u7', AD: 'u8' }[app.role]);
   const podeOrganizar = () => ALL.includes(app.role);
   const navCount = { 's11-tarefas-lista': () => { const n = tarefasVisiveis().filter(t => filtroCarteira(t) && t.col !== 'Concluída' && (t.due - R.TODAY) / 86400000 <= 2).length; return n ? `<span class="count" aria-label="${n} urgentes">${n}</span>` : ''; }, 's08-mapa-mensal': () => { const n = countMonth(periodo(referencia.y, referencia.m)).at; return n ? `<span class="count alert" aria-label="${n} em atraso">${n}</span>` : ''; }, 's18-pedidos-documentos': () => `<span class="count">${R.requests.filter(r => filtroCarteira(r) && r.status !== 'Respondido').length}</span>` };
@@ -252,30 +248,28 @@
     ['#/s18-pedidos-documentos?new=1', 'i-inbox', 'Pedir documentos'],
     ['#/s17-documentos', 'i-file', 'Registar documento']
   ];
-  const atalhosPermitidos = () => atalhos.filter(([href]) => allowed(href.slice(2).split('?')[0]) &&
-    (podeOrganizar() || !/[?]/.test(href)));
+  // Atalhos só para o que o perfil pode abrir, com dados reais e, no caso de tarefas, com clientes.
+  const atalhosPermitidos = () => atalhos.filter(([href]) => allowed(href.slice(2).split('?')[0]) && disponivel(href.slice(2).split('?')[0]) &&
+    (podeOrganizar() || !/[?]/.test(href)) && (!href.includes('acao=nova') || carteiraVisivel().length > 0));
   function shell(slug, crumbs, inner, wide) {
-    const nav = NAV.map((g) => {
-      const items = g.items.filter((it) => it[3].includes(app.role));
-      if (!items.length) return '';
-      const active = items.some((it) => navParent(slug) === it[0]);
-      const links = items.map((it) => `<li><a class="nav-link" href="#/${it[0]}" ${navParent(slug) === it[0] ? 'aria-current="page"' : ''}>${ic(it[2])}${it[1]}${navCount[it[0]] ? navCount[it[0]]() : ''}</a></li>`).join('');
+    const nav = UI.navegacao(app.role, app.real).map((g) => {
+      const active = g.items.some((it) => navParent(slug) === it.slug);
+      const links = g.items.map((it) => `<li><a class="nav-link" href="#/${it.slug}" ${navParent(slug) === it.slug ? 'aria-current="page"' : ''}>${ic(it.icon)}${it.label}${navCount[it.slug] ? navCount[it.slug]() : ''}</a></li>`).join('');
       if (g.flat) return `<ul class="nav-top" role="list" aria-label="${g.g}">${links}</ul>`;
       return `<details class="nav-group" data-nav-group="${esc(g.g)}" ${active || navState.manualmente?.[g.g] === true ? 'open' : ''}><summary>${g.icon ? ic(g.icon) : ''}${g.g}</summary><ul role="list" aria-label="${g.g}">${links}</ul></details>`;
-
     }).join('');
     const roleOpts = R.ROLES.map((r) => `<option value="${r.id}" ${r.id === app.role ? 'selected' : ''}>${r.label}</option>`).join('');
     const me = ME();
     return `<div class="shell ${navState.recolhida ? 'sidebar-recolhida' : ''}">
       <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
-        <div class="brand"><a href="#/s03-dashboard"><img src="assets/logo-razao-dinamica-branca.png" alt="Razão Dinâmica, ir para o painel"></a><button type="button" class="btn btn-ghost btn-icon close-nav" data-action="nav-close" aria-label="Fechar menu">${ic('i-x')}</button></div>
+        <div class="brand"><a href="${inicio()}"><img src="assets/logo-razao-dinamica-branca.png" alt="Razão Dinâmica, ir para o início"></a><button type="button" class="btn btn-ghost btn-icon close-nav" data-action="nav-close" aria-label="Fechar menu">${ic('i-x')}</button></div>
         <nav aria-label="Áreas de trabalho">
           ${nav}
         </nav>
         <div class="nav-quick"><h2>Acesso rápido</h2>
           ${atalhosPermitidos().filter(([, , label]) => ['Novo cliente', 'Pedir documentos', 'Registar documento'].includes(label)).map(([href, icon, label]) => `<a href="${href}">${ic(icon)}${label}</a>`).join('')}
         </div>
-        <details class="nav-reference"><summary>Protótipo</summary><a class="nav-link" href="#/s28-portal-dashboard">${ic('i-building')}Portal do cliente</a><a class="nav-link" href="#/navegacao">${ic('i-map')}Mapa de navegação</a><a class="nav-link" href="#/guia-estilo">${ic('i-grid')}Componentes</a></details>
+        ${app.real ? '' : `<details class="nav-reference"><summary>Protótipo</summary><a class="nav-link" href="#/s28-portal-dashboard">${ic('i-building')}Portal do cliente</a><a class="nav-link" href="#/navegacao">${ic('i-map')}Mapa de navegação</a><a class="nav-link" href="#/guia-estilo">${ic('i-grid')}Componentes</a></details>`}
         <div class="sidebar-foot"><span>${app.real ? 'Razão Dinâmica ERP' : 'Protótipo RD-01 · dados sintéticos de 09/12/2026'}</span><a class="legal-link" href="#/s02-legal">Informação legal</a></div>
       </aside>
       <div class="main">
@@ -290,7 +284,11 @@
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(R.ROLES.find((r) => r.id === app.role).label)}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
-        <main id="conteudo" class="content ${wide ? 'wide' : ''}">${allowed(slug) ? inner() : page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { text: `O papel ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã (ver ACCESS_CONTROL_MATRIX.md). Pode pedir um acesso temporário ao administrador, com motivo e prazo.` })}</div>`)}</main>
+        <main id="conteudo" class="content ${wide ? 'wide' : ''}">${!allowed(slug)
+          ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { text: `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+          : !disponivel(slug)
+            ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+            : inner()}</main>
       </div>
     </div>`;
   }
@@ -301,8 +299,8 @@
     return `<div class="auth"><div class="auth-side"><img src="assets/logo-razao-dinamica-branca.png" alt="Razão Dinâmica"><p class="big">Cada cliente, cada obrigação, cada mês num só mapa.</p><div class="grid-art" aria-hidden="true">${cells}</div><p class="ledger">Área reservada à equipa do gabinete.${app.real ? '' : ' Acesso com autenticação de dois fatores.'} Os clientes entram pelo portal próprio.</p></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
   }
   const S = {};
-  // S01 tem dois passos: credenciais e MFA (?passo=mfa)
-  S['s01-login'] = (q) => q.passo === 'mfa' ? S.mfa() : authLayout(`<h1 tabindex="-1" id="ptitle">Iniciar sessão</h1><p class="sub">Use o email profissional do gabinete.</p>
+  // S01: só credenciais. O segundo fator foi retirado por decisão do Luiz (2026-12-14).
+  S['s01-login'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Iniciar sessão</h1><p class="sub">Use o email profissional do gabinete.</p>
     <form data-form="login" novalidate>
       <div class="field"><label for="em">Email</label><input class="input input-lg" id="em" type="email" autocomplete="username" placeholder="nome@exemplo.invalid" aria-describedby="em-err"><span class="err" id="em-err" hidden>${ic('i-alert', 'i-sm')}Indique um email válido.</span></div>
       <div class="field"><label for="pw">Palavra-passe</label><input class="input input-lg" id="pw" type="password" autocomplete="current-password" aria-describedby="pw-err"><span class="err" id="pw-err" hidden>${ic('i-alert', 'i-sm')}Indique a palavra-passe.</span></div>
@@ -319,16 +317,10 @@
       <span class="err" id="mudar-err" role="alert" hidden></span>
       <button class="btn btn-primary btn-block" type="submit">Guardar e continuar</button>
     </form>`);
-  S.mfa = () => authLayout(`<ol class="stepper" aria-label="Passos de início de sessão"><li class="done">Credenciais</li><li class="cur" aria-current="step">Verificação</li></ol><h1 tabindex="-1" id="ptitle">Verificação em dois passos</h1><p class="sub">Introduza o código de 6 dígitos da sua aplicação de autenticação.</p>
-    <form data-form="mfa" novalidate><fieldset style="border:0;padding:0;margin:0 0 16px"><legend class="sr-only">Código de verificação</legend><div class="otp">${[1, 2, 3, 4, 5, 6].map((n) => `<input inputmode="numeric" maxlength="1" aria-label="Dígito ${n}" autocomplete="${n === 1 ? 'one-time-code' : 'off'}">`).join('')}</div></fieldset>
-    <span class="err" id="otp-err" hidden style="margin-bottom:12px;display:flex">${ic('i-alert', 'i-sm')}O código tem 6 dígitos.</span>
-    <button class="btn btn-primary btn-block" type="submit">Verificar e entrar</button></form>
-    <div class="alert a-info mt-4">${ic('i-info')}<p>Neste protótipo qualquer código de 6 dígitos é aceite. Perdeu o dispositivo? <a href="#/s02-recuperacao-acesso">Usar código de recuperação</a></p></div>`);
   S['s02-recuperacao-acesso'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Recuperar acesso</h1><p class="sub">Enviamos uma ligação de redefinição válida por 30 minutos [Proposta].</p>
     <form data-form="recover" novalidate><div class="field"><label for="rem">Email</label><input class="input input-lg" id="rem" type="email" autocomplete="username"></div><button class="btn btn-primary btn-block" type="submit">Enviar ligação</button></form>
     <div id="recover-ok" hidden class="alert a-success mt-4" role="status">${ic('i-check')}<p>Se o email pertencer a uma conta ativa, recebe a ligação dentro de minutos. Por segurança, a resposta é igual para qualquer email.</p></div>
-    <p class="mt-4" style="font-size:13px"><a href="#/s01-login">Voltar a iniciar sessão</a></p>
-    <p class="muted" style="font-size:12px">A recuperação do segundo fator é feita pelo administrador, com verificação de identidade presencial ou por videochamada [Proposta].</p>`);
+    <p class="mt-4" style="font-size:13px"><a href="#/s01-login">Voltar a iniciar sessão</a></p>`);
 
   /* ---------- Painel (S04) ---------- */
   function countMonth(rows) {
@@ -336,52 +328,169 @@
     rows.forEach((r) => Object.values(r.cells).forEach((c) => n[c.shown]++));
     return n;
   }
+  // Estado dos dados: distingue falha, carregamento e ausência de clientes de "sem trabalho".
+  const VE_TODOS = ['SG', 'AD', 'AF', 'AU']; // perfis que veem todas as carteiras (worker/clientes.mjs)
+  const semClientesTexto = () => !app.real || VE_TODOS.includes(app.perfil) ? 'Ainda não existem clientes registados.' : 'Não tem clientes atribuídos na sua carteira.';
+  function estadoDados() {
+    if (!app.real) return 'ok';
+    const chaves = refPeriodos().map(([y, m]) => chavePer(y, m));
+    if (chaves.some((k) => falhados.has(k))) return 'erro';
+    if (!carteiraVisivel().length) return 'sem-clientes';
+    if (chaves.some((k) => !periodos.has(k))) return 'a-carregar';
+    return 'ok';
+  }
+  const acaoSemClientes = () => podeEditarCliente() ? link('#/s05-novo-cliente', 'Criar cliente', 'btn-primary', 'i-plus') : '<p class="muted">Peça ao administrador para lhe atribuir clientes.</p>';
+  const caixaEstado = (estado) => estado === 'erro'
+    ? stateBox('error', { title: 'Não foi possível carregar o trabalho', text: 'O servidor não respondeu. Tente novamente; se persistir, avise o administrador.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-dados' }) })
+    : estado === 'sem-clientes' ? stateBox('empty', { title: semClientesTexto(), text: 'Sem clientes não há obrigações nem tarefas para acompanhar.', actions: acaoSemClientes() })
+      : stateBox('loading');
+  // Cronómetro partilhado (painel e O meu trabalho); compacto fica recolhido até ser usado.
+  function cronometroHtml(compacto) {
+    const t = tmGet(); const ativo = t.run || tmMs(t) > 0;
+    const face = '<div class="timer-face" id="tm-face" role="timer" aria-live="off">00:00:00</div>';
+    const botoes = `<div class="timer-btns"><button type="button" class="btn btn-primary btn-sm" data-tm-act="toggle" id="tm-toggle">${ic('i-clock', 'i-sm')}<span>Iniciar</span></button><button type="button" class="btn btn-sm" data-tm-act="save" id="tm-save" disabled>Guardar</button><button type="button" class="btn btn-ghost btn-sm" data-tm-act="reset" id="tm-reset" disabled>Repor</button></div>`;
+    const campos = `<div class="timer-fields"><label class="sr-only" for="tm-cli">Cliente</label><select class="select" id="tm-cli" data-tm="client"><option value="">Cliente (opcional: interno)</option>${carteiraVisivel().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+      <label class="sr-only" for="tm-act">Atividade</label><select class="select" id="tm-act" data-tm="activity">${['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Outra'].map((a) => `<option>${a}</option>`).join('')}</select></div>
+      <p class="muted timer-today" id="tm-today"></p>`;
+    if (compacto) return `<details class="card timer timer-discreto" ${ativo ? 'open' : ''}><summary>${ic('i-clock', 'i-sm')}<span>Cronómetro</span>${face}</summary><div class="tm-row">${botoes}</div>${campos}</details>`;
+    return `<section class="card timer" aria-label="Cronómetro de atividade"><div class="tm-row"><span class="ico">${ic('i-clock')}</span>${face}
+      ${botoes}</div>
+      ${campos}</section>`;
+  }
+  // Atividade sugerida ao cronometrar a partir de uma obrigação.
+  const atividadeDe = (o) => ['ivad', 'ivap', 'recap'].includes(o) ? 'IVA' : ['dmr', 'ret', 'ssdr', 'ssp'].includes(o) ? 'Salários' : o === 'fecho' ? 'Fecho' : o === 'efat' ? 'Lançamentos' : '';
+
   S['meu-trabalho'] = (q) => {
-    const filtros = { hoje: 'Hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', todas: 'Todas' };
+    const filtros = { hoje: 'Vence hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', tarefas: 'Tarefas abertas', todas: 'Todas' };
     const filtro = Object.hasOwn(filtros, q.f) ? q.f : 'todas';
+    const ambito = q.a === 'carteira' ? 'carteira' : 'eu';
     const dia = 86400000;
     const hoje = R.TODAY.getTime();
     const me = ME();
     const qtdDias = date => Math.round((date - hoje) / dia);
-    const value = (tipo, titulo, cliente, prazo, estado, href, espera = false) =>
-      ({ tipo, titulo, cliente, prazo, estado, href, espera });
-    const tarefas = tarefasVisiveis().filter(t => t.owner === me && filtroCarteira(t) && t.col !== 'Concluída')
-      .map(t => value('Tarefa', t.title, t.client, t.due, t.col, url('s13-detalhe-tarefa', { id: t.id, origem: 'trabalho', f: filtro })));
-    const obrigacoes = periodo(referencia.y, referencia.m).flatMap(({ client, cells }) =>
-      Object.entries(cells).filter(([, cell]) => cell.due && !['ok', 'su', 'na'].includes(cell.st) &&
-        cell.owner === me)
-        .map(([o, cell]) => value('Obrigação', OB(o).name, client.id, cell.due,
-          ST(cell.shown).label, url('s09-detalhe-obrigacao', { ...referencia, c: client.id, o, origem: 'trabalho', f: filtro }),
-          ['ad', 'bl'].includes(cell.st))));
-    const pendencias = R.requests.filter(r => ALL.includes(app.role) && filtroCarteira(r) && r.status !== 'Respondido')
-      .map(r => value('Pedido', r.title, r.client, r.due, r.status, url('s18-pedidos-documentos', { c: r.client, f: 'abertos' }), true));
+    const ctx = { origem: 'trabalho', f: filtro, a: ambito };
+    const meu = (owner) => ambito === 'carteira' || owner === me;
+    const item = (tipo, titulo, cliente, prazo, estado, href, extra) =>
+      ({ tipo, titulo, cliente, prazo, estado, href, espera: false, bloqueio: false, atraso: false, ...extra });
+    const tarefas = tarefasVisiveis().filter(t => meu(t.owner) && filtroCarteira(t) && t.col !== 'Concluída')
+      .map(t => item('Tarefa', t.title, t.client, t.due, t.col, url('s13-detalhe-tarefa', { id: t.id, ...ctx }),
+        { tarefa: t, owner: t.owner, atraso: qtdDias(t.due) < 0 }));
+    // Os dois períodos com prazos em curso (o IVA de M vence em M+2).
+    const obrigacoes = refPeriodos().flatMap(([y, m]) => periodo(y, m).flatMap(({ client, cells }) =>
+      Object.entries(cells).filter(([, cell]) => cell.due && !['ok', 'su', 'na'].includes(cell.st) && meu(cell.owner))
+        .map(([o, cell]) => item('Obrigação', OB(o).name, client.id, cell.due, cell.st,
+          url('s09-detalhe-obrigacao', { y, m, c: client.id, o, ...ctx }),
+          { cell, o, y, m, periodoTxt: MONTHS[m].toLowerCase(), owner: cell.owner, espera: cell.st === 'ad', bloqueio: cell.st === 'bl', atraso: cell.shown === 'at' }))));
+    const pendencias = R.requests.filter(r => filtroCarteira(r) && r.status !== 'Respondido')
+      .map(r => item('Pedido', r.title, r.client, r.due, r.status, url('s18-pedidos-documentos', { c: r.client, f: 'abertos' }), { espera: true }));
     const semana = new Date(R.TODAY);
     semana.setDate(semana.getDate() - (semana.getDay() + 6) % 7);
-    const inicio = qtdDias(semana);
-    const items = [...tarefas, ...obrigacoes, ...pendencias].filter(item => {
-      const d = qtdDias(item.prazo);
-      if (filtro === 'hoje') return d === 0;
-      if (filtro === 'semana') return d >= inicio && d < inicio + 7;
-      if (filtro === 'atraso') return d < 0;
-      if (filtro === 'espera') return item.espera;
+    const inicioSemana = qtdDias(semana);
+    const passa = (it, f) => {
+      const d = qtdDias(it.prazo);
+      if (f === 'hoje') return d === 0;
+      if (f === 'semana') return d >= inicioSemana && d < inicioSemana + 7;
+      if (f === 'atraso') return d < 0 || it.atraso;
+      if (f === 'espera') return it.espera;
+      if (f === 'tarefas') return it.tipo === 'Tarefa';
       return true;
-    }).sort((a, b) => a.prazo - b.prazo || Number(b.espera) - Number(a.espera));
-    const recent = fluxo.eventos.filter(e => e.actor === U(me).name && e.role === app.role).slice(-5).reverse();
-    return page('O meu trabalho', 'Tarefas, obrigações e pedidos da sua área de trabalho. Referência de demonstração: ' + fmtD(R.TODAY),
-      link('#/s11-tarefas-lista', 'Abrir tarefas', '', 'i-tasks'),
-      '<nav class="toolbar" aria-label="Filtrar trabalho">' + Object.entries(filtros).map(([id, label]) =>
-        '<a class="btn' + (filtro === id ? ' btn-primary' : '') + '" href="' + url('meu-trabalho', { f: id }) +
-        '"' + (filtro === id ? ' aria-current="page"' : '') + '>' + label + '</a>').join('') + '</nav>' +
-      table([
-        { h: 'Trabalho', f: i => '<a href="' + esc(i.href) + '">' + esc(i.titulo) + '</a><div class="sub">' + i.tipo + '</div>' },
-        { h: 'Cliente', f: i => clientLink(C(i.cliente)) },
-        { h: 'Prazo', f: i => fmtD(i.prazo) },
-        { h: 'Estado', f: i => esc(i.estado) }
-      ], items, { label: 'Trabalho prioritário', empty: 'Sem trabalho para este filtro.' }) +
-      '<div class="mt-4">' + panel('Atividade recente', recent.length ? timeline(recent.map(entradaHistorico)) :
-        '<p>Sem atividade guardada para este perfil.</p>') + '</div>');
-  };
+    };
+    const todos = [...tarefas, ...obrigacoes, ...pendencias];
+    // Atrasos e bloqueios primeiro; depois por prazo.
+    const peso = (it) => (it.atraso ? 0 : it.bloqueio ? 1 : 2);
+    const items = todos.filter(it => passa(it, filtro)).sort((a, b) => peso(a) - peso(b) || a.prazo - b.prazo);
+    const estado = estadoDados();
+    const periodosTxt = refPeriodos().map(([y, m]) => MONTHS[m].toLowerCase()).join(' e ');
 
+    const prazoCel = (it) => {
+      const d = qtdDias(it.prazo);
+      const marca = d < 0 ? tone(`Atrasado ${-d} d`, 'danger', 'st-at') : d === 0 ? tone('Hoje', 'warning', 'i-clock') : '';
+      return `<span class="mt-prazo">${fmtD(it.prazo)}</span>${marca ? ' ' + marca : ''}`;
+    };
+    const estadoCel = (it) => it.tipo === 'Obrigação' ? badge(it.cell.shown) + (it.cell.shown === 'at' ? `<div class="sub">${esc(ST(it.cell.st).label)}</div>` : '')
+      : tone(it.estado, it.espera ? 'warning' : 'neutral', it.espera ? 'st-ad' : '');
+    const cronoBtn = (it) => it.tipo === 'Pedido' ? '' : btn('', { cls: 'btn-ghost btn-sm btn-icon', icon: 'i-clock', action: 'tm-contexto',
+      attrs: `data-cli="${esc(it.cliente)}" data-act="${esc(it.o ? atividadeDe(it.o) : '')}" aria-label="Cronometrar: ${esc(it.titulo)}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}, ${esc(C(it.cliente).name)}" title="Cronometrar"` });
+    const acaoCel = (it) => {
+      const texto = UI.proximaAcao(it.tipo, it.tipo === 'Obrigação' ? it.cell.st : it.estado);
+      const concluir = it.tarefa && podeAlterarTarefa(it.tarefa) ? btn('Concluir', { cls: 'btn-sm', action: 'mudar-tarefa', attrs: `data-id="${esc(it.tarefa.id)}" data-acao="concluir"` }) : '';
+      return `<div class="mt-acao"><span>${esc(texto)}</span>${concluir}${cronoBtn(it)}</div>`;
+    };
+    const trabalhoCel = (it) => `<a href="${esc(it.href)}">${esc(it.titulo)}</a><div class="sub">${it.tipo}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}${ambito === 'carteira' && it.owner ? ' · ' + esc(U(it.owner).name) : ''}</div>`;
+
+    let corpo;
+    if (estado !== 'ok') corpo = `<div class="panel">${caixaEstado(estado)}</div>`;
+    else if (!todos.length) {
+      corpo = `<div class="panel">${stateBox('empty', ambito === 'eu'
+        ? { title: 'Sem trabalho atribuído a si', text: `Não há tarefas nem obrigações em aberto em seu nome nos períodos de ${periodosTxt}.`, actions: link(url('meu-trabalho', { f: filtro, a: 'carteira' }), 'Ver toda a carteira') }
+        : { title: 'Sem trabalho em aberto na carteira', text: `Todas as obrigações dos períodos de ${periodosTxt} estão submetidas, concluídas ou não se aplicam.`, actions: '' })}</div>`;
+    } else {
+      corpo = table([
+        { h: 'Trabalho', f: trabalhoCel },
+        { h: 'Cliente', f: it => clientLink(C(it.cliente)) },
+        { h: 'Prazo', f: prazoCel },
+        { h: 'Estado', f: estadoCel },
+        { h: 'Próxima ação', f: acaoCel }
+      ], items, {
+        label: 'Trabalho prioritário', cls: 'mt-tabela',
+        rowAttr: (it) => `data-href="${esc(it.href)}" class="${it.atraso ? 'linha-atraso' : it.bloqueio ? 'linha-bloqueio' : ''}"`,
+        emptyTitle: 'Nada para o filtro «' + filtros[filtro] + '»',
+        empty: `Há ${todos.length} ${todos.length === 1 ? 'trabalho' : 'trabalhos'} em aberto fora deste filtro.`,
+        emptyActions: link(url('meu-trabalho', { f: 'todas', a: ambito }), 'Ver todas')
+      });
+    }
+    const conta = (f) => todos.filter(it => passa(it, f)).length;
+    const contagem = (f) => estado === 'ok' ? ` <span class="n">${conta(f)}</span>` : '';
+    // Resumo do dia: cada indicador é um filtro da fila, no âmbito escolhido. Sem dados, não há resumo.
+    const resumoDef = [['hoje', 'Vence hoje', 'i-clock', 'warn'], ['atraso', 'Em atraso', 'st-at', 'risco'], ['espera', 'A aguardar terceiros', 'st-ad', 'espera'], ['tarefas', 'Tarefas abertas', 'i-tasks', '']];
+    const resumo = estado !== 'ok' ? '' : `<nav class="mt-resumo" aria-label="Resumo do dia">${resumoDef.map(([id, label, icon, cls]) => {
+      const n = conta(id), ativo = filtro === id;
+      return `<a class="mt-ind ${cls} ${n ? '' : 'zero'}${ativo ? ' on' : ''}" href="${url('meu-trabalho', { f: ativo ? 'todas' : id, a: ambito })}"${ativo ? ' aria-current="page"' : ''} aria-label="${label}: ${n}${ativo ? ', filtro ativo; clique para ver todas' : ''}">${ic(icon)}<span class="v">${n}</span><span class="l">${label}</span></a>`;
+    }).join('')}</nav>`;
+    // Filtros que o resumo não cobre ficam como ligações secundárias.
+    const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'todas'].map((id) =>
+      `<a class="btn btn-sm${filtro === id ? ' btn-primary' : ''}" href="${url('meu-trabalho', { f: id, a: ambito })}"${filtro === id ? ' aria-current="page"' : ''}>${filtros[id]}${contagem(id)}</a>`).join('') + '</nav>';
+    // Até cinco prioridades: atrasos, bloqueios e o que vence hoje. Só na vista inicial, para não duplicar a fila filtrada.
+    const motivoDe = (it) => {
+      const d = qtdDias(it.prazo);
+      if (it.bloqueio) {
+        const ev = eventosDaCelula(it.y, it.m, it.cliente, it.o).filter(e => e.st === 'bl' && e.motivo).at(-1);
+        return 'Bloqueada' + (ev ? ': ' + ev.motivo : '') + (d < 0 ? ` (atrasada ${-d} d)` : '');
+      }
+      if (d < 0 || it.atraso) return d < 0 ? `Atrasado ${-d} ${-d === 1 ? 'dia' : 'dias'}` : 'Fora do prazo interno';
+      if (d === 0) return 'Vence hoje';
+      return '';
+    };
+    // Alterna atraso, bloqueio e vence hoje, para que um tipo não esconda os outros.
+    const prioritarios = [];
+    if (estado === 'ok' && filtro === 'todas') {
+      const cat = (it) => it.bloqueio ? 1 : (qtdDias(it.prazo) < 0 || it.atraso) ? 0 : 2;
+      const grupos = [[], [], []];
+      todos.map(it => ({ it, motivo: motivoDe(it) })).filter(x => x.motivo).sort((a, b) => a.it.prazo - b.it.prazo).forEach(x => grupos[cat(x.it)].push(x));
+      prioritarios.push(...UI.intercalar(grupos, 5));
+    }
+    const totalPrio = estado !== 'ok' || filtro !== 'todas' ? 0 : todos.filter(it => motivoDe(it)).length;
+    const prioridades = estado !== 'ok' || filtro !== 'todas' ? '' : `<section class="panel mt-prio" aria-labelledby="h-prio"><div class="panel-head"><h2 id="h-prio">Comece por aqui</h2><span class="spacer"></span>${totalPrio > 5 ? `<span class="muted">5 de ${totalPrio}</span>` : ''}</div>
+      ${prioritarios.length ? `<ol class="mt-prio-lista">${prioritarios.map(({ it, motivo }) => `<li class="${it.bloqueio ? 'bloq' : it.atraso || qtdDias(it.prazo) < 0 ? 'risco' : 'hoje'}">
+        <div class="mt-prio-o"><a href="${esc(it.href)}">${esc(it.titulo)}</a><span class="sub">${esc(C(it.cliente).name)}${it.periodoTxt ? ' · ' + it.tipo.toLowerCase() + ' de ' + it.periodoTxt : ''}</span></div>
+        <div class="mt-prio-m"><span class="mt-prazo">${fmtD(it.prazo)}</span><span class="motivo">${esc(motivo)}</span></div>
+        <a class="mt-prio-a" href="${esc(it.href)}">${esc(UI.proximaAcao(it.tipo, it.tipo === 'Obrigação' ? it.cell.st : it.estado))}${ic('i-right', 'i-sm')}</a></li>`).join('')}</ol>`
+        : `<p class="muted mt-prio-vazio">${ic('i-check', 'i-sm')} Nada em atraso, bloqueado ou a vencer hoje${ambito === 'eu' ? ' em seu nome' : ' na carteira'}. Siga a fila abaixo.</p>`}</section>`;
+    const ambitos = `<div class="seg mt-ambito" role="group" aria-label="Âmbito">${[['eu', 'Atribuído a mim'], ['carteira', 'Toda a carteira']].map(([id, label]) =>
+      `<a href="${url('meu-trabalho', { f: filtro, a: id })}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
+    const sub = (ambito === 'eu' ? 'Trabalho atribuído a si' : 'Todo o trabalho em aberto') + ' na carteira autorizada' +
+      (app.real ? ` (${carteiraVisivel().length} ${carteiraVisivel().length === 1 ? 'cliente' : 'clientes'}). Hoje, ${fmtD(R.TODAY)}; períodos de ${periodosTxt}.` : `. Dados de demonstração de ${fmtD(R.TODAY)}.`);
+    // Atalhos só com o que o perfil pode fazer: o cofre lê-se com SG/AF e as tarefas criam-se com SG, CC, TC e AF (worker).
+    const podeCredenciais = allowed('s07-cofre-acessos') && (!app.real || podeRevelar());
+    const podeCriarTarefa = podeOrganizar() && carteiraVisivel().length > 0 && (!app.real || ['SG', 'CC', 'TC', 'AF'].includes(app.perfil));
+    const atalhosMt = (allowed('s04-clientes') ? link('#/s04-clientes', 'Consultar clientes', 'btn-sm', 'i-building') : '') +
+      (podeCredenciais ? link('#/s07-cofre-acessos', 'Consultar credenciais', 'btn-sm', 'i-key') : '') +
+      (podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : '');
+    const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
+    return page('O meu trabalho', sub, atalhosMt,
+      `<div class="mt-topo">${ambitos}</div>` + resumo + prioridades + `<div class="mt-barra">${chips}${filtro !== 'todas' && !['semana'].includes(filtro) ? `<span class="mt-filtro-ativo" role="status">Filtro: ${filtros[filtro]} · <a href="${url('meu-trabalho', { f: 'todas', a: ambito })}">ver todas</a></span>` : ''}</div>` + cronometroHtml(true) + corpo +
+      (recent.length ? '<div class="mt-4">' + panel('A sua atividade recente', timeline(recent.map(entradaHistorico))) + '</div>' : ''));
+  };
   S['s03-dashboard'] = () => {
     const rows = periodo(referencia.y, referencia.m); const n = countMonth(rows);
     const risks = [];
@@ -401,11 +510,14 @@
     const pct = applicable ? Math.round(((n.su + n.ok) / applicable) * 100) : 0;
     const eurG = (v) => v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).replace(/\u00a0/g, ' ');
     const kpi = (cls, icon, label, value, chip, note, href) => `<a class="kpi-card ${cls}" href="${href}"><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${value}${chip ? `<small>${chip}</small>` : ''}</span>${note ? `<span class="note">${note}</span>` : ''}</span></a>`;
+    // Administrador: risco primeiro (atrasos, bloqueios, revisões). Módulos sem dados reais não entram com zeros.
+    const verHonorarios = allowed('s16-honorarios') && disponivel('s16-honorarios');
     const kpis = `<div class="kpi-row">
-      ${kpi('danger', 'i-alert', 'Obrigações em atraso', n.at, `${n.bl} bloqueadas`, '', '#/s08-mapa-mensal?st=at')}
-      ${kpi('ok', 'i-clock', 'Prontas para submissão', n.ps, `${n.rv} em revisão`, '', '#/s08-mapa-mensal?st=ps')}
-      ${kpi('doc', 'i-file', 'Pedidos de documentos', missing, newReq ? `${newReq} sem resposta` : '', '', '#/s18-pedidos-documentos?f=abertos')}
-      ${allowed('s16-honorarios') ? kpi('fee', 'i-euro', 'Honorários em dívida', eurG(debt), '', `${debtors} clientes${fict}`, '#/s16-honorarios?f=vencidos') : ''}</div>`;
+      ${kpi('danger', 'i-alert', 'Obrigações em atraso', n.at, '', '', '#/s08-mapa-mensal?st=at')}
+      ${kpi('doc', 'st-bl', 'Bloqueadas', n.bl, '', '', '#/s08-mapa-mensal?st=bl')}
+      ${kpi('ok', 'st-rv', 'Em revisão', n.rv, 'a aprovar', '', '#/s08-mapa-mensal?st=rv')}
+      ${disponivel('s18-pedidos-documentos') ? kpi('doc', 'i-file', 'Pedidos de documentos', missing, newReq ? `${newReq} sem resposta` : '', '', '#/s18-pedidos-documentos?f=abertos') : kpi('ok', 'st-ps', 'Prontas para submissão', n.ps, '', '', '#/s08-mapa-mensal?st=ps')}
+      ${verHonorarios ? kpi('fee', 'i-euro', 'Honorários em dívida', eurG(debt), '', `${debtors} clientes${fict}`, '#/s16-honorarios?f=vencidos') : ''}</div>`;
     const tile = (cls, icon, v, label, href) => `<a class="stat-tile ${cls}" href="#/s08-mapa-mensal?${href}">${ic(icon)}<span><b>${v}</b><span>${label}</span></span></a>`;
     // Todos os clientes com trabalho em aberto, do mais urgente para o menos: bloqueada, atraso, documentação, revisão, pronta, execução, pendente
     const ordem = ['bl', 'at', 'ad', 'rv', 'ps', 'ex', 'pe'];
@@ -415,12 +527,12 @@
       const worst = ordem.find((st) => open.some(([, c]) => c.shown === st));
       const mine = open.filter(([, c]) => c.shown === worst);
       const dues = mine.map(([, c]) => c.due).filter(Boolean).sort((x, y) => x - y);
-      return { client: r.client, obs: mine.map(([ob]) => OB(ob).short), st: worst, due: dues[0] || null, rank: ordem.indexOf(worst), n: mine.length };
+      return { client: r.client, obs: mine.map(([ob]) => OB(ob).short), st: worst, due: dues[0] || null, rank: ordem.indexOf(worst), n: mine.length, owner: mine[0][1].owner };
     }).filter(Boolean).sort((x, y) => (x.rank - y.rank) || (y.n - x.n) || ((x.due || 0) - (y.due || 0)));
     const mapRows = top.slice(0, 5).map((e) => `<tr data-fit-item><td><a class="cli" href="#/s06-ficha-cliente?id=${e.client.id}">${ic('i-building')}<span>${esc(e.client.name)}</span></a></td><td class="ob">${esc(e.obs.slice(0, 2).join(', '))}${e.obs.length > 2 ? ` +${e.obs.length - 2}` : ''}</td><td>${badge(e.st)}</td><td class="num">${e.due ? fmtDs(e.due) : ''}</td></tr>`).join('');
-    const mapa = `<section class="card" aria-labelledby="h-mapa"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-mapa">Mapa mensal de obrigações</h2><div class="sub">Novembro 2026 · ${rows.length} clientes</div></div><div class="map-progress"><b>${pct}% concluídas</b><div class="bar" role="img" aria-label="${pct}% das obrigações aplicáveis submetidas ou concluídas"><span style="width:${pct}%"></span></div></div></div>
+    const mapa = `<section class="card" aria-labelledby="h-mapa"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-mapa">Mapa mensal de obrigações</h2><div class="sub">Período de ${rotuloPeriodo(referencia.y, referencia.m)} · ${rows.length} ${rows.length === 1 ? 'cliente' : 'clientes'}</div></div><div class="map-progress"><b>${pct}% concluídas</b><div class="bar" role="img" aria-label="${pct}% das obrigações aplicáveis submetidas ou concluídas"><span style="width:${pct}%"></span></div></div></div>
       <div class="stat-tiles">${tile('t-su', 'st-ok', n.su, 'Submetidas', 'st=su&cols=')}${tile('t-ex', 'st-ex', n.ex, 'Em execução', 'st=ex&cols=')}${tile('t-ad', 'st-ad', n.ad, 'Aguardar docs', 'st=ad&cols=')}${tile('t-rv', 'st-rv', n.rv, 'Em revisão', 'st=rv&cols=')}${tile('t-bl', 'st-bl', n.bl, 'Bloqueadas', 'st=bl&cols=')}</div>
-      <div class="table-scroll"><table class="mini-table"><thead><tr><th scope="col">Cliente</th><th scope="col">Obrigação</th><th scope="col">Estado</th><th scope="col" class="num">Prazo</th></tr></thead><tbody data-fit>${mapRows || '<tr><td colspan="4">Sem atrasos nem bloqueios neste mês.</td></tr>'}</tbody></table></div><div class="card-foot"><a href="#/s08-mapa-mensal">Ver mapa completo →</a></div></section>`;
+      <div class="table-scroll"><table class="mini-table"><thead><tr><th scope="col">Cliente</th><th scope="col">Obrigação</th><th scope="col">Estado</th><th scope="col" class="num">Prazo</th></tr></thead><tbody data-fit>${mapRows || '<tr><td colspan="4">Sem obrigações em aberto neste período.</td></tr>'}</tbody></table></div><div class="card-foot"><a href="#/s08-mapa-mensal">Ver mapa completo →</a></div></section>`;
 
     const day = 86400000;
     const open = tarefasVisiveis().filter(t => filtroCarteira(t) && t.col !== 'Concluída' && true).sort((a, b) => a.due - b.due);
@@ -428,7 +540,7 @@
     const mine = open.filter((t) => t.owner === ME());
     const tkView = mine.length ? 'mine' : 'team';
     const tkLi = (t) => { const p = prio(t); return `<li data-fit-item><span class="box" aria-hidden="true"></span><a href="#/s13-detalhe-tarefa?id=${t.id}" title="${esc(C(t.client).name)}">${esc(t.title)}</a><span class="due">${fmtDs(t.due)}</span><span class="prio ${p[0]}">${p[1]}</span></li>`; };
-    const tkList = (k, list) => `<ul class="task-list" data-fit data-tk-list="${k}" ${tkView === k ? '' : 'hidden'}>${list.length ? list.slice(0, 5).map(tkLi).join('') : '<li class="muted">Sem tarefas atribuídas ao seu utilizador.</li>'}</ul>`;
+    const tkList = (k, list) => `<ul class="task-list" data-fit data-tk-list="${k}" ${tkView === k ? '' : 'hidden'}>${list.length ? list.slice(0, 5).map(tkLi).join('') : `<li class="muted">${k === 'mine' ? 'Sem tarefas em aberto atribuídas a si.' : 'Sem tarefas em aberto na equipa.'}</li>`}</ul>`;
     const tasks = `<section class="card" aria-labelledby="h-tar"><div class="card-head"><span class="ico">${ic('i-tasks')}</span><div><h2 id="h-tar">Tarefas</h2></div><div class="seg" role="group" aria-label="Âmbito das tarefas"><button type="button" data-tk="mine" aria-pressed="${tkView === 'mine'}">Minhas ${mine.length}</button><button type="button" data-tk="team" aria-pressed="${tkView === 'team'}">Equipa <span class="n">${open.length}</span></button></div></div>
       ${tkList('mine', mine)}${tkList('team', open)}
       <div class="card-foot"><a href="#/s11-tarefas-lista">Ver todas as tarefas →</a></div></section>`;
@@ -440,9 +552,9 @@
       if (!c.due || c.due.getFullYear() !== R.TODAY.getFullYear() || c.due.getMonth() !== R.TODAY.getMonth() || c.due < R.TODAY) return;
       const k = c.due.getDate() + oid + mm; const e = agMap.get(k) || { d: c.due, oid, mm, n: 0 }; e.n++; agMap.set(k, e);
     }); }));
-    const upcoming = [...agMap.values()].sort((x, y) => x.d - y.d).slice(0, 5).map((e) => [`${e.d.getDate()} dez`, `${OB(e.oid).short} (${e.n} cliente${e.n > 1 ? 's' : ''})`, e.mm === 9 ? 'Outubro' : 'Novembro']);
+    const upcoming = [...agMap.values()].sort((x, y) => x.d - y.d).slice(0, 5).map((e) => [`${e.d.getDate()} ${MONTHS[e.d.getMonth()].slice(0, 3).toLowerCase()}`, `${OB(e.oid).short} (${e.n} cliente${e.n > 1 ? 's' : ''})`, MONTHS[e.mm]]);
     const agenda = `<section class="card" aria-labelledby="h-ag"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-ag">Agenda fiscal</h2><div class="sub" title="Datas por validar. Dados fictícios.">Próximos prazos legais</div></div></div>
-      <ol class="agenda" data-fit>${upcoming.map((u) => `<li data-fit-item><span class="dot" aria-hidden="true"></span><span class="when">${u[0]}</span><span class="what">${esc(u[1])}<small>Ref.: ${u[2]}</small></span></li>`).join('')}</ol><div class="card-foot"><a href="#/s10-calendario-fiscal">Ver calendário →</a></div></section>`;
+      <ol class="agenda" data-fit>${upcoming.length ? '' : `<li class="muted">Sem prazos legais até ao fim de ${MONTHS[R.TODAY.getMonth()].toLowerCase()}.</li>`}${upcoming.map((u) => `<li data-fit-item><span class="dot" aria-hidden="true"></span><span class="when">${u[0]}</span><span class="what">${esc(u[1])}<small>Ref.: ${u[2]}</small></span></li>`).join('')}</ol><div class="card-foot"><a href="#/s10-calendario-fiscal">Ver calendário →</a></div></section>`;
 
     // Série: novembro vem dos honorários; Jun a Out são ilustrativos (identificados no gráfico)
     const months = ['Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov']; const f = [0.78, 0.86, 0.82, 0.93, 0.97, 1]; const r = [0.7, 0.8, 0.78, 0.9, 0.94, totalFees ? received / totalFees : 0];
@@ -457,18 +569,23 @@
     const recentAcc = R.audit.filter((a) => a.action === 'Pediu revelação de acesso' && filtroCarteira({ client: a.client })).sort((x, y) => y.at - x.at).slice(0, 4).map((a) => { const ac = R.accesses.find((x) => x.client === a.client && x.platform !== 'Banco (consulta)'); return ac ? { a, plat: ac.platform } : null; }).filter(Boolean);
     const acessosCard = allowed('s07-cofre-acessos') ? `<section class="card acc-card" aria-labelledby="h-acc"><div class="card-head"><span class="ico">${ic('i-key')}</span><div><h2 id="h-acc">Consulta de acessos</h2><div class="sub">Últimos acessos de clientes à plataforma</div></div><a class="more" href="#/s07-cofre-acessos">Ver todos →</a></div>
       <ul class="acc-recent" aria-label="Últimos acessos">${recentAcc.map(({ a, plat }) => `<li><span class="ic">${ic('i-user')}</span><a href="#/s06-ficha-cliente?id=${a.client}">${esc(C(a.client).name)}</a><span class="pill">${esc(plat)}</span><span class="when">${whenTxt(a.at)}</span></li>`).join('') || '<li class="muted">Sem consultas recentes.</li>'}</ul></section>` : '';
-    const cronometro = `<section class="card timer" aria-label="Cronómetro de atividade"><div class="tm-row"><span class="ico">${ic('i-clock')}</span><div class="timer-face" id="tm-face" role="timer" aria-live="off">00:00:00</div>
-      <div class="timer-btns"><button type="button" class="btn btn-primary btn-sm" data-tm-act="toggle" id="tm-toggle">${ic('i-clock', 'i-sm')}<span>Iniciar</span></button><button type="button" class="btn btn-sm" data-tm-act="save" id="tm-save" disabled>Guardar</button><button type="button" class="btn btn-ghost btn-sm" data-tm-act="reset" id="tm-reset" disabled>Repor</button></div></div>
-      <div class="timer-fields"><label class="sr-only" for="tm-cli">Cliente</label><select class="select" id="tm-cli" data-tm="client"><option value="">Cliente (opcional: interno)</option>${carteiraVisivel().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
-      <label class="sr-only" for="tm-act">Atividade</label><select class="select" id="tm-act" data-tm="activity">${['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Outra'].map((a) => `<option>${a}</option>`).join('')}</select></div>
-      <p class="muted timer-today" id="tm-today"></p></section>`;
+    const cronometro = cronometroHtml();
+    // Responsáveis com obrigações em risco no período: onde o Administrador precisa de intervir.
+    const porResp = new Map();
+    rows.forEach((r) => Object.values(r.cells).forEach((c) => {
+      if (!['at', 'bl', 'rv', 'ps'].includes(c.shown)) return;
+      const k = c.owner || ''; const e = porResp.get(k) || { at: 0, bl: 0, rv: 0, ps: 0 }; e[c.shown]++; porResp.set(k, e);
+    }));
+    const numResp = (u, st, v) => v ? `<a href="${esc(url('s08-mapa-mensal', { st, owner: u, cols: '' }))}">${v}</a>` : '<span class="muted">0</span>';
+    const respCard = `<section class="card" aria-labelledby="h-resp"><div class="card-head"><span class="ico">${ic('i-users')}</span><div><h2 id="h-resp">Por responsável</h2><div class="sub">Atrasos, bloqueios e revisões do período</div></div></div>
+      ${porResp.size ? `<div class="table-scroll"><table class="mini-table"><thead><tr><th scope="col">Responsável</th><th scope="col" class="num">Em atraso</th><th scope="col" class="num">Bloqueadas</th><th scope="col" class="num">Em revisão</th><th scope="col" class="num">Prontas</th></tr></thead><tbody>${[...porResp].sort((a, b) => (b[1].at + b[1].bl) - (a[1].at + a[1].bl) || b[1].rv - a[1].rv).map(([u, e]) => `<tr><td>${u ? avatar(u, true) : '<span class="muted">Sem responsável</span>'}</td><td class="num">${numResp(u, 'at', e.at)}</td><td class="num">${numResp(u, 'bl', e.bl)}</td><td class="num">${numResp(u, 'rv', e.rv)}</td><td class="num">${numResp(u, 'ps', e.ps)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Ninguém tem obrigações em atraso, bloqueadas ou à espera de revisão neste período.</p>'}</section>`;
     const quickBar = `<nav class="quick-bar" aria-label="Ações rápidas">${quickA.map((a) => `<a class="btn btn-sm" href="${a[0]}">${ic(a[1], 'i-sm')}${a[2]}</a>`).join('')}</nav>`;
     return `<div class="dash">
-      <div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${hello}, <strong>${esc(me.name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">Aqui está um resumo da operação do gabinete.</p></div>${link('#/meu-trabalho', 'O meu trabalho', 'btn-sm', 'i-tasks')}</div>
+      <div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${hello}, <strong>${esc(me.name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">${estadoDados() === 'ok' ? 'O que está em risco no período de ' + rotuloPeriodo(referencia.y, referencia.m) + '.' : 'Resumo da operação do gabinete.'}</p></div>${link('#/meu-trabalho', 'O meu trabalho', 'btn-sm', 'i-tasks')}</div>
         ${quickBar}<div class="dash-meta">${cronometro}</div></div>
-      <div class="dash-top">${kpis}</div>
+      ${estadoDados() !== 'ok' ? `<div class="panel">${caixaEstado(estadoDados())}</div></div>` : `<div class="dash-top">${kpis}</div>
       <div class="dash-mid">${mapa}${agenda}${tasks}</div>
-      <div class="dash-bot" style="grid-template-columns:${acessosCard && allowed('s16-honorarios') ? 'minmax(0,3fr) minmax(0,1fr)' : 'minmax(0,1fr)'}">${acessosCard}${allowed('s16-honorarios') ? fin : ''}</div></div>`;
+      <div class="dash-bot" style="grid-template-columns:${verHonorarios ? 'minmax(0,3fr) minmax(0,1fr)' : 'minmax(0,1fr)'}">${app.real ? respCard : acessosCard}${verHonorarios ? fin : ''}</div></div>`}`;
   };
   function loadData() { return R.users.filter((u) => ['TC', 'CC'].includes(u.role)).map((u, i) => ({ id: u.id, h: [41, 29, 36, 44, 31][i], cap: u.cap })); }
   function hbar(label, v, cap) {
@@ -480,7 +597,9 @@
   const estadosCliente = ['Ativo', 'Em onboarding', 'Suspenso'];
   const tiposCliente = ['Coletiva', 'Singular', 'Sem fins lucrativos'];
   const opcoesIva = [['mensal', 'Normal mensal'], ['trimestral', 'Normal trimestral'], ['isento53', 'Isento art. 53.º']];
-  const opcoesEquipa = role => R.users.filter(u => u.role === role).map(u => [u.id, u.name]);
+  // Em modo real a equipa é SG/AF além de CC/TC; mesmos perfis que o worker aceita (worker/clientes.mjs).
+  const EQUIPA_REAL = { CC: ['CC', 'SG', 'AF'], TC: ['TC', 'SG', 'AF'] };
+  const opcoesEquipa = role => R.users.filter(u => app.real ? (EQUIPA_REAL[role] || [role]).includes(u.role) : u.role === role).map(u => [u.id, u.name]);
   const opcoes = (items, valor) => items.map(item => {
     const [id, label] = Array.isArray(item) ? item : [item, item];
     return '<option value="' + esc(id) + '"' + (id === valor ? ' selected' : '') + '>' + esc(label) + '</option>';
@@ -493,6 +612,7 @@
   function formularioCliente(q) {
     if (q.modelo === '1') return clienteModelo();
     const c = q.id ? carteiraVisivel().find(cliente => cliente.id === q.id) : null;
+    const x = c?.extra || {};
     if ((q.id && !c) || !podeEditarCliente(c)) {
       return page('Registo indisponível', 'Verifique o acesso à carteira e a ligação ao servidor local.', link(destinoCarteira(), 'Voltar à carteira'), '');
     }
@@ -510,7 +630,7 @@
         input('nif', (app.real ? 'NIF (obrigatório)' : 'NIF fictício (obrigatório)'), 20, c?.nif, 'required inputmode="numeric"') +
         select('type', 'Tipo de pessoa (obrigatório)', tiposCliente, c?.type) +
         select('status', 'Estado (obrigatório)', estadosCliente, c?.status || 'Em onboarding') +
-        input('email', (app.real ? 'Email' : 'Email fictício'), 160, c?.email, 'type="email"') +
+        input('email', (app.real ? 'Emails (separe vários com ;)' : 'Email fictício'), 400, c?.email, 'type="text" inputmode="email" autocomplete="off"') +
         input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, c?.phone, 'type="tel"') + '</div>') +
       '<div class="mt-4">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
         select('regime', 'Regime de IVA (obrigatório)', opcoesIva, c?.regime) +
@@ -520,16 +640,27 @@
         input('tags', 'Serviços ou etiquetas (separe com |)', 200, c?.tags.join(' | ')) +
         select('contab', 'Contabilidade (obrigatório)', ['Organizada', 'Simplificado'], c?.contab === 'Simplificado' ? 'Simplificado' : (c ? (c.contab === 'Organizada' ? 'Organizada' : '') : 'Organizada')) +
         input('workers', 'Número de trabalhadores', 4, c?.workers ?? 0, 'type="number" min="0" max="9999" inputmode="numeric"') +
-        (app.real && app.role === 'AD' ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
+        (app.real && GESTAO.includes(app.role) ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
+        input('irc', 'Regime de IRC', 60, x.irc) +
+        input('since', 'Cliente desde (ano)', 4, c?.since ?? new Date().getFullYear(), 'type="number" min="1900" max="' + new Date().getFullYear() + '" inputmode="numeric"') +
         '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Obrigações adicionais</legend>' +
         [['intracom', 'Operações intracomunitárias'], ['selo', 'Imposto do selo'], ['naoRes', 'Pagamentos a não residentes']].map(([k, t]) =>
           '<label class="check"><input type="checkbox" name="' + k + '"' + (c?.[k] ? ' checked' : '') + '> ' + t + '</label>').join('') + '</fieldset></div>') + '</div>' +
+      '<div class="mt-4">' + panel('Morada e sítio web', '<div class="grid g-2">' +
+        input('morada', 'Morada', 300, x.morada) + input('site', 'Sítio web', 200, x.site, 'type="text" inputmode="url" placeholder="www.exemplo.pt"') + '</div>') + '</div>' +
+      '<div class="mt-4">' + panel('Representante legal', '<div class="grid g-2">' +
+        input('rep_nome', 'Nome', 130, x.rep_nome) + input('rep_nif', 'NIF', 20, x.rep_nif, 'inputmode="numeric"') +
+        input('rep_funcao', 'Função', 60, x.rep_funcao, 'placeholder="Gerente"') + input('rep_contacto', 'Contacto', 160, x.rep_contacto) + '</div>') + '</div>' +
+      '<div class="mt-4">' + panel('Detalhes da empresa', '<div class="grid g-2">' +
+        input('capital', 'Capital social', 30, x.capital, 'placeholder="5 000 €"') + input('forma', 'Forma jurídica', 60, x.forma, 'placeholder="Sociedade por quotas"') +
+        input('conservatoria', 'Conservatória', 120, x.conservatoria) + input('registo', 'N.º de registo', 40, x.registo) +
+        input('constituicao', 'Data de constituição', 10, x.constituicao, 'type="date"') + '</div>') + '</div>' +
       '<p class="mt-2" role="alert" data-carteira-feedback></p><button class="btn btn-primary" type="submit">Guardar cliente</button></form>');
   }
   function previaCarteira() {
     if (!podeEditarCliente()) return;
     const cab = 'nome;nif;tipo;estado;regime;cc;tecnico;cae;email;telefone;servicos';
-    const ccEx = app.real ? (R.users.find((u) => u.role === 'CC')?.email || 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => u.role === 'TC')?.email || 'tc@gabinete.pt') : 'u4';
+    const ccEx = app.real ? (R.users.find((u) => ['CC', 'SG', 'AF'].includes(u.role))?.email || 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => ['TC', 'AF', 'SG'].includes(u.role))?.email || 'tc@gabinete.pt') : 'u4';
     const amostra = cab + '\r\n' + (app.real ? 'Exemplo Alfa, Lda;501442600' : 'Cliente fictício Alfa;999900101') + ';Coletiva;Ativo;mensal;' + ccEx + ';' + tcEx + ';74100;;;Contabilidade';
     openLayer('drawer', 'Prévia da importação', '<p>Exporte a folha no Excel como CSV UTF-8. Use o modelo' + (app.real ? '. Contabilista e técnico indicam-se pelo email.' : ' e apenas dados fictícios.') + ' A prévia valida os registos sem os gravar.</p>' +
       '<p class="mt-2"><a download="modelo-clientes.csv" href="data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + amostra) + '">Descarregar modelo CSV</a></p>' +
@@ -548,7 +679,7 @@
     const servicos = [...new Set(carteiraVisivel().flatMap(c => c.tags))].sort((a,b) => a.localeCompare(b, 'pt-PT'));
     const ativos = filtrosClientes.some(k => k !== 'q' && f[k]);
     return `<div class="cl-page">
-      <div class="cl-head"><span class="cl-ico">${ic('i-users')}</span><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${carteiraVisivel().length} clientes registados</p></div></div>
+      <div class="cl-head"><span class="cl-ico">${ic('i-users')}</span><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${carteiraVisivel().length} clientes registados</p></div>${podeEditarCliente() ? `<div class="cl-head-act">${link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus')}</div>` : ''}</div>
       <div class="cl-toolbar"><label class="cl-search">${ic('i-search')}<span class="sr-only">Pesquisar clientes</span><input class="input" type="search" data-cl="q" placeholder="Pesquisar nome ou NIF..." value="${esc(f.q)}" autocomplete="off"></label>
         <button type="button" class="btn cl-btn" data-action="cl-filtros" aria-expanded="${ativos}" aria-controls="cl-filtros">${ic('i-funnel')}Filtros</button>
         <button type="button" class="btn cl-btn cl-export" data-action="toast" data-msg="Exportação simulada.">${ic('i-download')}Exportar</button></div>
@@ -617,7 +748,8 @@
     ['operacao', 'Operação', 'i-cal', ['obrigacoes', 'tarefas']],
     ['documentacao', 'Documentação', 'i-file', ['documentos']],
     ['financeiro', 'Financeiro', 'i-euro', ['contratos', 'honorarios', 'horas']],
-    ['acessos-e-comunicacao', 'Acessos e comunicação', 'i-shield', ['acessos', 'comunicacoes', 'historico']]
+    ['acessos', 'Acessos', 'i-key', ['acessos-e-comunicacao', 'comunicacoes']],
+    ['historico', 'Histórico', 'i-history', []]
   ];
   const moeda = (v) => v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).replace(/ /g, ' ');
   const diasRel = (d) => { const n = Math.round((new Date(R.TODAY.getFullYear(), R.TODAY.getMonth(), R.TODAY.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return n <= 0 ? 'Hoje' : n === 1 ? 'Ontem' : 'Há ' + n + ' dias'; };
@@ -660,7 +792,7 @@
       if (!alertas.length) alertas.push(['ok', 'i-check', 'Sem alertas nem pendências.']);
       const alertCard = card('', 'i-msg', 'Alertas e pendências', '', '', `<ul class="fc-al">${alertas.map(([k, i, t]) => `<li class="${k}">${ic(i)}<span>${esc(t)}</span></li>`).join('')}</ul>`);
       const ativ = card('fc-ativ', 'i-history', 'Atividade recente', '', '', atividadeRecente(4),
-        `<a href="${tabUrl('acessos-e-comunicacao')}">Ver histórico completo →</a>`);
+        `<a href="${tabUrl('historico')}">Ver histórico completo →</a>`);
       const info = card('', 'i-info', 'Informações principais', '', '',
         `<dl class="fc-dl"><dt>CAE</dt><dd>${c.cae ? esc(c.cae + ' – ' + c.caeLabel) : 'Por indicar'}</dd><dt>Tipo</dt><dd>${esc(c.type)}</dd><dt>Cliente desde</dt><dd>${esc(c.since)}</dd><dt>Etiquetas</dt><dd>${c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas'}</dd></dl>`);
       const docs = R.docs.filter((d) => d.client === c.id).slice(0, 3);
@@ -675,21 +807,22 @@
     const kv = (pares) => `<dl class="fc-dl">${pares.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
     const sec = (icon, title, sub, acao) => `<div class="fc-sec-head"><span class="fc-ico">${ic(icon)}</span><div><h2>${title}</h2><p>${sub}</p></div>${acao ? `<div class="push">${acao}</div>` : ''}</div>`;
     const copiar = (t, rot) => `<button type="button" class="fc-ib" data-action="fc-copy" data-v="${esc(t)}" aria-label="Copiar ${rot}">${ic('i-copy')}</button>`;
-    const nota = '<p class="fc-nota">Os campos «Por indicar» ainda não têm origem no cadastro. Ficam disponíveis quando o cadastro os incluir.</p>';
     const pasta = (k) => ({ 'Extrato bancário': 'Financeiro', 'Faturas de compra': 'Financeiro', 'Comprovativo de submissão': 'Fiscal', 'Mapa de férias': 'Segurança Social', 'Contrato de prestação de serviços': 'Contratos' }[k] || 'Outros');
     const dateBlock = (d) => `<span class="fc-dt"><b>${String(d.getDate()).padStart(2, '0')}</b>${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()}</span>`;
 
     const fichaTab = () => {
+      const x = c.extra || {};
       const retem = R.OBLIGATIONS.some((o) => /reten/i.test(o.name) && o.applies(c, 2));
-      const dados = card('', 'i-building', 'Dados gerais', '', '', kv([['Denominação', esc(c.name)], ['NIF', esc(c.nif)], ['Tipo de pessoa', esc(c.type)], ['Cliente desde', val(c.since)], ['Etiquetas', c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas']]));
-      const fiscal = card('', 'i-contract', 'Informação fiscal', '', '', kv([['CAE', c.cae ? esc(c.cae + ' – ' + c.caeLabel) : pi], ['Regime de IVA', esc(regimeLongo)], ['Regime de IRC', pi], ['Retenções na fonte', retem ? 'Sim' : 'Não'], ['Segurança Social', c.workers ? 'Entidade empregadora' : 'Sem trabalhadores']]));
+      const adicionais = [c.intracom && 'Operações intracomunitárias', c.selo && 'Imposto do selo', c.naoRes && 'Pagamentos a não residentes'].filter(Boolean);
+      const dados = card('', 'i-building', 'Dados gerais', '', '', kv([['Denominação', esc(c.name)], ['NIF', esc(c.nif)], ['Tipo de pessoa', esc(c.type)], ['Estado', esc(c.status)], ['Cliente desde', val(c.since)], ['Etiquetas', c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas']]));
+      const fiscal = card('', 'i-contract', 'Informação fiscal', '', '', kv([['CAE', c.cae ? esc(c.cae + (c.caeLabel ? ' – ' + c.caeLabel : '')) : pi], ['Regime de IVA', esc(regimeLongo)], ['Regime de IRC', val(x.irc)], ['Contabilidade', val(c.contab)], ['Retenções na fonte', retem ? 'Sim' : 'Não'], ['Trabalhadores', esc(c.workers || 0)], ['Obrigações adicionais', adicionais.length ? esc(adicionais.join(', ')) : 'Nenhuma']]));
       const linhaCt = (ico, v, rot) => `<li>${ic(ico)}<span>${v ? esc(v) : pi}</span>${v ? copiar(v, rot) : ''}</li>`;
-      const contactos = card('', 'i-users', 'Contactos', '', '', `<ul class="fc-ct">${linhaCt('i-phone', c.phone, 'o telefone')}${linhaCt('i-mail', c.email, 'o email')}${linhaCt('i-link', '', 'o sítio web')}</ul>`);
-      const morada = card('', 'i-pin', 'Morada', '', '', `<div class="fc-addr">${pi}</div>`);
-      const repres = card('', 'i-user', 'Representante legal', '', '', kv([['Nome', pi], ['NIF', pi], ['Função', pi], ['Contacto', pi]]));
-      const empresa = card('', 'i-building', 'Detalhes da empresa', '', '', kv([['Capital social', pi], ['Forma jurídica', pi], ['Conservatória', pi], ['N.º de registo', pi], ['Data de constituição', pi]]));
+      const contactos = card('', 'i-users', 'Contactos', '', '', `<ul class="fc-ct">${linhaCt('i-phone', c.phone, 'o telefone')}${(listaEmails(c.email).length ? listaEmails(c.email) : ['']).map((e) => linhaCt('i-mail', e, 'o email')).join('')}${linhaCt('i-link', x.site, 'o sítio web')}</ul>`);
+      const morada = card('', 'i-pin', 'Morada', '', '', `<div class="fc-addr">${val(x.morada)}</div>`);
+      const repres = card('', 'i-user', 'Representante legal', '', '', kv([['Nome', val(x.rep_nome)], ['NIF', val(x.rep_nif)], ['Função', val(x.rep_funcao)], ['Contacto', val(x.rep_contacto)]]));
+      const empresa = card('', 'i-building', 'Detalhes da empresa', '', '', kv([['Capital social', val(x.capital)], ['Forma jurídica', val(x.forma)], ['Conservatória', val(x.conservatoria)], ['N.º de registo', val(x.registo)], ['Data de constituição', x.constituicao ? esc(x.constituicao.split('-').reverse().join('/')) : pi]]));
       return sec('i-building', 'Ficha do cliente', 'Informação identificativa, fiscal, contactos e dados da empresa.', podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar dados', '', 'i-pencil') : '') +
-        `<div class="fc-g3">${dados}${fiscal}${contactos}${morada}${repres}${empresa}</div>${nota}`;
+        `<div class="fc-g3">${dados}${fiscal}${contactos}${morada}${repres}${empresa}</div>`;
     };
 
     const operacaoTab = () => {
@@ -721,15 +854,15 @@
       const k = `<div class="fc-kpis fc-kpis4">${kpi('', 'i-file', 'Documentos', ds.length)}${kpi('warn', 'i-upload', 'Pedidos pendentes', pedidos.length)}${kpi('ok', 'i-check', 'Documentos válidos', validos)}${kpi('', 'i-clock', 'Em revisão', rev)}</div>`;
       const nomes = ['Fiscal', 'Segurança Social', 'Financeiro', 'Contratos', 'Outros'];
       const pastas = card('', 'i-folder', 'Pastas do cliente', '', `<a class="more" href="#/s17-documentos?c=${c.id}">Abrir todas →</a>`,
-        `<div class="fc-folders">${nomes.map((nm) => `<a href="#/s17-documentos?c=${c.id}"><i>${ic('i-folder')}</i><b>${nm}</b><span>${ds.filter((d) => pasta(d.kind) === nm).length} documentos</span></a>`).join('')}</div>`);
+        `<div class="fc-folders">${nomes.map((nm) => `<a href="#/s17-documentos?c=${c.id}"><i>${ic('i-folder')}</i><b>${nm}</b><span>${ds.filter((d) => (d.pasta || pasta(d.kind)) === nm).length} documentos</span></a>`).join('')}</div>`);
       const estado = (d) => d.status === 'Validado' ? tone('Válido', 'success', 'i-check') : tone('Em revisão', 'warning', 'i-clock');
       const recentes = card('', 'i-file', 'Documentos recentes', '', `<a class="more" href="#/s17-documentos?c=${c.id}">Ver todos →</a>`,
         `<div class="fc-tools"><label class="field"><span class="sr-only">Pesquisar documentos</span><input class="input" type="search" data-fc-doc="q" placeholder="Pesquisar documentos..."></label><label class="field"><span class="sr-only">Tipo</span><select class="select" data-fc-doc="p"><option value="">Todos os tipos</option>${nomes.map((nm) => `<option>${nm}</option>`).join('')}</select></label><a class="btn" href="#/s17-documentos?c=${c.id}">${ic('i-funnel')}Filtros</a></div>
-        <div class="fc-tw"><table class="fc-tbl"><thead><tr><th>Documento</th><th>Tipo</th><th>Período</th><th>Estado</th></tr></thead><tbody>${ds.length ? ds.map((d) => `<tr data-fc-row data-q="${esc(busca(d.name))}" data-p="${pasta(d.kind)}"><td><span class="pdf" aria-hidden="true">PDF</span><a href="#/s17-documentos?c=${c.id}">${esc(d.kind)} – ${esc(d.period)}</a></td><td>${pasta(d.kind)}</td><td>${esc(d.period)}</td><td>${estado(d)}</td></tr>`).join('') : ''}<tr class="fc-none" ${ds.length ? 'hidden' : ''}><td colspan="4" class="muted">${ds.length ? 'Nenhum documento corresponde à pesquisa.' : 'Sem documentos arquivados.'}</td></tr></tbody></table></div>`);
+        <div class="fc-tw"><table class="fc-tbl"><thead><tr><th>Documento</th><th>Tipo</th><th>Período</th><th>Estado</th></tr></thead><tbody>${ds.length ? ds.map((d) => `<tr data-fc-row data-q="${esc(busca(d.name))}" data-p="${d.pasta || pasta(d.kind)}"><td><span class="pdf" aria-hidden="true">${esc((d.name.match(/\.([a-z0-9]+)$/i) || [, 'PDF'])[1].toUpperCase())}</span>${app.real ? linkFicheiro(d) : `<a href="#/s17-documentos?c=${c.id}">${esc(d.kind)} – ${esc(d.period)}</a>`}</td><td>${d.pasta || pasta(d.kind)}</td><td>${esc(d.period)}</td><td>${estado(d)}</td></tr>`).join('') : ''}<tr class="fc-none" ${ds.length ? 'hidden' : ''}><td colspan="4" class="muted">${ds.length ? 'Nenhum documento corresponde à pesquisa.' : 'Sem documentos arquivados.'}</td></tr></tbody></table></div>`);
       const pedCard = card('', 'i-inbox', 'Pedidos de documentos', '', pedidos.length ? `<span class="fc-pill">${pedidos.length} pendente${pedidos.length > 1 ? 's' : ''}</span>` : '',
         `<ul class="fc-tk">${pedidos.length ? pedidos.slice(0, 3).map((r) => { const p = prio({ due: r.due }); return `<li><span class="box" aria-hidden="true"></span><a href="#/s18-pedidos-documentos?c=${c.id}&f=abertos">${esc(r.title)}</a><span class="prio ${p[0]}">${p[1]}</span><span class="d">${fmtDs(r.due)}</span></li>`; }).join('') : '<li class="muted">Sem pedidos pendentes.</li>'}</ul>`,
         `<a href="#/s18-pedidos-documentos?c=${c.id}&f=abertos">Ver todos os pedidos →</a>`);
-      const up = card('', 'i-upload', 'Adicionar documentos', '', '', app.real ? '<div class="fc-drop"><p>O carregamento de ficheiros ainda não está disponível neste ambiente.</p></div>' : `<div class="fc-drop">${ic('i-upload')}<p><b>Arraste e largue ficheiros aqui</b></p><p>ou</p>${btn('Selecionar ficheiros', { cls: 'btn-sm', action: 'toast', attrs: 'data-msg="Carregamento simulado."' })}<small>Formatos: PDF, JPG, PNG, XLS, XLSX</small></div>`);
+      const up = card('', 'i-upload', 'Adicionar documentos', '', '', app.real ? `<div class="fc-drop">${ic('i-upload')}<p>Os ficheiros vão para a pasta certa pelo nome, ex.: <code>${esc(slugNome(c.name))}_iva_${String(R.TODAY.getMonth() + 1).padStart(2, '0')}_${String(R.TODAY.getFullYear()).slice(2)}.pdf</code></p>${link('#/s17-documentos?c=' + c.id, 'Enviar documentos', 'btn-primary btn-sm', 'i-upload')}</div>` : `<div class="fc-drop">${ic('i-upload')}<p><b>Arraste e largue ficheiros aqui</b></p><p>ou</p>${btn('Selecionar ficheiros', { cls: 'btn-sm', action: 'toast', attrs: 'data-msg="Carregamento simulado."' })}<small>Formatos: PDF, JPG, PNG, XLS, XLSX</small></div>`);
       return `${sec('i-folder', 'Documentação', 'Gestão de documentos, pastas e pedidos do cliente.', '')}${k}<div class="fc-g2 fc-g2-docs"><div class="fc-g2a">${pastas}${recentes}</div><div class="fc-g2b">${pedCard}${up}</div></div>`;
     };
 
@@ -756,22 +889,21 @@
       return `${k}<div class="fc-g2 fc-g2-fin"><div class="fc-g2a">${fat}</div><div class="fc-g2b">${resumo}</div></div><div class="fc-g3 fc-g3-fin">${pag}${saldos}${avenca}</div>${horas}`;
     };
 
+    // Acessos às plataformas: credenciais que o gabinete usa em nome do cliente (Finanças, Segurança Social, ...).
     const acessosTab = () => {
-      const contactos = [['Contacto principal', c.email, 'Administrador'], ['Contacto financeiro', c.email ? 'financeiro@' + c.email.split('@')[1] : '', 'Utilizador']].filter((x) => x[1]);
-      const iniciais = (nm) => nm.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-      const pessoas = card('', 'i-users', 'Acessos do cliente', 'Pessoas com acesso ao portal e permissões', link('#/s32-portal-comunicacoes', 'Portal do cliente', 'btn-primary btn-sm', 'i-plus'),
-        `<ul class="fc-pp">${contactos.length ? contactos.map(([nm, em, pf]) => `<li><span class="fc-av">${iniciais(nm)}</span><span class="t"><b>${esc(nm)}${app.real ? '' : ' (fictício)'}</b><i>${esc(em)}</i></span><span class="pill">${pf}</span></li>`).join('') : '<li class="muted">Sem contactos registados.</li>'}</ul>`);
-      const seg = card('', 'i-shield', 'Segurança e registos', 'Atividade e controlo de acessos', '', kv([['Último acesso', pi], ['Dispositivo', pi], ['Localização', pi], ['Registos de atividade', '<a href="#" data-action="fc-scroll" data-t="fc-hist">Ver historial →</a>']]));
-      const msgs = R.requests.filter((r) => r.client === c.id).sort((a, b) => b.sent - a.sent).slice(0, 3);
-      const com = card('', 'i-msg', 'Comunicação com o cliente', 'Mensagens, pedidos e notificações', link('#/s32-portal-comunicacoes', 'Nova mensagem', 'btn-primary btn-sm', 'i-msg'),
-        `<ul class="fc-msg">${msgs.length ? msgs.map((r) => `<li><span class="mi">${ic(r.status === 'Respondido' ? 'i-check' : 'i-file')}</span><span class="t"><b>${esc(r.title)}</b><i>${esc(r.status)}. Prazo ${fmtD(r.due)}.</i></span><span class="d">${fmtDs(r.sent)}</span></li>`).join('') : '<li class="muted">Sem comunicações registadas.</li>'}</ul>`, `<a href="#/s32-portal-comunicacoes">Ver todas as comunicações →</a>`);
-      const prefs = ['E-mail (obrigações, tarefas e documentos)', 'Notificações no portal', 'Lembretes de prazos fiscais', 'Novos documentos disponíveis', 'Avisos gerais do gabinete'];
-      const nt = card('', 'i-bell', 'Notificações e preferências', 'Como o cliente recebe as comunicações', '', `<ul class="fc-pf">${prefs.map((p) => `<li><span>${p}</span><span class="fc-pi">Por configurar</span></li>`).join('')}</ul>`);
-      const cofre = allowed('s07-cofre-acessos') ? panel('Acessos às plataformas (cofre)', accessTable(R.accesses.filter((a) => a.client === c.id)), '', true) : '';
-      const hist = `<div id="fc-hist">${panel('Histórico', fluxo.eventos.some((e) => e.c === c.id) ? timeline(fluxo.eventos.filter((e) => e.c === c.id).reverse().map((e) => { const [texto, actor, data] = entradaHistorico(e); return [OB(e.o).short + ': ' + texto, actor, data]; })) : '<p>Sem alterações registadas.</p>')}</div>`;
-      return `<div class="fc-g2 fc-g2-acc"><div class="fc-g2a">${pessoas}${com}</div><div class="fc-g2b">${seg}${nt}</div></div>${cofre}${hist}`;
+      const meus = R.accesses.filter((a) => a.client === c.id);
+      const corpo = !allowed('s07-cofre-acessos') ? '<p class="muted">O seu perfil não consulta o cofre de acessos.</p>' : app.real
+        ? (meus.length ? `<ul class="cv-lista cv-ficha">${meus.sort((x, y) => x.platform.localeCompare(y.platform, 'pt-PT')).map((a) => cvLinha(a, true)).join('')}</ul><p class="sub cv-nota">Cada senha vista ou copiada fica registada.</p>` : '<p class="muted">Sem acessos registados para este cliente.</p>')
+        : accessTable(meus);
+      return sec('i-key', 'Acessos às plataformas', 'Credenciais que o gabinete usa em nome do cliente nos portais oficiais. Os contactos do cliente estão na Ficha do cliente.',
+        allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-sm', icon: 'i-plus', action: 'acesso-novo' }) : '') + `<div class="panel"><div class="panel-body">${corpo}</div></div>`;
     };
-    const outros = { 'ficha-do-cliente': fichaTab, 'operacao': operacaoTab, 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos-e-comunicacao': acessosTab };
+    const historicoTab = () => {
+      const ev = fluxo.eventos.filter((e) => e.c === c.id).reverse();
+      return sec('i-history', 'Histórico', 'Alterações de estado, comentários e comprovativos das obrigações deste cliente.', '') +
+        `<div class="panel"><div class="panel-body">${ev.length ? timeline(ev.map((e) => { const [texto, actor, data] = entradaHistorico(e); return [OB(e.o).short + ': ' + texto, actor, data]; })) : '<p class="muted">Sem alterações registadas.</p>'}</div></div>`;
+    };
+    const outros = { 'ficha-do-cliente': fichaTab, 'operacao': operacaoTab, 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos': acessosTab, 'historico': historicoTab };
     const estado = `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(c.status)}</span>`;
     const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeOrganizar() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) + link('#/s18-pedidos-documentos?new=' + c.id, 'Pedir documentos', '', 'i-inbox') : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
     return `<div class="fc">
@@ -781,6 +913,7 @@
       <nav class="fc-tabs" aria-label="Secções do cliente">${fichaTabs.map(([id, label, icon]) => `<a href="${tabUrl(id)}" ${id === tabId ? 'aria-current="page"' : ''}>${ic(icon)}${label}</a>`).join('')}</nav>
       <section class="fc-body" aria-label="${esc((fichaTabs.find((t) => t[0] === tabId) || [])[1] || '')}">${tabId === 'visao-geral' ? visaoGeral() : outros[tabId]()}</section></div>`;
   };
+  const slugNome = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((p) => p && !['lda', 'sa', 'unipessoal', 'ltd', 'limitada'].includes(p)).join('_');
   const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
   function timeline(items) { return `<ol class="timeline">${items.map((i) => `<li><span class="tl-dot" aria-hidden="true"></span><div>${esc(i[0])}</div><div class="tl-meta">${esc(i[1])}, ${esc(i[2])}</div></li>`).join('')}</ol>`; }
   const cofreSlug = 's07-cofre-acessos';
@@ -840,11 +973,12 @@
     if (Object.keys(q).length) lerMapa(q);
     guardarMapaNaUrl();
     const f = app.map;
-    const owners = R.users.filter((u) => ['CC', 'TC'].includes(u.role));
-    return page('Mapa mensal de obrigações', 'Linhas: clientes. Colunas: obrigações do mês de referência. Cada célula mostra estado e fases (preparação, submissão, aceitação, pagamento).',
+    const owners = app.real ? R.users : R.users.filter((u) => ['CC', 'TC'].includes(u.role));
+    return page('Mapa mensal de obrigações', 'Clientes nas linhas, obrigações do período nas colunas. O período de ' + rotuloPeriodo(referencia.y, referencia.m) + ' tem prazos neste mês e no seguinte.',
       `${btn('Colunas', { icon: 'i-cols', action: 'map-cols', attrs: 'aria-haspopup="dialog"' })}${btn(app.density === 'compact' ? 'Densidade normal' : 'Densidade compacta', { action: 'density' })}${btn('Exportar Excel', { icon: 'i-download', action: 'toast', attrs: `data-msg="Exportação simulada: mapa_${MONTHS[f.m].toLowerCase()}_${f.y}.xlsx com estados, fases e evidências (dados sintéticos). Registada na auditoria."` })}`,
       `<div class="map-head">
         <div class="month-nav" role="group" aria-label="Mês de referência"><button type="button" data-action="month" data-d="-1" aria-label="Mês anterior">${ic('i-left')}</button><span class="m-label" aria-live="polite">${MONTHS[f.m]} ${f.y}</span><button type="button" data-action="month" data-d="1" aria-label="Mês seguinte">${ic('i-right')}</button></div>
+        <button type="button" class="btn btn-sm" data-action="month-atual" ${f.y === referencia.y && f.m === referencia.m ? 'hidden' : ''}>Mês atual</button>
         <div class="map-progress" id="map-progress"></div>
       </div>
       <div class="toolbar">
@@ -858,12 +992,12 @@
         ${f.obligation ? chipMapa('obligation', 'Obrigação', OB(f.obligation).name) : ''}
         ${f.due ? chipMapa('due', 'Prazo', f.due.split('-').reverse().join('/')) : ''}
       </div>` : ''}
-      ${f.soon ? '<p class="filter-chip">Prazos de 9 a 16 de dezembro · Janela de demonstração · Por validar</p>' : ''}
+      ${f.soon ? `<p class="filter-chip">Prazos de ${fmtDs(R.TODAY)} a ${fmtDs(new Date(R.TODAY.getTime() + 7 * 86400000))}</p>` : ''}
       <p class="map-hint">Deslize a tabela para ver mais obrigações. Toque numa célula para abrir o detalhe.</p>
       <p class="muted" id="map-count-scope">Progresso e totais por estado: todos os clientes da sua carteira, nas colunas visíveis, antes dos filtros de linhas.</p>
       <div class="legend" id="map-legend" role="group" aria-label="Filtrar por estado" aria-describedby="map-count-scope"></div>
       <div id="map-table"></div><div id="bulk"></div>
-      <p class="muted mt-2" style="font-size:12px">Teclado: setas movem entre células, Enter abre o detalhe, Esc fecha. Prazos legais de FISCAL_OBLIGATIONS_RESEARCH.md sem ajuste de feriados; prazo interno = legal menos 3 dias [Proposta].</p>`);
+      <p class="muted mt-2" style="font-size:12px">Teclado: setas movem entre células, Enter abre o detalhe, Esc fecha.${app.real ? ' Prazos legais ajustados a fins de semana e feriados nacionais.' : ' Prazos de demonstração, sem ajuste de feriados.'}</p>`);
   };
   // Texto do contexto do mapa (mês e filtros) para o botão «Voltar ao mapa»; o estado vive em app.map e não se perde ao navegar.
   function mapCtx() {
@@ -881,6 +1015,7 @@
     if (!$('#map-table')) return;
     guardarMapaNaUrl();
     const f = app.map;
+    const atual = $('[data-action="month-atual"]'); if (atual) atual.hidden = f.y === referencia.y && f.m === referencia.m;
     const pos = guardarPosicao() || lerPreferencia(mapPositionKey, {});
     const rows = mapRows();
     const cols = colunasMapa();
@@ -993,7 +1128,7 @@
     if (!row || !ob) return page('Obrigação indisponível', '', back, '');
     const c = row.client;
     const cell = row.cells[oid];
-    const retornoTrabalho = q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas' }), 'Voltar ao meu trabalho') : '';
+    const retornoTrabalho = q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas', a: q.a || 'eu' }), 'Voltar ao meu trabalho') : '';
     const ficha = '<a href="' + esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id })) + '">' + esc(c.name) + '</a>';
     const hist = eventosDaCelula(y, m, cid, oid);
     const next = destino(cell);
@@ -1049,11 +1184,14 @@
     for (let i = 0; i < start; i++) cells += '<div class="day off" aria-hidden="true"></div>';
     for (let d = 1; d <= days; d++) {
       const list = Object.values(ev[d] || {});
-      cells += `<div class="day ${d === 9 ? 'today' : ''}" role="group" aria-label="${d} de dezembro${list.length ? ', ' + list.length + ' prazos' : ''}"><span class="dn">${d}${d === 9 ? ' <span class="muted" style="font-weight:400">hoje</span>' : ''}</span>${list.map(({ oid, n, y, m, due }) => `<a class="ev ${OB(oid).phases.includes('pag') && !OB(oid).phases.includes('sub') ? 'pay' : ''}" href="${esc(url('s08-mapa-mensal', { y, m, obligation: oid, due }))}" title="${esc(OB(oid).name)}">${esc(OB(oid).short)}: ${n} clientes</a>`).join('')}</div>`;
+      const hojeAqui = d === R.TODAY.getDate();
+      cells += `<div class="day ${hojeAqui ? 'today' : ''}" role="group" aria-label="${d} de ${MONTHS[m].toLowerCase()}${hojeAqui ? ', hoje' : ''}${list.length ? ', ' + list.length + ' prazos' : ''}"><span class="dn">${d}${hojeAqui ? ' <span class="muted" style="font-weight:400">hoje</span>' : ''}</span>${list.map(({ oid, n, y, m, due }) => `<a class="ev ${OB(oid).phases.includes('pag') && !OB(oid).phases.includes('sub') ? 'pay' : ''}" href="${esc(url('s08-mapa-mensal', { y, m, obligation: oid, due }))}" title="${esc(OB(oid).name)}">${esc(OB(oid).short)}: ${n} clientes</a>`).join('')}</div>`;
     }
     const tail = (7 - ((start + days) % 7)) % 7; for (let i = 0; i < tail; i++) cells += '<div class="day off" aria-hidden="true"></div>';
-    return page('Calendário fiscal', 'Dezembro de 2026. Prazos legais agregados por obrigação, com contagem de clientes da carteira.', `${btn('Exportar iCal', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação iCal simulada."' })}`,
-      `<div class="toolbar"><span class="chip"><span style="width:10px;height:10px;background:var(--petrol-700);display:inline-block;border-radius:2px"></span> Declaração</span><span class="chip"><span style="width:10px;height:10px;background:var(--rd-gold-700);display:inline-block;border-radius:2px"></span> Pagamento</span><span class="muted" style="font-size:12px">Sem ajuste de fins de semana e feriados neste protótipo.</span></div><div class="cal">${cells}</div>`);
+    const vazioCal = app.real && !carteiraVisivel().length ? `<div class="alert a-info mt-2">${ic('i-info')}<p>${semClientesTexto()}</p></div>` : '';
+    return page('Agenda fiscal', `${MONTHS[m]} de ${y}. Prazos legais agregados por obrigação, com o número de clientes da carteira.`, app.real ? '' : `${btn('Exportar iCal', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação iCal simulada."' })}`,
+      vazioCal +
+      `<div class="toolbar"><span class="chip"><span style="width:10px;height:10px;background:var(--petrol-700);display:inline-block;border-radius:2px"></span> Declaração</span><span class="chip"><span style="width:10px;height:10px;background:var(--rd-gold-700);display:inline-block;border-radius:2px"></span> Pagamento</span><span class="muted" style="font-size:12px">${app.real ? 'Prazos ajustados a fins de semana e feriados nacionais.' : 'Sem ajuste de fins de semana e feriados neste protótipo.'}</span></div><div class="cal">${cells}</div>`);
   };
 
   /* ---------- Tarefas (S12) ---------- */
@@ -1064,7 +1202,7 @@
     ...R.tasks.filter(filtroCarteira)
   ];
   const podeAlterarTarefa = (t) => t.persisted && podeOrganizar() &&
-    (app.role === 'AD' || t.owner === ME() || t.author === ME());
+    (GESTAO.includes(app.role) || t.owner === ME() || t.author === ME());
 
   function abrirNovaTarefa(idCliente) {
     if (!podeOrganizar() || !fluxo.pronto) return;
@@ -1142,8 +1280,10 @@
   const taskScreen = (taskView) => {
     const cols = ['A fazer', 'Em curso', 'Em revisão', 'Concluída'];
     const kan = `<div class="kanban">${cols.map((col) => { const list = tarefasVisiveis().filter((t) => t.col === col && filtroCarteira(t)); return `<section class="k-col" aria-label="${col}"><h3>${col}<span class="muted">${list.length}</span></h3>${list.slice(0, 7).map((t) => `<article class="k-card"><div><a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a></div><div class="sub muted" style="font-size:12px">${esc(C(t.client).name)}</div><div class="meta"><span class="avatar sm" title="${esc(U(t.owner).name)}">${U(t.owner).initials}</span>${ic('i-cal', 'i-sm')}${fmtDs(t.due)}<span>${ic('i-check-sq', 'i-sm')} ${t.checklist[0]}/${t.checklist[1]}</span>${t.recurring ? `<span title="Recorrente">${ic('i-refresh', 'i-sm')}<span class="sr-only">Recorrente</span></span>` : ''}</div></article>`).join('')}${list.length > 7 ? `<p class="muted" style="font-size:12px;padding:4px">Mais ${list.length - 7}</p>` : ''}</section>`; }).join('')}</div>`;
-    const lst = table([{ h: 'Tarefa', f: (t) => `<a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a>${t.recurring ? ' <span class="chip">Recorrente</span>' : ''}` }, { h: 'Cliente', f: (t) => clientLink(C(t.client)) }, { h: 'Responsável', f: (t) => avatar(t.owner, true) }, { h: 'Prazo', f: (t) => fmtD(t.due) }, { h: 'Estimativa', f: (t) => t.est + ' h', cls: 'num' }, { h: 'Checklist', f: (t) => `${t.checklist[0]}/${t.checklist[1]}`, cls: 'num' }, { h: 'Estado', f: (t) => tone(t.col, t.col === 'Concluída' ? 'success' : t.col === 'Em revisão' ? 'info' : 'neutral') }], tarefasVisiveis().filter(filtroCarteira), { sticky: true, label: 'Tarefas' });
-    return page('Tarefas', (app.real ? 'Tarefas avulsas por cliente, guardadas no servidor.' : 'Tarefas avulsas guardadas e exemplos de tarefas recorrentes.'), `<div class="tabs" role="tablist" style="margin:0;border:0">${['Quadro', 'Lista'].map((v) => `<button type="button" role="tab" class="tab" aria-selected="${taskView === v}" data-action="task-view" data-v="${v}">${v}</button>`).join('')}</div>${podeOrganizar() ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}`, taskView === 'Quadro' ? kan : lst);
+    const lst = table([{ h: 'Tarefa', f: (t) => `<a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a>${t.recurring ? ' <span class="chip">Recorrente</span>' : ''}` }, { h: 'Cliente', f: (t) => clientLink(C(t.client)) }, { h: 'Responsável', f: (t) => avatar(t.owner, true) }, { h: 'Prazo', f: (t) => fmtD(t.due) }, { h: 'Estimativa', f: (t) => t.est + ' h', cls: 'num' }, { h: 'Checklist', f: (t) => `${t.checklist[0]}/${t.checklist[1]}`, cls: 'num' }, { h: 'Estado', f: (t) => tone(t.col, t.col === 'Concluída' ? 'success' : t.col === 'Em revisão' ? 'info' : 'neutral') }], tarefasVisiveis().filter(filtroCarteira), { sticky: true, label: 'Tarefas', emptyTitle: 'Sem tarefas', empty: carteiraVisivel().length ? 'Ainda não há tarefas registadas na carteira.' : 'As tarefas aparecem aqui depois de existirem clientes.' });
+    const semClientes = podeOrganizar() && !carteiraVisivel().length;
+    const avisoTarefas = semClientes ? `<div class="alert a-info">${ic('i-info')}<div><p>Para criar tarefas é preciso pelo menos um cliente. ${esc(semClientesTexto())}</p><div class="actions mt-2">${acaoSemClientes()}</div></div></div>` : '';
+    return page('Tarefas', (app.real ? 'Tarefas avulsas por cliente.' : 'Tarefas avulsas guardadas e exemplos de tarefas recorrentes.'), `<div class="tabs" role="tablist" style="margin:0;border:0">${['Quadro', 'Lista'].map((v) => `<button type="button" role="tab" class="tab" aria-selected="${taskView === v}" data-action="task-view" data-v="${v}">${v}</button>`).join('')}</div>${podeOrganizar() && !semClientes ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}`, avisoTarefas + (taskView === 'Quadro' ? kan : lst));
   };
 
   S['s11-tarefas-lista'] = (q) => {
@@ -1156,7 +1296,7 @@
     const t = q.id ? visiveis.find(x => x.id === q.id) : visiveis[0];
     if (!t) return page('Tarefa indisponível', '', link('#/s11-tarefas-lista', 'Voltar às tarefas'), '');
     if (t.persisted) {
-      const voltar = q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas' }), 'Voltar ao meu trabalho') : link('#/s11-tarefas-lista', 'Voltar às tarefas');
+      const voltar = q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas', a: q.a || 'eu' }), 'Voltar ao meu trabalho') : link('#/s11-tarefas-lista', 'Voltar às tarefas');
       const acao = t.col === 'Concluída' ? 'reabrir' : 'concluir';
       return page(t.title, 'Tarefa avulsa', voltar +
         (podeAlterarTarefa(t) ? btn(acao === 'reabrir' ? 'Reabrir tarefa' : 'Concluir tarefa',
@@ -1164,7 +1304,7 @@
         panel('Detalhes da tarefa', `<dl class="dl"><dt>Cliente</dt><dd>${clientLink(C(t.client))}</dd><dt>Responsável</dt><dd>${avatar(t.owner, true)}</dd><dt>Prazo</dt><dd>${fmtD(t.due)}</dd><dt>Prioridade</dt><dd>${esc(t.priority)}</dd><dt>Estado</dt><dd>${esc(t.col)}</dd></dl>`));
     }
     const steps = ['Reunir documentos do cliente', 'Preparar o trabalho', 'Rever internamente', 'Registar evidência'];
-    return page('Tarefa ' + t.id, esc(t.title) + fict, q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas' }), 'Voltar ao meu trabalho') : link('#/s12-tarefas-kanban', 'Voltar às tarefas', 'btn'),
+    return page('Tarefa ' + t.id, esc(t.title) + fict, q.origem === 'trabalho' ? link(url('meu-trabalho', { f: q.f || 'todas', a: q.a || 'eu' }), 'Voltar ao meu trabalho') : link('#/s12-tarefas-kanban', 'Voltar às tarefas', 'btn'),
       `<div class="grid g-main-side">${panel('Checklist', `<ul class="checklist">${steps.map((x, i) => `<li>${i < t.checklist[0] ? tone('Feito', 'success', 'i-check') : tone('Por fazer', 'neutral', 'st-pe')}<span>${x}</span></li>`).join('')}</ul><p class="muted mt-2" style="font-size:12px">Subtarefas e dependências ligam-se às obrigações do mapa mensal (M08). Conteúdo ilustrativo.</p>`)}
       ${panel('Dados', `<dl class="dl"><dt>Cliente</dt><dd>${clientLink(C(t.client))}</dd><dt>Responsável</dt><dd>${avatar(t.owner, true)}</dd><dt>Prazo</dt><dd>${fmtD(t.due)}</dd><dt>Estimativa</dt><dd>${t.est} h</dd><dt>Estado</dt><dd>${tone(t.col, t.col === 'Concluída' ? 'success' : t.col === 'Em revisão' ? 'info' : 'neutral')}</dd><dt>Recorrência</dt><dd>${t.recurring ? 'Mensal' : 'Pontual'}</dd></dl>`)}</div>`);
   };
@@ -1196,7 +1336,7 @@
     const st = closeState[sel.id];
     const done = st === 'Aprovado' || st === 'Pronto para aprovação' ? items.length : 3;
     const tones = { 'Aprovado': ['success', 'i-check'], 'Pronto para aprovação': ['info', 'st-ps'], 'Em curso': ['neutral', 'st-ex'], 'Reaberto': ['warning', 'i-refresh'] };
-    const canApprove = app.role === 'AD';
+    const canApprove = GESTAO.includes(app.role);
     return page('Fecho mensal', 'Checklist, aprovação e reabertura por cliente.', filtros,
       simulacao + total + `<div class="grid g-main-side mt-2"><div>${table([
         { h: 'Cliente', f: (c) => `<a href="${esc(url('s14-fecho-mensal', { id: c.id, f: q.f || '' }))}" ${c.id === sel.id ? 'aria-current="true"' : ''}>${esc(c.name)}</a>` },
@@ -1277,6 +1417,7 @@
     const list = resultados.slice(primeiro, primeiro + tamanho);
     const select = (k, label, todos) => `<label class="field">${label}<select class="select" name="${k}"><option value="">${todos}</option>${opcoes[k].map(([valor, texto]) => `<option value="${esc(valor)}" ${filtros[k] === valor ? 'selected' : ''}>${esc(texto)}</option>`).join('')}</select></label>`;
     const paginacao = totalPaginas > 1 ? `<nav class="pager" aria-label="Paginação do cofre"><span>Página ${pagina} de ${totalPaginas}</span><span class="pages">${pagina > 1 ? link(urlCofre(filtros, pagina - 1), 'Anterior', 'btn-sm') : ''}${pagina < totalPaginas ? link(urlCofre(filtros, pagina + 1), 'Seguinte', 'btn-sm') : ''}</span></nav>` : '';
+    if (app.real) return cofreRapido(acessos, resultados, filtros, select);
     const del = acessos.filter((a) => ['nomeacao_cc', 'representacao_ss', 'autorizacao_at', 'utilizador_proprio'].includes(a.type)).length;
     const sec = acessos.filter((a) => a.type === 'segredo_externo').length;
     return page('Cofre de acessos', 'Seleccione o nome da plataforma para ver os detalhes. Use «Pedir acesso» quando essa opção estiver disponível.', (app.real ? (podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-primary', icon: 'i-plus', action: 'acesso-novo' }) : '') : btn('Registar acesso', { cls: 'btn-primary', icon: 'i-plus', action: 'toast', attrs: 'data-msg="Formulário simulado. Nenhum campo aceita senhas."' })),
@@ -1295,6 +1436,68 @@
       <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos ${resultados.length ? '(' + (primeiro + 1) + ' a ' + (primeiro + list.length) + ')' : ''}</p>
       <div class="mt-4">${accessTable(list, { empty: 'Nenhum acesso corresponde aos filtros.' })}</div>${paginacao}${app.real && app.perfil === 'SG' ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   };
+  const cvIb = (ico, rot, attrs) => `<button type="button" class="fc-ib" aria-label="${esc(rot)}" title="${esc(rot)}" ${attrs}>${ic(ico)}</button>`;
+  // Linha do cofre: na ficha do cliente a 1.ª coluna é a plataforma; no cofre é o cliente.
+  const cvLinha = (a, naFicha = false) => {
+    const c = C(a.client) || {};
+    const cred = a.segredo
+      ? `<span class="cv-f cv-u"><code data-cv-u="${esc(a.id)}" class="muted">…</code>${cvIb('i-copy', 'Copiar utilizador de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-copiar-u" data-id="${esc(a.id)}"`)}</span>
+         <span class="cv-f cv-p"><code data-cv-p="${esc(a.id)}">••••••••</code>${cvIb('i-eye', 'Ver senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-ver" data-id="${esc(a.id)}" aria-pressed="false"`)}${cvIb('i-copy', 'Copiar senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-copiar" data-id="${esc(a.id)}"`)}</span>`
+      : `<span class="cv-f cv-vazio">${tone('Sem credencial', 'warning', 'st-ad')}</span><span class="cv-f"></span>`;
+    // Link de entrada: abre noutro separador sem passar a origem; o domínio fica visível para confirmar o destino.
+    let dominio = ''; try { dominio = a.url ? new URL(a.url).hostname.replace(/^www\./, '') : ''; } catch { /* link inválido: não mostra */ }
+    const lk = dominio ? `<a class="cv-link" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" title="Abrir ${esc(a.platform)} (${esc(dominio)})">${ic('i-link', 'i-sm')}<span>${esc(dominio)}</span></a>` : '';
+    return `<li class="cv-row"><span class="cv-id">${naFicha ? `<b>${esc(a.platform)}</b><span class="muted">${esc(R.ACCESS_TYPES[a.type] || a.type)}</span>` : `<a href="${esc(url('s06-ficha-cliente', { id: a.client }))}">${esc(c.name || a.client)}</a><span class="muted">NIF ${esc(c.nif || '')}</span>`}${lk}</span>${cred}
+      <span class="cv-acts">${podeGerirAcessos() ? cvIb('i-pencil', 'Editar acesso', `data-action="acesso-editar" data-id="${esc(a.id)}"`) : ''}<a class="fc-ib" href="${esc(linkAcesso(a, 'detalhe'))}" aria-label="Detalhes do acesso" title="Detalhes">${ic('i-info')}</a></span></li>`;
+  };
+  // Consulta rápida (modelo Realize): agrupado por plataforma, utilizador visível, senha mascarada com ver e copiar.
+  // Cada carregamento de senha fica auditado no servidor; não há justificação nem passos intermédios.
+  function cofreRapido(acessos, resultados, filtros, select) {
+    const grupos = new Map();
+    for (const a of resultados) { if (!grupos.has(a.platform)) grupos.set(a.platform, []); grupos.get(a.platform).push(a); }
+    const ordem = [...grupos.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'pt-PT'));
+    const semCred = acessos.filter((a) => precisaCredencial(a) && !a.segredo).length;
+    return page('Cofre de acessos', 'Utilizadores e senhas dos clientes. Cada senha vista ou copiada fica registada.', podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-primary', icon: 'i-plus', action: 'acesso-novo' }) : '',
+      `<form class="toolbar cv-filtros" aria-label="Filtros de acessos" data-cofre-filtros>
+        <label class="field">Pesquisar<input class="input" type="search" name="q" maxlength="120" placeholder="Cliente, NIF ou plataforma" value="${esc(filtros.q)}"></label>
+        ${select('plataforma', 'Plataforma', 'Todas as plataformas')}${select('cred', 'Credencial', 'Todas')}
+        <div class="actions"><button type="submit" class="btn btn-primary">Filtrar</button>${link(urlCofre({}), 'Limpar', 'btn-ghost')}</div>
+      </form>
+      <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos${semCred ? ` · ${semCred} sem credencial guardada` : ''}</p>
+      ${ordem.length ? ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')
+        : stateBox('empty', { title: 'Nenhum acesso encontrado', text: 'Altere a pesquisa ou limpe os filtros.' })}
+      ${app.perfil === 'SG' ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
+  }
+  // Utilizadores vêm de uma consulta auditada; guardam-se só em memória durante 5 minutos.
+  let cvUtil = null, cvUtilEm = 0, cvUtilPedido = null;
+  async function preencherCofre() {
+    const alvos = document.querySelectorAll('[data-cv-u]'); if (!alvos.length) return;
+    if (!cvUtil || Date.now() - cvUtilEm > 300000) {
+      cvUtilPedido = cvUtilPedido || pedir('cofre/utilizadores').then((r) => { cvUtil = r.utilizadores || {}; cvUtilEm = Date.now(); }).finally(() => { cvUtilPedido = null; });
+      try { await cvUtilPedido; } catch { alvos.forEach((el) => { el.textContent = 'indisponível'; }); return; }
+    }
+    document.querySelectorAll('[data-cv-u]').forEach((el) => { const u = cvUtil[el.dataset.cvU]; el.textContent = u || '(sem utilizador)'; el.classList.toggle('muted', !u); });
+  }
+  // Senhas reveladas ficam 30 s em memória para ver e copiar sem novo pedido; depois voltam a ser pedidas (e registadas).
+  const cvSeg = new Map();
+  async function segredoCofre(id, motivo) {
+    const c = cvSeg.get(id); if (c && Date.now() - c.em < 30000) return c.v;
+    const v = await pedir('cofre/revelar', { id, motivo }); cvSeg.set(id, { v, em: Date.now() }); return v;
+  }
+  async function acaoCofre(tipo, botao) {
+    const id = botao.dataset.id; botao.disabled = true;
+    try {
+      if (tipo === 'cv-copiar-u') { const u = cvUtil?.[id]; if (!u) { toast('Sem utilizador guardado.'); return; } await navigator.clipboard.writeText(u); toast('Utilizador copiado.'); return; }
+      const v = await segredoCofre(id, tipo === 'cv-ver' ? 'ver' : 'copiar'); const valor = v.p || v.c || '';
+      if (!valor) { toast('Sem senha guardada neste acesso.'); return; }
+      if (tipo === 'cv-copiar') { await navigator.clipboard.writeText(valor); toast('Senha copiada.'); return; }
+      const alvo = document.querySelector(`[data-cv-p="${CSS.escape(id)}"]`); if (!alvo) return;
+      const aberto = botao.getAttribute('aria-pressed') === 'true';
+      alvo.textContent = aberto ? '••••••••' : valor; botao.setAttribute('aria-pressed', String(!aberto));
+      if (!aberto) setTimeout(() => { if (alvo.isConnected) { alvo.textContent = '••••••••'; botao.setAttribute('aria-pressed', 'false'); } }, 30000);
+    } catch (x) { toast(x.status ? x.message : 'Não foi possível obter a credencial.'); }
+    finally { botao.disabled = false; }
+  }
   let revStep = 1;
   function abrirCofre(q) {
     if (q.pedido !== '1' && q.detalhe !== '1') return S[cofreSlug](q);
@@ -1309,7 +1512,7 @@
       panel('Detalhes do acesso', `<dl class="dl"><dt>Tipo</dt><dd>${esc(R.ACCESS_TYPES[a.type])}</dd>
         <dt>Titular</dt><dd>${avatar(a.holder, true)}</dd><dt>Validade</dt><dd>${fmtD(a.valid) || 'Sem data'}</dd>
         <dt>Estado</dt><dd>${esc(a.state)}</dd></dl>`) +
-      (podeRevelar() && a.segredo ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><div class="field"><label for="rv-j">Para que obrigação ou tarefa precisa deste acesso?</label><input class="input" id="rv-j" name="justificacao" minlength="10" maxlength="300" required></div><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Revelar credenciais</button><p class="sub">Fica registado quem revelou e porquê. Os valores desaparecem ao fim de 30 segundos. Há um limite de revelações por hora.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
+      (podeRevelar() && a.segredo ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Ver credenciais</button><p class="sub">Fica registado quem viu. Os valores desaparecem ao fim de 30 segundos.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
   }
   S.pedido = (q, a) => {
     if (!a) return abrirCofre({ ...q, pedido: '1' });
@@ -1318,15 +1521,14 @@
     const c = C(a.client); const plat = a.platform;
     const inCarteira = filtroCarteira(a);
     const volta = url(cofreSlug, cofreContexto(q));
-    const steps = ['Verificação de carteira', 'Reautenticação', 'Justificação', 'Acesso registado'];
+    const steps = ['Verificação de carteira', 'Justificação', 'Acesso registado'];
     const bodies = {
       1: inCarteira ? `<div class="alert a-success">${ic('i-check')}<p>Cliente na sua carteira. Pode continuar.</p></div>` : `<div class="alert a-warn">${ic('i-alert')}<p>Este cliente não está na sua carteira. O pedido gera um acesso temporário para aprovação do sócio-gestor (4 h, proposta).</p></div>`,
-      2: `<p>Confirme a sua identidade. Exigido quando a última verificação tem mais de 5 minutos [Proposta].</p><div class="otp">${[1, 2, 3, 4, 5, 6].map((n) => `<input inputmode="numeric" maxlength="1" aria-label="Dígito ${n}">`).join('')}</div>`,
-      3: `<div class="field"><label for="j-ob">Para que obrigação ou tarefa?</label><select class="select" id="j-ob">${R.OBLIGATIONS.slice(0, 6).map((o) => `<option>${esc(o.name)}, novembro 2026</option>`).join('')}<option>Tarefa: Responder a pedido do cliente</option></select></div><div class="field"><label for="j-tx">Detalhe (opcional)</label><textarea class="input" id="j-tx" placeholder="ex.: conferir faturas comunicadas"></textarea><span class="hint">Não escreva senhas neste campo. O texto fica no registo de auditoria.</span></div>`,
-      4: `<div class="alert a-success">${ic('i-check')}<p>Pedido demonstrativo concluído. A abertura do gestor externo requer uma integração configurada.</p></div><p class="mt-4">${btn('Ver informação sobre o gestor externo', { cls: 'btn-primary', icon: 'i-key', action: 'toast', attrs: 'data-msg="Gestor externo por configurar. Nenhuma plataforma foi aberta."' })}</p><p class="muted" style="font-size:12px">Referência: col-${c.id}/item (sem valores). O gestor regista a visualização; o ERP cruza o registo com esta justificação.</p>`
+      2: `<div class="field"><label for="j-ob">Para que obrigação ou tarefa?</label><select class="select" id="j-ob">${R.OBLIGATIONS.slice(0, 6).map((o) => `<option>${esc(o.name)}, novembro 2026</option>`).join('')}<option>Tarefa: Responder a pedido do cliente</option></select></div><div class="field"><label for="j-tx">Detalhe (opcional)</label><textarea class="input" id="j-tx" placeholder="ex.: conferir faturas comunicadas"></textarea><span class="hint">Não escreva senhas neste campo. O texto fica no registo de auditoria.</span></div>`,
+      3: `<div class="alert a-success">${ic('i-check')}<p>Pedido demonstrativo concluído. A abertura do gestor externo requer uma integração configurada.</p></div><p class="mt-4">${btn('Ver informação sobre o gestor externo', { cls: 'btn-primary', icon: 'i-key', action: 'toast', attrs: 'data-msg="Gestor externo por configurar. Nenhuma plataforma foi aberta."' })}</p><p class="muted" style="font-size:12px">Referência: col-${c.id}/item (sem valores). O gestor regista a visualização; o ERP cruza o registo com esta justificação.</p>`
     };
     return page('Pedido de acesso', `${esc(c.name)} ${fict} | ${esc(plat)} | Simulação`, link(volta, 'Cancelar'),
-      `<ol class="stepper">${steps.map((s, i) => `<li class="${i + 1 < revStep ? 'done' : i + 1 === revStep ? 'cur' : ''}" ${i + 1 === revStep ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol><div class="panel" style="max-width:640px"><div class="panel-body">${bodies[revStep]}</div><div class="drawer-foot">${revStep > 1 && revStep < 4 ? btn('Anterior', { action: 'rev-prev' }) : ''}${revStep < 4 ? btn(revStep === 3 ? 'Registar e continuar' : 'Continuar', { cls: 'btn-primary', action: 'rev-next' }) : link(volta, 'Concluir')}</div></div>`);
+      `<ol class="stepper">${steps.map((s, i) => `<li class="${i + 1 < revStep ? 'done' : i + 1 === revStep ? 'cur' : ''}" ${i + 1 === revStep ? 'aria-current="step"' : ''}>${s}</li>`).join('')}</ol><div class="panel" style="max-width:640px"><div class="panel-body">${bodies[revStep]}</div><div class="drawer-foot">${revStep > 1 && revStep < 3 ? btn('Anterior', { action: 'rev-prev' }) : ''}${revStep < 3 ? btn(revStep === 2 ? 'Registar e continuar' : 'Continuar', { cls: 'btn-primary', action: 'rev-next' }) : link(volta, 'Concluir')}</div></div>`);
   };
 
   /* ---------- Contratos (S17) e honorários (S18) ---------- */
@@ -1342,7 +1544,56 @@
   };
 
   /* ---------- Documentos (S19) e pedidos (S20) ---------- */
-  S['s17-documentos'] = (q) => page('Documentos', (C(q.c) ? 'Cliente: ' + esc(C(q.c).name) + '. ' : '') + 'Arquivo por cliente e período, com versões e prazo de retenção. Prazos de retenção por validar (GDPR_ASSESSMENT.md).', ((C(q.c) ? link('#/s06-ficha-cliente?id=' + q.c + '&tab=documentos', 'Voltar à ficha', '', 'i-left') : '') + btn('Carregar', { cls: 'btn-primary', icon: 'i-upload', action: 'toast', attrs: 'data-msg="Carregamento simulado."' })),
+  // Modo real: envio em lote; cada ficheiro vai para o cliente e a pasta do nome (worker/documentos-nome.mjs).
+  const docUp = { files: [], linhas: [], enviando: false };
+  const PASTAS = ['Fiscal', 'Segurança Social', 'Financeiro', 'Contratos', 'Outros'];
+  const linkFicheiro = (d) => `<a href="/api/documentos/ficheiro?id=${encodeURIComponent(d.id)}" download>${esc(d.name)}</a>`;
+  function documentosReal(q) {
+    const c = C(q.c);
+    const lista = R.docs.filter((d) => (!q.c || d.client === q.c) && (!q.p || d.pasta === q.p));
+    const filtro = `<div class="doc-filtros"><label class="field">Cliente<select class="select" data-doc-f="c"><option value="">Todos os clientes</option>${opcoes(carteiraVisivel().map((x) => [x.id, x.name]), q.c || '')}</select></label><label class="field">Pasta<select class="select" data-doc-f="p"><option value="">Todas as pastas</option>${opcoes(PASTAS, q.p || '')}</select></label></div>`;
+    const envio = podeOrganizar() ? panel('Enviar documentos', `<label class="doc-drop" data-doc-drop>${ic('i-upload')}<b>Arraste os ficheiros para aqui ou clique para escolher</b><span>Pode enviar vários de uma vez. O nome indica o cliente, o tipo e o período: <code>razao_dinamica_iva_12_26.pdf</code>. Também aceita o NIF no lugar do nome, <code>t4</code> para trimestre e só o ano com 4 algarismos.</span><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml" data-doc-ficheiros class="sr-only"></label><div data-doc-previa aria-live="polite">${previaDocs()}</div>`) : '';
+    return page('Documentos', (c ? 'Cliente: ' + esc(c.name) + '. ' : '') + 'Arquivo por cliente, pasta e período.', c ? link('#/s06-ficha-cliente?id=' + c.id + '&tab=documentacao', 'Voltar à ficha', '', 'i-left') : '',
+      envio + `<div class="mt-4">${panel('Arquivo', filtro + table([{ h: 'Documento', f: linkFicheiro }, { h: 'Cliente', f: (d) => C(d.client) ? clientLink(C(d.client)) : '' }, { h: 'Pasta', f: (d) => esc(d.pasta) }, { h: 'Tipo', f: (d) => esc(d.kind) }, { h: 'Período', f: (d) => esc(d.period) }, { h: 'Carregado em', f: (d) => fmtD(new Date(d.at)) }], lista, { label: 'Documentos', empty: R.docs.length ? 'Nenhum documento com estes filtros.' : 'Ainda não há documentos carregados.' }))}</div>`);
+  }
+  function previaDocs() {
+    if (!docUp.linhas.length) return '';
+    const ok = docUp.linhas.filter((l) => !l.erro && !l.feito).length;
+    const estado = (l) => l.feito ? tone(l.feito, l.falhou ? 'danger' : 'success', l.falhou ? 'i-alert' : 'i-check') : l.erro ? tone(l.erro, 'danger', 'i-alert') : tone('Pronto a enviar', 'neutral', 'i-clock');
+    return table([{ h: 'Ficheiro', f: (l) => esc(l.nome) }, { h: 'Cliente', f: (l) => l.cliente && C(l.cliente) ? esc(C(l.cliente).name) : '' }, { h: 'Pasta', f: (l) => esc(l.pasta || '') }, { h: 'Período', f: (l) => l.ano ? (l.mes ? String(l.mes).padStart(2, '0') + '/' : l.trimestre ? l.trimestre + '.º T ' : '') + l.ano : '' }, { h: 'Resultado', f: estado }], docUp.linhas, { label: 'Ficheiros escolhidos' }) +
+      `<div class="doc-acoes">${btn(ok ? `Carregar ${ok} documento${ok > 1 ? 's' : ''}` : 'Nada para carregar', { cls: 'btn-primary', icon: 'i-upload', action: 'doc-enviar', attrs: ok && !docUp.enviando ? '' : 'disabled' })}${btn('Limpar', { action: 'doc-limpar' })}</div>`;
+  }
+  async function escolherDocs(files) {
+    docUp.files = [...files].slice(0, 100);
+    const r = await pedir('documentos/classificar', { nomes: docUp.files.map((f) => f.name) });
+    docUp.linhas = r.ficheiros.map((l, i) => ({ ...l, erro: l.erro || (docUp.files[i].size > 15 * 1024 * 1024 ? 'Acima de 15 MB.' : '') }));
+    const box = $('[data-doc-previa]'); if (box) box.innerHTML = previaDocs();
+  }
+  async function enviarDocs() {
+    docUp.enviando = true;
+    for (let i = 0; i < docUp.linhas.length; i++) {
+      const l = docUp.linhas[i]; if (l.erro || l.feito) continue;
+      try {
+        const res = await fetch('/api/documentos/carregar', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Nome': encodeURIComponent(docUp.files[i].name) }, body: docUp.files[i] });
+        const d = await res.json(); if (!res.ok) throw new Error(d.erro);
+        R.docs.unshift(d.documento); l.feito = 'Carregado';
+      } catch (e) { l.feito = e.message || 'Falhou.'; l.falhou = true; }
+      const box = $('[data-doc-previa]'); if (box) box.innerHTML = previaDocs();
+    }
+    docUp.enviando = false; render();
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.matches && t.matches('[data-doc-ficheiros]') && t.files.length) escolherDocs(t.files).catch((err) => toast(err.message || 'Não foi possível ler os ficheiros.'));
+    if (t.matches && t.matches('[data-doc-f]')) { const q = { ...Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || '')), [t.dataset.docF]: t.value }; location.hash = url('s17-documentos', q); }
+  });
+  document.addEventListener('dragover', (e) => { if (e.target.closest && e.target.closest('[data-doc-drop]')) e.preventDefault(); });
+  document.addEventListener('drop', (e) => { if (e.target.closest && e.target.closest('[data-doc-drop]')) { e.preventDefault(); escolherDocs(e.dataTransfer.files).catch((err) => toast(err.message || 'Não foi possível ler os ficheiros.')); } });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-action="doc-enviar"], [data-action="doc-limpar"]'); if (!a) return;
+    if (a.dataset.action === 'doc-enviar') enviarDocs(); else { docUp.files = []; docUp.linhas = []; render(); }
+  });
+  S['s17-documentos'] = (q) => app.real ? documentosReal(q) : page('Documentos', (C(q.c) ? 'Cliente: ' + esc(C(q.c).name) + '. ' : '') + 'Arquivo por cliente e período, com versões e prazo de retenção. Prazos de retenção por validar (GDPR_ASSESSMENT.md).', ((C(q.c) ? link('#/s06-ficha-cliente?id=' + q.c + '&tab=documentos', 'Voltar à ficha', '', 'i-left') : '') + btn('Carregar', { cls: 'btn-primary', icon: 'i-upload', action: 'toast', attrs: 'data-msg="Carregamento simulado."' })),
     `<div class="grid" style="grid-template-columns:minmax(200px,240px) minmax(0,1fr)" id="doc-grid">${panel('Pastas', `<ul class="checklist">${['Todos os clientes', 'Padaria Lumivale, Lda', '2026', 'Novembro', 'Outubro', 'Documentos do gabinete'].map((f, i) => `<li style="padding-left:${[0, 0, 12, 24, 24, 0][i]}px">${ic('i-file', 'i-sm')}<a href="#/s17-documentos">${f}</a></li>`).join('')}</ul>`)}
     <div>${table([{ h: 'Documento', f: (d) => `${ic('i-file', 'i-sm')} ${esc(d.name)}` }, { h: 'Cliente', f: (d) => clientLink(C(d.client)) }, { h: 'Tipo', f: (d) => esc(d.kind) }, { h: 'Período', f: (d) => d.period }, { h: 'Origem', f: (d) => esc(d.by) }, { h: 'Tamanho', f: (d) => d.size, cls: 'num' }, { h: 'Retenção', f: (d) => d.retention }, { h: 'Estado', f: (d) => tone(d.status, d.status === 'Validado' ? 'success' : 'warning', d.status === 'Validado' ? 'i-check' : 'st-ad') }, { h: '<span class="sr-only">Ações</span>', f: (d) => btn('Versões', { cls: 'btn-sm', action: 'doc-versions', attrs: `data-name="${esc(d.name)}"` }) }], R.docs.filter(doc => filtroCarteira(doc) && (!q.c || doc.client === q.c) && (!q.doc || doc.id === q.doc)), { sticky: true, label: 'Documentos' })}</div></div>`);
   S['s18-pedidos-documentos'] = (q) => {
@@ -1385,17 +1636,19 @@
   S['s23-permissoes'] = () => {
     const tabs = ['Utilizadores', 'Papéis e permissões', 'Acessos temporários'];
     const body = {
-      'Utilizadores': table([{ h: 'Nome', f: (u) => avatar(u.id) + fict }, { h: 'Email', f: (u) => u.email }, { h: 'Função', f: (u) => R.FUNCOES[u.role] }, { h: 'MFA', f: () => tone('Ativo', 'success', 'i-shield') }, { h: 'Último acesso', f: (u, i) => '09/12/2026' }, { h: 'Estado', f: () => tone('Ativo', 'success', 'i-check') }], R.users, { label: 'Utilizadores' }),
-      'Papéis e permissões': `<p class="muted">Excerto de ACCESS_CONTROL_MATRIX.md, secção 4. V ver, C criar, E editar, A aprovar, X exportar, R revelar; c carteira, * todos.</p>${table([{ h: 'Módulo', f: (r) => r[0] }].concat(['AD', 'AF'].map((k, i) => ({ h: k === 'AD' ? 'Administrador' : 'Administrativo', f: (r) => r[i + 1] }))), [['M04 Cofre de acessos', 'V R*', 'V R*'], ['M05 Mapa mensal', 'V E A X*', 'V E X*'], ['M09 Fecho mensal', 'V A*, reabrir', 'V E*'], ['M11 Honorários', 'V C E A X*', '-'], ['M16 Rentabilidade', 'V X*', '-']], { sticky: true, label: 'Matriz de permissões' })}`,
+      'Utilizadores': table([{ h: 'Nome', f: (u) => avatar(u.id) + fict }, { h: 'Email', f: (u) => u.email }, { h: 'Função', f: (u) => R.FUNCOES[u.role] }, { h: 'Último acesso', f: (u, i) => '09/12/2026' }, { h: 'Estado', f: () => tone('Ativo', 'success', 'i-check') }], R.users, { label: 'Utilizadores' }),
+      'Papéis e permissões': `<p class="muted">Matriz em vigor. V ver, C criar, E editar, A aprovar, X exportar, R revelar; c carteira, * todos.</p>${table([{ h: 'Módulo', f: (r) => r[0] }].concat(['AD', 'AF'].map((k, i) => ({ h: k === 'AD' ? 'Administrador' : 'Administrativo', f: (r) => r[i + 1] }))), [['Cofre de acessos', 'V R*', 'V R*'], ['Mapa mensal', 'V E A X*', 'V E X*'], ['Fecho mensal', 'V A*, reabrir', 'V E*'], ['Honorários', 'V C E A X*', '-'], ['Rentabilidade', 'V X*', '-'], ['Contas e permissões', 'V C E*', '-'], ['Registo de ações', 'V*', '-']], { sticky: true, label: 'Matriz de permissões' })}`,
       'Acessos temporários': `${table([{ h: 'Beneficiário', f: (r) => avatar(r[0], true) }, { h: 'Âmbito', f: (r) => r[1] }, { h: 'Motivo', f: (r) => r[2] }, { h: 'Validade', f: (r) => r[3] }, { h: 'Estado', f: (r) => r[4] }], [['u5', 'M05 V E, 3 clientes', 'Substituição em férias (fictício)', '09/12 a 23/12/2026', tone('Ativo', 'success', 'i-check')], ['u6', 'M04 R, 1 cliente', 'Pedido fora da carteira', '4 h', tone('A aguardar aprovação', 'warning', 'st-ad')]], { label: 'Acessos temporários' })}<p class="mt-2">${btn('Pedir acesso temporário', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Pedido enviado ao sócio-gestor (simulação)."' })}</p>`
     };
-    return page('Equipa e permissões', 'Papéis, carteiras e acessos temporários (M18).', btn('Convidar utilizador', { cls: 'btn-primary', icon: 'i-plus', action: 'toast', attrs: 'data-msg="Convite simulado."' }),
+    return page('Equipa e permissões', 'Papéis, carteiras e acessos temporários.', btn('Convidar utilizador', { cls: 'btn-primary', icon: 'i-plus', action: 'toast', attrs: 'data-msg="Convite simulado."' }),
       `<div class="tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="tab" aria-selected="${t === teamTab}" data-action="team-tab" data-tab="${t}">${t}</button>`).join('')}</div><div role="tabpanel">${body[teamTab]}</div>`);
   };
   S['s24-relatorios'] = () => page('Relatórios', 'Modelos com exportação Excel e PDF. Cada exportação fica registada na auditoria.', '',
     table([{ h: 'Relatório', f: (r) => `<strong>${r[0]}</strong><div class="sub">${r[1]}</div>` }, { h: 'Formatos', f: (r) => r[2] }, { h: 'Última geração', f: (r) => r[3] }, { h: '<span class="sr-only">Ações</span>', f: (r) => btn('Gerar', { cls: 'btn-sm', icon: 'i-download', action: 'toast', attrs: `data-msg="Relatório ${esc(r[0])} gerado (simulação, dados sintéticos)."` }) }],
       [['Mapa mensal de obrigações', 'Estados, fases e evidências por cliente', 'Excel, PDF', '08/12/2026'], ['Obrigações em atraso', 'Por responsável e por cliente', 'Excel, PDF', '09/12/2026'], ['Conta corrente de honorários', 'Dívida e antiguidade', 'Excel', '01/12/2026'], ['Rentabilidade por cliente', 'Avença, horas e margem', 'Excel', '30/11/2026'], ['Carga da equipa', 'Horas planeadas e registadas', 'Excel, PDF', 'Nunca'], ['Registo de revelações de acessos', 'Para auditoria do cofre', 'Excel', '01/12/2026']], { label: 'Relatórios' }));
-  S['s25-auditoria'] = () => page('Auditoria', 'Registo imutável de eventos. Ninguém edita ou apaga registos, incluindo o administrador.', btn('Exportar', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada (fica registada)."' }),
+  S['s25-auditoria'] = (q) => app.real ? page('Registo de ações', 'Tudo o que a equipa faz na plataforma fica registado aqui. Ninguém edita nem apaga eventos.', '',
+    `<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['login', 'Sessões'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button></form><div class="mt-2" data-auditoria-lista><p class="muted">A carregar…</p></div>`)
+  : page('Auditoria', 'Registo imutável de eventos. Ninguém edita ou apaga registos, incluindo o administrador.', btn('Exportar', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada (fica registada)."' }),
     `<div class="toolbar"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" placeholder="Utilizador, cliente ou ação" aria-label="Pesquisar eventos"></span><select class="select" aria-label="Tipo de evento"><option>Todos os eventos</option><option>Revelações de acesso</option><option>Alterações de estado</option><option>Exportações</option><option>Sessões</option></select><input class="input" type="date" value="2026-12-09" aria-label="Data"></div>
     ${table([{ h: 'Data e hora', f: (a) => a.at.toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) }, { h: 'Utilizador', f: (a) => avatar(a.user, true) }, { h: 'Ação', f: (a) => esc(a.action) }, { h: 'Cliente', f: (a) => clientLink(C(a.client)) }, { h: 'IP', f: (a) => a.ip }, { h: 'Detalhe', f: (a) => `<span class="muted">${esc(a.detail)}</span>` }], R.audit, { sticky: true, label: 'Eventos de auditoria' })}`);
   S['s26-integracoes'] = () => {
@@ -1403,10 +1656,11 @@
     return page('Integrações', 'Classificação M21. Não se assumem APIs públicas sem confirmação.', '', table([{ h: 'Integração', f: (i) => `<strong>${esc(i.name)}</strong>` }, { h: 'Classificação', f: (i) => tone(i.cls, t[i.cls][0], t[i.cls][1]) }, { h: 'Nota', f: (i) => `<span class="muted">${esc(i.note)}</span>` }], R.integrations, { label: 'Integrações' }));
   };
   S['s27-configuracoes'] = () => {
-    const ro = app.role !== 'AD';
-    return page('Configurações', ro ? 'Só leitura para o seu papel.' : 'Parâmetros do gabinete. Alterações registadas na auditoria.', ro ? '' : btn('Guardar alterações', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Configurações guardadas (simulação)."' }),
+    // Sem endpoint de configurações no servidor: em modo real não há gravação, por isso só consulta.
+    const ro = !GESTAO.includes(app.role) || app.real;
+    return page('Configurações', app.real ? 'Consulta. A gravação de configurações ainda não está disponível.' : ro ? 'Só leitura para o seu papel.' : 'Parâmetros do gabinete. Alterações registadas na auditoria.', ro ? '' : btn('Guardar alterações', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Configurações guardadas (simulação)."' }),
       `<div class="grid g-2">${panel('Gabinete', `<div class="field"><label for="cf1">Nome</label><input class="input" id="cf1" value="Razão Dinâmica" ${ro ? 'disabled' : ''}></div><div class="field"><label for="cf2">Prazo interno por defeito</label><select class="select" id="cf2" ${ro ? 'disabled' : ''}><option>3 dias antes do prazo legal</option><option>5 dias antes</option></select></div>`)}
-      ${panel('Segurança', `<label class="check" style="display:flex;margin:6px 0"><input type="checkbox" checked disabled> MFA obrigatório para a equipa</label><div class="field mt-2"><label for="cf3">Fim de sessão por inatividade</label><select class="select" id="cf3" ${ro ? 'disabled' : ''}><option>30 minutos [Proposta]</option><option>15 minutos</option></select></div><p class="muted" style="font-size:12px">Ver SECURITY_ARCHITECTURE.md.</p>`)}
+      ${panel('Segurança', `<div class="field"><label for="cf3">Fim de sessão por inatividade</label><select class="select" id="cf3" ${ro ? 'disabled' : ''}><option>30 minutos [Proposta]</option><option>15 minutos</option></select></div>`)}
       ${panel('Calendário', `<p>Feriados nacionais e municipais usados no ajuste de prazos.</p>${btn('Gerir feriados', { cls: 'btn-sm', action: 'toast', attrs: 'data-msg="Lista de feriados (simulada)."' })}`)}
       ${panel('Notificações', `${['Resumo diário de prazos por email', 'Alerta imediato de obrigação em atraso', 'Alerta de revelação de acesso sem justificação'].map((t, i) => `<label class="check" style="display:flex;margin:6px 0"><input type="checkbox" ${i !== 0 ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${t}</label>`).join('')}`)}</div>`);
   };
@@ -1481,7 +1735,7 @@
   S['estados'] = () => page('Estados de sistema', 'Os 8 padrões de estado usados em todos os ecrãs (DESIGN_SYSTEM.md, secção 5).', '',
     `<div class="grid g-2">${['loading', 'empty', 'error', 'denied', 'confirm', 'success', 'unavailable', 'expired'].map((k, i) => panel(['1. A carregar', '2. Vazio', '3. Erro', '4. Sem permissões', '5. Confirmação', '6. Sucesso', '7. Dados indisponíveis', '8. Sessão expirada'][i], k === 'confirm' ? stateBox('confirm', { actions: `${btn('Cancelar')}${btn('Reabrir novembro de Padaria Lumivale', { cls: 'btn-danger', action: 'demo-confirm' })}` }) : stateBox(k))).join('')}</div>`);
   const SCREENS = [
-    ['Autenticação', [['s01-login', 'Iniciar sessão'], ['s01-login?passo=mfa', 'Verificação em dois passos'], ['s02-recuperacao-acesso', 'Recuperar acesso']]],
+    ['Autenticação', [['s01-login', 'Iniciar sessão'], ['s02-recuperacao-acesso', 'Recuperar acesso']]],
     ['Operação fiscal', [['s03-dashboard', 'Painel'], ['s08-mapa-mensal', 'Mapa mensal de obrigações'], ['s09-detalhe-obrigacao', 'Detalhe da obrigação'], ['s10-calendario-fiscal', 'Calendário fiscal'], ['s11-tarefas-lista', 'Tarefas em lista'], ['s12-tarefas-kanban', 'Tarefas em Kanban'], ['s13-detalhe-tarefa', 'Detalhe de tarefa'], ['s14-fecho-mensal', 'Fecho mensal']]],
     ['Clientes e documentos', [['s04-clientes', 'Clientes'], ['s05-novo-cliente', 'Novo cliente e onboarding'], ['s06-ficha-cliente', 'Ficha 360 do cliente'], ['s07-cofre-acessos', 'Cofre de acessos'], ['s07-cofre-acessos?pedido=1', 'Pedido de acesso'], ['s17-documentos', 'Documentos'], ['s18-pedidos-documentos', 'Pedidos de documentos'], ['s21-leads', 'Leads e onboarding']]],
     ['Financeiro', [['s15-contratos', 'Contratos e avenças'], ['s16-honorarios', 'Honorários e cobranças'], ['s19-registo-horas', 'Registo de horas'], ['s20-rentabilidade', 'Rentabilidade']]],
@@ -1528,7 +1782,7 @@
       ['S26', 's26-integracoes', 'Integrações', 'Antigo grupo «Sistema» fundido neste grupo.'],
       ['S27', 's27-configuracoes', 'Configurações e regras', 'Inclui o motor de obrigações (separador «Regras»). Por validar: ecrã próprio (DR do inventário).']]],
     ['Acesso (fora do menu)', 'Antes de entrar', [
-      ['S01', 's01-login', 'Iniciar sessão', 'Credenciais e verificação em dois passos.'], ['S02', 's02-recuperacao-acesso', 'Recuperar acesso', 'Mantido.']]],
+      ['S01', 's01-login', 'Iniciar sessão', 'Credenciais (email e palavra-passe).'], ['S02', 's02-recuperacao-acesso', 'Recuperar acesso', 'Mantido.']]],
     ['Portal do cliente', 'Área própria, sem menu do gabinete', [
       ['S28', 's28-portal-dashboard', 'Início', 'Linguagem simples: «O que precisamos de si».'],
       ['S29', 's29-portal-documentos', 'Documentos e pedidos', 'Entrega de documentos em resposta a um pedido.'],
@@ -1574,10 +1828,10 @@
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
     const q = Object.fromEntries(new URLSearchParams(qs));
-    return { slug: path || 's03-dashboard', q };
+    return { slug: path || UI.inicio(app.role), q };
   }
   function crumbsFor(slug, q) {
-    const base = [['Razão Dinâmica', '#/s03-dashboard']];
+    const base = [['Razão Dinâmica', inicio()]];
     if (slug === 's06-ficha-cliente') {
       const cliente = carteiraVisivel().find(c => c.id === (q.id || 'C002'));
       return base.concat([['Carteira de clientes', '#/s04-clientes'], [cliente && podeVer(cliente) ? cliente.name : 'Ficha indisponível']]);
@@ -1628,7 +1882,7 @@
     const docs = window.LEGAL_DOCS || [];
     const d = docs.find((x) => x.id === q.d) || docs[0];
     const corpo = d ? legalMd(d.md) : '<p>Textos legais indisponíveis.</p>';
-    return `<div class="legal"><header class="legal-top"><a class="legal-logo" href="${app.me || !app.real ? '#/s03-dashboard' : '#/s01-login'}"><img src="assets/logo-razao-dinamica-colorida.png" alt="Razão Dinâmica"></a><a class="btn btn-sm" href="${app.me || !app.real ? '#/s03-dashboard' : '#/s01-login'}">${app.me || !app.real ? 'Voltar ao ERP' : 'Voltar ao início de sessão'}</a></header>
+    return `<div class="legal"><header class="legal-top"><a class="legal-logo" href="${app.me || !app.real ? inicio() : '#/s01-login'}"><img src="assets/logo-razao-dinamica-colorida.png" alt="Razão Dinâmica"></a><a class="btn btn-sm" href="${app.me || !app.real ? inicio() : '#/s01-login'}">${app.me || !app.real ? 'Voltar ao ERP' : 'Voltar ao início de sessão'}</a></header>
       <div class="legal-corpo"><nav class="legal-nav" aria-label="Documentos legais"><ul role="list">${docs.map((x) => `<li><a href="#/s02-legal?d=${x.id}" ${x.id === d?.id ? 'aria-current="page"' : ''}>${esc(x.titulo)}</a></li>`).join('')}</ul></nav>
       <main id="conteudo" class="legal-art"><p class="legal-aviso" role="note">Minuta para aprovação do responsável. Nada neste texto constitui parecer jurídico. Os campos [A PREENCHER PELO GABINETE] ainda não têm resposta.</p>${corpo}</main></div></div>`;
   };
@@ -1642,7 +1896,7 @@
       const aberta = /^s0[12]-/.test(slug);
       if (!app.me && !aberta) { location.hash = '#/s01-login'; return; }
       if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra') { location.hash = '#/s02-alterar-palavra'; return; }
-      if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = '#/s03-dashboard'; return; }
+      if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = inicio(); return; }
     }
     const fn = slug === cofreSlug ? abrirCofre : S[slug];
     const root = $('#app');
@@ -1652,9 +1906,10 @@
     else if (/^s(2[89]|3[0-2])-/.test(slug)) root.innerHTML = portal(slug, fn(q));
     else root.innerHTML = shell(slug, crumbsFor(slug, q), () => fn(q), slug === 's08-mapa-mensal');
     document.documentElement.dataset.density = app.density;
-    document.title = (TITLES[slug] || 'Índice') + ' | Razão Dinâmica ERP (protótipo)';
+    document.title = (TITLES[slug] || 'Índice') + ' | Razão Dinâmica ERP' + (app.real ? '' : ' (protótipo)');
     if (slug === 's08-mapa-mensal' && allowed(slug)) renderMap();
     if (slug === 's04-clientes' && allowed(slug)) clientsTable();
+    if (app.real) setTimeout(preencherCofre, 0); // cofre e ficha do cliente; sai logo se não houver linhas
     if (slug === 's05-novo-cliente' && q.modelo === '1' && wizStep === 2) wizPreview();
     const t = $('#ptitle'); if (t && app.navigated) t.focus({ preventScroll: true });
     app.navigated = true;
@@ -1699,8 +1954,10 @@
       case 'sair': pedir('auth/sair', {}).catch(() => {}).finally(() => { app.me = null; location.hash = '#/s01-login'; location.reload(); }); break;
       case 'acesso-novo': abrirAcesso(); break;
       case 'acesso-editar': abrirAcesso(a.dataset.id); break;
+      case 'cv-ver': case 'cv-copiar': case 'cv-copiar-u': acaoCofre(a.dataset.action, a); break;
       case 'horas-apagar': if (confirm('Apagar este registo de horas?')) pedir('horas/apagar', { id: a.dataset.id }).then(() => { const i = R.hours.findIndex((h) => h.id === a.dataset.id); if (i >= 0) R.hours.splice(i, 1); render(); toast('Registo apagado.'); }).catch((x) => toast(x.message, { error: true })); break;
       case 'cmdk': openCmdk(); break;
+      case 'month-atual': { f.y = referencia.y; f.m = referencia.m; f.sel.clear(); $('.m-label').textContent = MONTHS[f.m] + ' ' + f.y; renderMap(); $('.m-label')?.focus(); break; }
       case 'month': { const d = new Date(f.y, f.m + +a.dataset.d, 1); f.y = d.getFullYear(); f.m = d.getMonth(); f.sel.clear(); $('.m-label').textContent = MONTHS[f.m] + ' ' + f.y; renderMap(); break; }
       case 'map-st': f.st = f.st === a.dataset.st ? null : a.dataset.st; renderMap(); { const b = $(`[data-action="map-st"][data-st="${a.dataset.st}"]`); if (b) b.focus(); } break;
       case 'map-remove-filter': {
@@ -1752,10 +2009,21 @@
       case 'team-tab': teamTab = a.dataset.tab; render(); { const t = $(`[data-tab="${teamTab}"]`); if (t) t.focus(); } break;
       case 'new-task': abrirNovaTarefa(a.dataset.id); break;
       case 'mudar-tarefa': mudarTarefa(a); break;
+      case 'recarregar-dados': falhados.clear(); Promise.all(refPeriodos().map(([y, m]) => carregarPeriodo(y, m))).then(render, () => { render(); toast('Continua sem ligação ao servidor.', { error: true }); }); break;
+      case 'tm-contexto': {
+        // Cronómetro a partir de uma linha: aproveita cliente e atividade; não troca um que já esteja a contar.
+        const t = tmGet();
+        if (t.run) { toast('O cronómetro já está a contar. Pause ou guarde antes de começar outro.', { error: true }); break; }
+        if (tmMs(t) > 0 && (t.client !== a.dataset.cli)) { toast('Há tempo por guardar no cronómetro. Guarde ou reponha primeiro.', { error: true }); break; }
+        t.client = a.dataset.cli || ''; if (a.dataset.act) t.activity = a.dataset.act; t.start = Date.now(); t.run = true; tmSet(t);
+        const d = $('.timer-discreto'); if (d) d.open = true; tmPaint();
+        toast('Cronómetro iniciado para ' + C(t.client).name + '.');
+        break;
+      }
       case 'approve-close': confirmModal('Simular aprovação de novembro', `Confirme a aprovação demonstrativa de ${C(a.dataset.id).name} para esta sessão.`, 'Confirmar simulação', () => { closeState[a.dataset.id] = 'Aprovado'; render(); toast('Aprovação simulada.'); }); break;
       case 'reopen': openLayer('modal', 'Simular reabertura', `<p>Indique o motivo para simular a reabertura de novembro de ${esc(C(a.dataset.id).name)}. Nenhuma notificação será enviada.</p><div class="field"><label for="ro-m">Motivo (obrigatório)</label><textarea class="input" id="ro-m"></textarea></div>`, `${btn('Cancelar', { action: 'close-layer' })}${btn('Confirmar simulação', { cls: 'btn-danger', action: 'reopen-ok', attrs: `data-id="${a.dataset.id}"` })}`); break;
       case 'reopen-ok': { const m = $('#ro-m'); if (!m.value.trim()) { m.setAttribute('aria-invalid', 'true'); m.focus(); toast('Indique o motivo da reabertura.', { error: true }); break; } closeState[a.dataset.id] = 'Reaberto'; closeLayer(); render(); toast('Reabertura simulada.'); break; }
-      case 'rev-next': revStep = Math.min(4, revStep + 1); render(); break;
+      case 'rev-next': revStep = Math.min(3, revStep + 1); render(); break;
       case 'rev-prev': revStep = Math.max(1, revStep - 1); render(); break;
       case 'rev-approval': toast('Pedido de acesso temporário enviado ao sócio-gestor (simulação).'); location.hash = '#/s23-permissoes'; teamTab = 'Acessos temporários'; break;
       case 'pay': openLayer('modal', 'Registar recebimento', `<div class="field"><label for="py1">Valor recebido</label><input class="input" id="py1" value="${eur(R.fees.find((x) => x.id === a.dataset.id).value)}"></div><div class="field"><label for="py2">Data</label><input class="input" type="date" id="py2" value="2026-12-09"></div><div class="field"><label for="py3">Referência do recibo no software certificado</label><input class="input" id="py3" placeholder="ex.: RC 2026/..."></div>`, `${btn('Cancelar', { action: 'close-layer' })}${btn('Registar recebimento', { cls: 'btn-primary', action: 'pay-ok', attrs: `data-id="${a.dataset.id}"` })}`); break;
@@ -1809,11 +2077,15 @@
   window.__fitDash = fitDash;
   window.addEventListener('resize', () => requestAnimationFrame(fitDash));
   window.addEventListener('load', () => requestAnimationFrame(fitDash));
+  // Linha da lista abre o detalhe; ligações e botões dentro da linha mantêm o seu comportamento.
+  document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-href]'); if (!tr || e.target.closest('a,button,input,select,label,summary')) return; location.hash = tr.dataset.href; });
   document.addEventListener('click', (e) => { document.querySelectorAll('.cl-menu[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
   /* ---------- Painel: consulta rápida de acessos e cronómetro ---------- */
-  const TM_KEY = 'rd-cronometro'; const TM_LOG = 'rd-cronometro-registos';
-  const tmGet = () => { try { return JSON.parse(localStorage.getItem(TM_KEY)) || { run: false, start: 0, acc: 0, client: '', activity: 'Lançamentos' }; } catch { return { run: false, start: 0, acc: 0, client: '', activity: 'Lançamentos' }; } };
-  const tmSet = (t) => localStorage.setItem(TM_KEY, JSON.stringify(t));
+  // Cronómetro por utilizador: no mesmo computador, cada sessão tem o seu (cliente e tempo não passam de um para outro).
+  const TM_BASE = 'rd-cronometro'; const TM_LOG = 'rd-cronometro-registos';
+  const tmKey = () => app.real && app.me ? TM_BASE + ':' + app.me : TM_BASE;
+  const tmGet = () => { try { return JSON.parse(localStorage.getItem(tmKey())) || { run: false, start: 0, acc: 0, client: '', activity: 'Lançamentos' }; } catch { return { run: false, start: 0, acc: 0, client: '', activity: 'Lançamentos' }; } };
+  const tmSet = (t) => localStorage.setItem(tmKey(), JSON.stringify(t));
   const tmMs = (t) => t.acc + (t.run ? Date.now() - t.start : 0);
   const tmFmt = (ms) => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
   const tmLog = () => { try { return JSON.parse(localStorage.getItem(TM_LOG)) || []; } catch { return []; } };
@@ -1894,7 +2166,6 @@
     if (t.matches('[data-map="q"]')) { app.map.q = t.value; renderMap(); }
     if (t.matches('[data-cl="q"]')) { app.clients.q = t.value; app.clients.page = 1; clientsTable(); }
     if (t.matches('[data-action="wiz-preview"]')) wizPreview();
-    if (t.closest('.otp') && t.value) { const n = t.nextElementSibling; if (n) n.focus(); }
   });
   document.addEventListener('submit', async e => {
     const form = e.target;
@@ -1963,11 +2234,11 @@
       if (app.real) {
         const caixa = $('#login-err'); caixa.hidden = true;
         pedir('auth/entrar', { email: em.value.trim(), palavra: pw.value }).then(async ({ utilizador }) => {
-          await arrancar(utilizador); location.hash = utilizador.deveMudarPw ? '#/s02-alterar-palavra' : '#/s03-dashboard'; render();
+          await arrancar(utilizador); location.hash = utilizador.deveMudarPw ? '#/s02-alterar-palavra' : inicio(); render();
         }).catch((erro) => { caixa.textContent = erro.status ? erro.message : 'Servidor indisponível. Tente novamente.'; caixa.hidden = false; pw.value = ''; pw.focus(); });
         return;
       }
-      location.hash = '#/s01-login?passo=mfa';
+      location.hash = inicio();
     }
     if (f === 'horas-nova') {
       const d = Object.fromEntries(new FormData(e.target)); const caixa = $('[data-horas-erro]', e.target);
@@ -1984,17 +2255,15 @@
       const [a, n, r] = ['#pw0', '#pw1', '#pw2'].map((id) => $(id).value); const caixa = $('#mudar-err');
       const erro = (t) => { caixa.textContent = t; caixa.hidden = false; };
       if (n !== r) return erro('As palavras-passe novas não coincidem.');
-      pedir('auth/palavra', { atual: a, nova: n }).then(() => arrancar()).then(() => { location.hash = '#/s03-dashboard'; render(); }).catch((x) => erro(x.status ? x.message : 'Servidor indisponível.'));
+      pedir('auth/palavra', { atual: a, nova: n }).then(() => arrancar()).then(() => { location.hash = inicio(); render(); }).catch((x) => erro(x.status ? x.message : 'Servidor indisponível.'));
       return;
     }
-    if (f === 'mfa') { const code = $$('.otp input').map((i) => i.value).join(''); if (!/^\d{6}$/.test(code)) { $('#otp-err').hidden = false; $('.otp input').focus(); return; } location.hash = '#/s03-dashboard'; }
     if (f === 'recover') { $('#recover-ok').hidden = false; $('#recover-ok').focus && $('#recover-ok').setAttribute('tabindex', '-1'); $('#recover-ok').focus(); }
     if (f === 'msg') { const i = $('#msg-in'); if (!i.value.trim()) return; if (/senha|password|pwd/i.test(i.value)) { toast('A mensagem parece conter uma senha. Não envie credenciais por mensagem.', { error: true }); return; } $('#thread').insertAdjacentHTML('beforeend', `<div class="msg me">${esc(i.value)}<div class="m-meta">Contacto principal (fictício), agora</div></div>`); i.value = ''; }
   });
   document.addEventListener('keydown', (e) => {
     if ($('.main') && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdk(); return; }
     if (e.key === 'Escape') { if (app.pop) { closePop(true); return; } if ($('#sidebar.open')) { closeNavigation(); return; } closeLayer(); return; }
-    if (e.key === 'Backspace' && e.target.closest('.otp') && !e.target.value) { const p = e.target.previousElementSibling; if (p) p.focus(); }
     const cb = e.target.closest && e.target.closest('.cellbtn');
     if (cb && e.key === 'Enter') { e.preventDefault(); openCellPop(cb); return; }
     if (cb && ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
@@ -2015,8 +2284,8 @@
   function openCmdk() {
     if (!$('.main')) return;
     closeLayer(true); app.lastFocus = document.activeElement;
-    const modulos = NAV.flatMap(g => g.items.filter(it => allowed(it[0])).map(it =>
-      ({ label: it[1], grp: 'Módulos', href: '#/' + it[0] })));
+    const modulos = UI.navegacao(app.role, app.real).flatMap(g => g.items.map(it =>
+      ({ label: it.label, grp: 'Módulos', href: '#/' + it.slug })));
     const clientes = carteiraVisivel().map(c =>
       ({ label: c.name, grp: 'Clientes', chave: c.nif, nif: soDigitos(c.nif), href: url('s06-ficha-cliente', { id: c.id }) }));
     const tarefas = allowed('s11-tarefas-lista') ? tarefasVisiveis().filter(filtroCarteira).map(t =>
@@ -2126,7 +2395,7 @@
     return page('Registo de horas', `Semana de ${fmtDs(dias[0])} a ${fmtD(fim)}, ${esc(U(me).name)}. Total da semana: ${fmtHM(minhas.reduce((a, h) => a + h.seconds, 0))}.`, nav,
       panel('Nova entrada', formulario) + `<div class="mt-4">${grelha}</div>` +
       `<div class="mt-4">${panel(podeVerEquipa ? 'Registos recentes (âmbito do seu perfil)' : 'Os meus registos recentes', table([{ h: 'Data', f: (h) => fmtD(h.date) }, { h: 'Pessoa', f: (h) => avatar(h.user, true) }, { h: 'Cliente', f: (h) => h.client ? clientLink(C(h.client)) : 'Interno' }, { h: 'Atividade', f: (h) => esc(h.activity) }, { h: 'Horas', f: (h) => String(h.h).replace('.', ','), cls: 'num' }, { h: 'Faturável', f: (h) => (h.billable ? 'Sim' : 'Não') },
-        { h: '', f: (h) => (h.user === me || app.role === 'AD') ? `<button type="button" class="btn btn-ghost btn-sm" data-action="horas-apagar" data-id="${esc(h.id)}">Apagar</button>` : '' }], visiveis, { label: 'Registos de horas' }), '', true)}</div>`);
+        { h: '', f: (h) => (h.user === me || GESTAO.includes(app.role)) ? `<button type="button" class="btn btn-ghost btn-sm" data-action="horas-apagar" data-id="${esc(h.id)}">Apagar</button>` : '' }], visiveis, { label: 'Registos de horas' }), '', true)}</div>`);
   }
   function rentabilidadeReal() {
     const hj = R.TODAY, a = new Date(hj.getFullYear(), hj.getMonth(), 1), b = new Date(hj.getFullYear(), hj.getMonth() + 1, 0);
@@ -2157,15 +2426,32 @@
     const rel = setInterval(() => { resto--; if (resto <= 0) fim(); else texto(); }, 1000);
     window.addEventListener('hashchange', fim); limparSegredo = fim;
   }
+  const NOMES_ACAO = { 'cliente.criado': 'Criou cliente', 'cliente.alterado': 'Alterou cliente', 'clientes.importados': 'Importou clientes', 'obrigacoes.alteradas': 'Alterou obrigações', 'obrigacoes.regra_validada': 'Validou regra', 'obrigacoes.regime_confirmado': 'Confirmou regime de IVA', 'tarefa.criada': 'Criou tarefa', 'tarefa.concluida': 'Concluiu tarefa', 'tarefa.reaberta': 'Reabriu tarefa', 'horas.registadas': 'Registou horas', 'horas.apagadas': 'Apagou horas', 'acesso.criado': 'Criou acesso', 'acesso.alterado': 'Alterou acesso', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelado': 'Carregou senha do cofre', 'cofre.consultado': 'Abriu o cofre', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'login.ok': 'Entrou', 'logout': 'Terminou sessão', 'login.falhou': 'Falhou a entrada', 'login.bloqueado': 'Conta bloqueada', 'utilizador.criado': 'Criou utilizador', 'palavra.alterada': 'Alterou a palavra-passe' };
+  async function carregarAuditoria() {
+    const alvo = document.querySelector('[data-auditoria-lista]'); if (!alvo) return;
+    const f = document.querySelector('[data-auditoria-filtro]'); const v = Object.fromEntries(new FormData(f));
+    try {
+      const { eventos } = await pedir('auditoria?' + new URLSearchParams(v));
+      const det = (e) => Object.entries(e.detalhe || {}).map(([k, x]) => k + ': ' + (Array.isArray(x) ? x.join(', ') : typeof x === 'object' ? JSON.stringify(x) : x)).join(' · ');
+      alvo.innerHTML = table([
+        { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
+        { h: 'Utilizador', f: (e) => esc(e.utilizador) + (e.perfil ? ` <span class="muted">(${esc(e.perfil)})</span>` : '') },
+        { h: 'Ação', f: (e) => esc(NOMES_ACAO[e.acao] || e.acao) }, { h: 'Cliente', f: (e) => esc(e.cliente) },
+        { h: 'Detalhe', f: (e) => `<span class="muted">${esc(det(e))}</span>` },
+      ], eventos, { sticky: true, label: 'Registo de ações (últimos 500)', empty: 'Sem eventos para estes filtros.' });
+    } catch (x) { alvo.innerHTML = `<p class="muted">${esc(x.status === 403 ? 'Só o administrador consulta o registo de ações.' : 'Registo indisponível.')}</p>`; }
+  }
+  document.addEventListener('submit', (e) => { if (!e.target.matches('[data-auditoria-filtro]')) return; e.preventDefault(); location.hash = url('s25-auditoria', Object.fromEntries(new FormData(e.target))); });
+  window.addEventListener('hashchange', () => setTimeout(carregarAuditoria, 0));
   async function carregarRegistoCofre() {
     const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
     try {
       const { eventos } = await pedir('cofre/registo');
-      const nomes = { 'acesso.revelado': 'Revelou credenciais', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais' };
+      const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais' };
       alvo.innerHTML = panel('Registo do cofre (últimos 200 eventos, só o sócio-gerente vê)', table([
         { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
         { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => esc(nomes[e.acao] || e.acao) },
-        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Justificação', f: (e) => esc(e.justificacao) },
+        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : '', e.total != null ? e.total + ' utilizadores' : '', e.justificacao].filter(Boolean).join(' · ')) },
       ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' }));
     } catch { alvo.innerHTML = '<p class="muted">Registo do cofre indisponível.</p>'; }
   }
@@ -2185,6 +2471,7 @@
       <div class="field"><label for="ac-ti">Titular no gabinete</label><select class="select" id="ac-ti" name="holder">${R.users.map((u) => opt(u.id, u.name, a ? a.holder === u.id : u.id === ME())).join('')}</select></div>
       <div class="field"><label for="ac-va">Válido até (opcional)</label><input class="input" id="ac-va" name="valid" type="date" value="${a && a.valid ? diaIso(a.valid) : ''}"></div>
       <div class="field"><label for="ac-es">Estado</label><select class="select" id="ac-es" name="state">${ESTADOS_ACESSO.map((e) => opt(e, e, a && a.state === e)).join('')}</select></div>
+      <div class="field"><label for="ac-ln">Link de entrada (https)</label><input class="input" id="ac-ln" name="url" type="url" inputmode="url" maxlength="300" placeholder="https://" value="${esc(a ? a.url : '')}" aria-describedby="ac-lnh"><span class="sub" id="ac-lnh">Em branco usa o endereço oficial da plataforma, quando conhecido.</span></div>
       <div class="field"><label for="ac-rf">Referência no gestor externo (opcional)</label><input class="input" id="ac-rf" name="ref" maxlength="120" value="${esc(a ? a.ref : '')}" aria-describedby="ac-aj"><span class="sub" id="ac-aj">Indique onde está o segredo. Nunca escreva aqui a senha.</span></div>
       <fieldset class="field" style="border:1px solid var(--line,#ddd);padding:10px"><legend>Credenciais (cifradas)</legend>
         <div class="field"><label for="ac-ut">Utilizador</label><input class="input" id="ac-ut" name="utilizador" maxlength="200" autocomplete="off"></div>
@@ -2202,7 +2489,7 @@
       const anterior = R.accesses.find((x) => x.id === form.dataset.acessoForm);
       botao.disabled = true;
       try {
-        const { acesso } = await pedir('acessos', { id: form.dataset.acessoForm, client: anterior ? anterior.client : d.client, platform: d.platform, type: d.type, holder: d.holder, valid: d.valid || null, state: d.state, ref: d.ref, versao: form.dataset.versao ? Number(form.dataset.versao) : undefined });
+        const { acesso } = await pedir('acessos', { id: form.dataset.acessoForm, client: anterior ? anterior.client : d.client, platform: d.platform, type: d.type, holder: d.holder, valid: d.valid || null, state: d.state, ref: d.ref, url: d.url || '', versao: form.dataset.versao ? Number(form.dataset.versao) : undefined });
         if (d.utilizador || d.senha || d.codigo) { await pedir('cofre/guardar', { id: acesso.id, utilizador: d.utilizador, senha: d.senha, codigo: d.codigo }); acesso.segredo = true; }
         const i = R.accesses.findIndex((x) => x.id === acesso.id); const novo = paraAcesso(acesso);
         if (i >= 0) R.accesses[i] = novo; else R.accesses.push(novo);
@@ -2214,8 +2501,8 @@
       const caixa = $('[data-acesso-erro]', form), saida = $('[data-revelado]', form), botao = $('button[type="submit"]', form);
       botao.disabled = true; caixa.textContent = '';
       try {
-        const v = await pedir('cofre/revelar', { id: form.dataset.cofreRevelar, justificacao: form.elements.justificacao.value });
-        mostrarSegredo(saida, v, () => { botao.disabled = false; form.elements.justificacao.value = ''; });
+        const v = await pedir('cofre/revelar', { id: form.dataset.cofreRevelar, motivo: 'ver' });
+        mostrarSegredo(saida, v, () => { botao.disabled = false; });
       } catch (x) { caixa.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
     }
     if (form.matches('[data-acesso-pedido]')) {
@@ -2237,10 +2524,10 @@
     for (const k of ['users', 'clients', 'tasks', 'fees', 'docs', 'requests', 'hours', 'leads', 'accesses', 'audit']) R[k].splice(0, R[k].length);
     R.users.push(...d.utilizadores); R.clients.push(...d.clientes);
     R.getMonth = linhasReais;
-    const hoje = new Date(); R.TODAY = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-    const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-    referencia.y = ref.getFullYear(); referencia.m = ref.getMonth(); app.map.y = referencia.y; app.map.m = referencia.m;
+    R.TODAY = UI.hojeEm(UI.FUSO);
+    Object.assign(referencia, UI.periodoPadrao(R.TODAY)); app.map.y = referencia.y; app.map.m = referencia.m;
     R.accesses.splice(0, R.accesses.length, ...(d.acessos || []).map(paraAcesso));
+    R.docs.push(...(d.documentos || []));
     fluxo.clientes = d.clientes; fluxo.eventos = []; fluxo.tarefas = d.tarefas || []; fluxo.pronto = true;
     periodos.clear(); falhados.clear();
     await Promise.all([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras()]);
@@ -2248,14 +2535,14 @@
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
-    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Fase 5 do MVP: clientes, obrigações, tarefas, horas e cofre reais.</strong> <span class="long">Honorários, documentos e pedidos de documentos ainda não estão ligados e aparecem vazios.</span>';
+    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Versão inicial.</strong> <span class="long">Honorários e pedidos de documentos ainda não estão disponíveis.</span>';
   }
   (async () => {
     let r; try { r = await fetch('/api/auth/eu'); } catch { r = null; }
     if (r && (r.status === 200 || r.status === 401)) {
       app.real = true; avisoReal();
       if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { toast('Não foi possível carregar os dados.', { error: true }); } }
-      render(); setTimeout(carregarRegistoCofre, 0); return;
+      render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); return;
     }
     carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });
   })();

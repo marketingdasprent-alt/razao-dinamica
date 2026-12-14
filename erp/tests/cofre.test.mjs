@@ -34,12 +34,16 @@ test('cofre: guardar só por SG/AF; nunca aparece nas listagens', async () => {
   assert.ok(!JSON.stringify(results).includes('Segredo#123'));
 });
 
-test('cofre: revelar exige perfil SG/AF, justificação e deixa auditoria', async () => {
+test('cofre: revelar exige perfil SG/AF, dispensa justificação e deixa auditoria', async () => {
   const { env, ck, acesso } = await montar();
   await post(env, ck.sg, '/api/cofre/guardar', { id: acesso.id, utilizador: 'u1', senha: 'Segredo#123' });
   const r = (b, k) => post(env, ck[k], '/api/cofre/revelar', { id: acesso.id, ...b });
   for (const k of ['au', 'ad', 'cc1', 'tc1']) assert.equal(await falha(r({ justificacao: JUST }, k)), 403);
-  assert.equal(await falha(r({ justificacao: 'curto' }, 'af')), 422);
+  const rapido = await r({ motivo: 'copiar' }, 'af');
+  assert.equal(rapido.status, 200);
+  const ultimo = await env.DB.prepare("SELECT detalhe FROM auditoria WHERE acao='acesso.revelado' ORDER BY id DESC").first();
+  assert.equal(JSON.parse(ultimo.detalhe).motivo, 'copiar');
+  await env.DB.prepare("DELETE FROM auditoria WHERE acao='acesso.revelado'").run();
   const ok = await r({ justificacao: JUST }, 'af');
   assert.deepEqual(await ok.json(), { u: 'u1', p: 'Segredo#123', c: '' });
   assert.match(ok.headers.get('cache-control'), /no-store/);
@@ -54,3 +58,16 @@ test('cofre: sem credenciais guardadas devolve 404 e chave errada devolve 500 se
   env.CHAVE_COFRE = 'cd'.repeat(32);
   assert.equal(await falha(post(env, ck.sg, '/api/cofre/revelar', { id: acesso.id, justificacao: JUST })), 500);
 });
+
+test('cofre: lista de utilizadores para a consulta rápida, sem senhas, auditada', async () => {
+  const { env, ck, acesso } = await montar();
+  await post(env, ck.sg, '/api/cofre/guardar', { id: acesso.id, utilizador: '500497087', senha: 'Segredo#123' });
+  for (const k of ['au', 'ad', 'cc1', 'tc1']) assert.equal(await falha(tratar(pedido('GET', '/api/cofre/utilizadores', null, ck[k]), env)), 403);
+  const r = await tratar(pedido('GET', '/api/cofre/utilizadores', null, ck.af), env);
+  const texto = await r.text();
+  assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(JSON.parse(texto).utilizadores, { [acesso.id]: '500497087' }); assert.ok(!texto.includes('Segredo#123'));
+  const a = await env.DB.prepare("SELECT detalhe FROM auditoria WHERE acao='cofre.consultado'").first();
+  assert.equal(JSON.parse(a.detalhe).total, 1);
+});
+

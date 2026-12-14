@@ -10,3 +10,4 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [PRODUCAO.md](PRODUCAO.md): passos e bloqueios para publicar o ERP na Cloudflare.
 - [PLANO-LANCAMENTO-MVP.md](PLANO-LANCAMENTO-MVP.md): agentes, decisões e cronograma do lançamento de 14/12.
 - [RGPD.md](RGPD.md): dados guardados e perguntas por responder antes de dados reais.
+- [RD-UX-03: entrada e navegação por perfil](RD-UX-03/README.md)

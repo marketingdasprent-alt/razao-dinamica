@@ -46,3 +46,22 @@ test('acessos: pedido exige justificação, tipo adequado e fica auditado', asyn
   assert.equal((await post(env, ck.af, '/api/acessos/pedido', { id: seg.id, justificacao: 'Consultar movimentos de novembro' })).status, 200);
   const { results } = await env.DB.prepare("SELECT acao FROM auditoria WHERE acao = 'acesso.pedido'").all(); assert.equal(results.length, 1);
 });
+
+test('acessos: link da plataforma (por defeito, próprio e validado)', async () => {
+  const { env, ids, ck, mk } = await ambiente(); const c = await mk();
+  const padrao = await (await post(env, ck.af, '/api/acessos', base(c, ids))).json();
+  assert.equal(padrao.acesso.url, 'https://www.portaldasfinancas.gov.pt'); assert.equal(padrao.acesso.urlPadrao, true);
+  const proprio = await (await post(env, ck.af, '/api/acessos', base(c, ids, { platform: 'Banco X', url: 'https://empresas.bancox.pt/entrar' }))).json();
+  assert.equal(proprio.acesso.url, 'https://empresas.bancox.pt/entrar'); assert.equal(proprio.acesso.urlPadrao, false);
+  for (const url of ['javascript:alert(1)', 'http://inseguro.pt', 'https://a b.pt', 'https://' + 'x'.repeat(300) + '.pt']) {
+    assert.equal(await falha(post(env, ck.af, '/api/acessos', base(c, ids, { platform: 'Outra ' + url.length, url }))), 422);
+  }
+});
+
+test('acessos: importados com id a_ continuam editáveis', async () => {
+  const { env, ids, ck, mk } = await ambiente(); const c = await mk();
+  await env.DB.prepare("INSERT INTO acessos (id,cliente,plataforma,tipo,titular,estado,referencia,criado_em,atualizado_em) VALUES ('a_0123456789ab',?,'Via CTT','segredo_externo',?,'ativo','',1,1)").bind(c.id, ids.af).run();
+  const r = await post(env, ck.af, '/api/acessos', base(c, ids, { id: 'a_0123456789ab', platform: 'Via CTT', type: 'segredo_externo', versao: 1, url: 'https://www.viactt.pt/entrar' }));
+  assert.equal(r.status, 200); assert.equal((await r.json()).acesso.url, 'https://www.viactt.pt/entrar');
+});
+

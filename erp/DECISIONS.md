@@ -10,3 +10,30 @@ Decisões locais de implementação e limites da primeira fatia.
 
 ## 2026-12-11: MVP real em Cloudflare Workers + D1
 Decisão do Luiz: Workers + D1 em vez de Supabase; manter o front-end JS e trocar a camada de dados. Consequência: autenticação, sessões e permissões ficam no Worker (sem RLS), com testes obrigatórios por perfil e carteira. OVERRIDE da stack padrão (Supabase com RLS); compensado por permissões verificadas no servidor em cada pedido e auditoria só de inserção.
+
+## 2026-12-14: Administrativo (AF) com escrita na carteira e no cofre
+Decisão do Luiz: o Administrativo (AF) grava clientes em qualquer carteira e guarda credenciais no cofre, tal como o Sócio-gerente (SG). SG e AF também podem ser responsáveis (contabilista ou técnico) de um cliente. O registo do cofre continua só para SG. Coberto por `tests/clientes.test.mjs` e `tests/cofre.test.mjs`.
+
+## 2026-12-14: Administrativo com gestão total, MFA retirado
+Decisão do Luiz: o Administrativo (AF) vê e gere toda a plataforma (clientes e avença, obrigações, tarefas e horas de todos, cofre, contratos, honorários, rentabilidade, equipa, integrações, configurações). Fica de fora: criar contas da equipa, editar permissões e consultar o registo de ações. Tudo o que é gravado fica na tabela `auditoria`; o Administrador (SG) consulta em Auditoria (`GET /api/auditoria`, só leitura, últimos 500 eventos, sem campos sensíveis). O ecrã de verificação em dois passos (MFA) do protótipo e as referências a MFA em Configurações, Permissões e no pedido de acesso foram retirados. Risco aceite: sem segundo fator, uma palavra-passe roubada dá acesso total a um perfil AF; mitigado pelo bloqueio por falhas, limite de revelações por hora e auditoria. Testes em `tests/administrativo.test.mjs`.
+
+## 2026-12-14: Cofre em consulta rápida, sem justificação
+Decisão do Luiz: o cofre funciona como o Realize. Lista agrupada por plataforma com o utilizador visível e a senha mascarada, com botões ver e copiar. Deixa de haver justificação obrigatória e o ecrã intermédio "Revelar". Cada carregamento de senha fica em `auditoria` (`acesso.revelado`, com `motivo` ver ou copiar) e abrir o cofre regista `cofre.consultado` com o número de utilizadores carregados. Anula a justificação obrigatória da fase 5. O teto por utilizador passa de 20 para 300 senhas por hora, só como travão contra extração em massa (invisível no uso normal). Risco aceite: sem segundo fator nem justificação, a proteção é a palavra-passe, o teto horário e o registo consultado pelo Administrador.
+
+## 2026-12-14: Honorários e Rentabilidade fechados ao Administrativo até decisão
+Divergência: a matriz mostrada no ecrã Permissões nega Honorários e Rentabilidade ao Administrativo (AF); a entrada "Administrativo com gestão total" acima concede. Por instrução do Luiz (pedido RD-UX-03), vale a regra mais restritiva até ele decidir: ecrãs e menu fechados ao AF (`FINANCAS` em `backoffice/perfis.js`). Não há endpoint próprio destes módulos; a avença do cliente e as horas de todos continuam acessíveis ao AF pela API, como decidido antes. Reverter: `FINANCAS = GESTAO`.
+
+## 2026-12-14: Entrada por perfil e período de trabalho
+O Administrativo entra em O meu trabalho; o Administrador no Painel. O período por defeito é o mês anterior ao de hoje (Europe/Lisbon), porque os prazos do período M caem em M+1 e M+2; o ecrã diz o período e oferece Mês atual. Módulos sem dados reais (contratos, honorários, documentos, pedidos, leads, equipa, relatórios, integrações) saem do menu em modo real e mostram indisponibilidade por endereço direto. Configurações em modo real ficam só de consulta: não há gravação no servidor.
+
+## 2026-12-14: Ficha do cliente sem comunicação nem segurança; histórico em aba própria
+Decisão do Luiz: CRM e ERP devem ser uma base única de controlo (clientes ativos e leads); a comunicação com o cliente não pertence à ficha. Saíram da ficha os cartões Comunicação com o cliente, Notificações e preferências, Segurança e registos e Acessos do cliente (contas do portal, que no MVP só repetiam os emails já mostrados em Contactos). A aba passou a "Acessos" e mostra só as credenciais das plataformas oficiais (cofre). O Histórico passou a aba própria. Os links antigos `tab=acessos-e-comunicacao` e `tab=comunicacoes` abrem Acessos. Os ecrãs do portal do cliente (S28 a S32) continuam no protótipo, sem alteração.
+
+## 2026-12-14: Dados complementares do cliente num campo JSON
+Morada, sítio web, regime de IRC, representante legal e detalhes da empresa gravam-se em `clientes.dados` (JSON, `migrations/0010_clientes_dados.sql`) em vez de doze colunas opcionais. Omitidos mantêm o valor anterior (CSV e versões antigas do formulário). "Cliente desde" passou a editável (ano).
+
+## 2026-12-14: Convenção de nomes para separação automática de documentos
+Proposta: `cliente_tipo_mês_ano` (ex.: `razao_dinamica_iva_12_26.pdf`), com NIF no lugar do nome, trimestre `t4` ou ano com quatro algarismos. `worker/documentos-nome.mjs` classifica cliente, tipo, pasta e período; nomes fora da convenção são recusados com motivo. Carregamento implementado no mesmo dia (entrada seguinte).
+
+## 2026-12-14: ERP é a base única; documentos no R2
+Decisão do Luiz: o ERP (D1) é a base única de clientes e leads; o CRM em Supabase deixa de ser a fonte quando os leads forem migrados (por fazer). Autorizado o armazenamento de documentos no R2. Ficheiros em `rd-erp-docs` (binding `DOCS`), metadados em `documentos` (`migrations/0011_documentos.sql`). Regras: só PDF, imagem, Excel, Word, CSV e XML até 15 MB, assinatura do conteúdo conferida, mesmo ficheiro não entra duas vezes no mesmo cliente, descarga sempre como anexo e auditada (`documento.carregado`, `documento.descarregado`), auditor só consulta, técnico só na sua carteira. Ficheiros fora da convenção de nome são recusados (sem escolha manual de cliente nesta versão).

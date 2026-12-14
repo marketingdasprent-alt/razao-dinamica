@@ -41,11 +41,11 @@ Resumo: a base e os segredos existem na Cloudflare; falta publicar, importar e c
 ## Importação de produção (a executar só quando o integrador mandar)
 Só existem 2 perfis em uso: Administrador (SG: Luiz, Beatriz) e Administrativo (AF: Cláudia, Rafaelle, Sara, Valdir). CC, TC, AD e AU deixam de ser usados.
 1. `.local/utilizadores-reais.csv` (`nome;perfil;email`) já existe.
-2. `node scripts/preparar-producao.mjs` gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes, 105 acessos só com metadados), `credenciais-temporarias.csv` e `sem-tecnico.txt`. Não toca na Cloudflare. Usa o PEPPER de `.local/segredos-producao.txt`. Restauro do SQL testado numa base vazia com as migrations (6, 40 e 105 linhas).
-3. O técnico de cada cliente é o utilizador com o mesmo primeiro nome (Beatriz, Sara, Cláudia, Valdir). O schema exige `cc` e `tc` não nulos, por isso os 15 clientes com técnico "Viseu" ou sem técnico ficam com a Beatriz como responsável de reserva (lista em `sem-tecnico.txt`); o titular dos acessos é o técnico ou, na falta, a Beatriz. Como SG e AF veem toda a carteira, isto não restringe ninguém.
-4. Os 7 clientes sem regime de IVA entram como `trimestral` provisório (`.local/iva-por-validar.txt`); a Beatriz confirma.
-5. Depois do deploy: `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv`.
-6. As senhas dos clientes (cofre) são importadas pelo script do agente A2, depois deste passo.
+2. `node scripts/preparar-producao.mjs --xlsx="C:/Users/Luiz Denkil/Downloads/acessos clientes.xlsx"` lê o Excel diretamente e gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes com todos os emails, 106 acessos e 106 credenciais já cifradas com a `CHAVE_COFRE` de produção), `credenciais-temporarias.csv` e `pendencias.txt`. Não toca na Cloudflare. As senhas em claro só existem em memória. O Excel tem de estar fora do repositório.
+3. O técnico de cada cliente é o utilizador com o mesmo primeiro nome (Beatriz, Sara, Cláudia, Valdir). Os 15 clientes com técnico "Viseu" ou sem técnico ficam com a Beatriz como responsável provisória; o titular dos acessos segue o técnico.
+4. Os 7 clientes sem regime de IVA entram como `trimestral` com `regime_por_definir = 1` (não geram obrigações de IVA até alguém confirmar o regime na ficha).
+5. Depois do deploy (com as migrations 0008 a 0011 aplicadas e o R2 criado): `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv` e `producao.sql`.
+6. Ensaio local idêntico, sem tocar na produção: `--segredos=.dev.vars --csv=.local/utilizadores-ensaio.csv --saida=.local/ensaio`, carregar em `.local/ensaio-d1` e `npm run dev:ensaio` (porta 8788). Feito em 14/12: 106/106 credenciais decifradas iguais ao Excel.
 
 ## Deploy final (a partir da main integrada, dentro de `erp/`)
 ```
@@ -53,7 +53,7 @@ npx wrangler whoami                       # confirmar marketing.dasprent@gmail.c
 npm run check
 npx wrangler d1 migrations apply rd-erp --remote   # se houver migrations novas (0007+)
 npx wrangler deploy
-node scripts/preparar-producao.mjs
+node scripts/preparar-producao.mjs --xlsx="<Excel fora do repo>"
 npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql
 node scripts/backup-d1.mjs                # backup logo após importar; conferir contagens
 curl -I https://app.razaodinamica.pt/     # CSP, X-Frame-Options, HSTS
@@ -88,3 +88,10 @@ curl -I https://app.razaodinamica.pt/     # CSP, X-Frame-Options, HSTS
 - Segredo `PEPPER` próprio, guardado em `.local/preview.pepper` (fora do git). Utilizador de teste: `socio.preview@exemplo.invalid` (perfil SG); palavra-passe temporária em `.local/preview-admin.pw`, mudada no primeiro acesso.
 - Novo deploy: `npx wrangler deploy -c wrangler.preview.jsonc`. Novas migrações: `npx wrangler d1 migrations apply rd-erp-preview --remote -c wrangler.preview.jsonc`.
 - Correção feita ao publicar: `run_worker_first` passou a `true`, porque com `["/api/*"]` as páginas estáticas saíam sem CSP e restantes cabeçalhos de segurança.
+
+## Documentos (R2)
+Estado: Bloqueado (R2 por ativar na conta, erro 10042 em 2026-12-14).
+1. No painel da Cloudflare, ativar o R2 na conta (aceitar termos e plano; o escalão gratuito cobre 10 GB).
+2. Criar os buckets: `npx wrangler r2 bucket create rd-erp-preview-docs` e `npx wrangler r2 bucket create rd-erp-docs`.
+3. Aplicar as migrations 0010 e 0011 na base respetiva e publicar o Worker (o binding `DOCS` já está em `wrangler.jsonc` e `wrangler.preview.jsonc`).
+Sem o bucket, o carregamento responde 503 e o resto da aplicação funciona.

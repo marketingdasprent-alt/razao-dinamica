@@ -50,7 +50,7 @@ export async function operar(db, sessao, p) {
     return paraFront(await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(p.id).first());
   }
   if (!atual || !vis.has(atual.cliente)) throw new Falha(404, 'Tarefa indisponível.');
-  if (sessao.perfil !== 'SG' && sessao.id !== atual.responsavel && sessao.id !== atual.autor) throw new Falha(403, 'Só o responsável ou o autor pode alterar esta tarefa.');
+  if (!['SG', 'AF'].includes(sessao.perfil) && sessao.id !== atual.responsavel && sessao.id !== atual.autor) throw new Falha(403, 'Só o responsável ou o autor pode alterar esta tarefa.');
   const estado = p.acao === 'concluir' ? 'Concluída' : 'A fazer';
   if (atual.estado === estado) return paraFront(atual);
   if (!Number.isSafeInteger(p.versao)) throw new Falha(409, 'A tarefa foi alterada. Atualize a página e tente novamente.');

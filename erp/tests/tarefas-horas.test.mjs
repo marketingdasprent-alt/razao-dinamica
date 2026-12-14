@@ -28,15 +28,16 @@ test('tarefas: criar é idempotente e rejeita id repetido com dados diferentes',
   assert.equal(await falha(post(env, ck.tc1, '/api/tarefas', { ...p, title: 'Outra' })), 409);
 });
 
-test('tarefas: concluir/reabrir só pelo responsável, autor ou sócio, com controlo de versão', async () => {
+test('tarefas: concluir/reabrir pelo responsável, autor, Administrador ou Administrativo, com controlo de versão', async () => {
   const { env, ids, ck, mk } = await ambiente(); const c = await mk(); const id = uuid('A');
   await post(env, ck.cc1, '/api/tarefas', { acao: 'criar', id, client: c.id, title: 'T', owner: ids.tc1, due: amanha, priority: 'Normal' });
-  assert.equal(await falha(post(env, ck.af, '/api/tarefas', { acao: 'concluir', id, versao: 1 })), 403);
+  assert.equal(await falha(post(env, ck.cc2, '/api/tarefas', { acao: 'concluir', id, versao: 1 })), 404);
   assert.equal(await falha(post(env, ck.tc2, '/api/tarefas', { acao: 'concluir', id, versao: 1 })), 404);
   assert.equal(await falha(post(env, ck.tc1, '/api/tarefas', { acao: 'concluir', id, versao: 9 })), 409);
   const r = await (await post(env, ck.tc1, '/api/tarefas', { acao: 'concluir', id, versao: 1 })).json();
   assert.equal(r.tarefa.col, 'Concluída'); assert.equal(r.tarefa.versao, 2);
   assert.equal((await (await post(env, ck.sg, '/api/tarefas', { acao: 'reabrir', id, versao: 2 })).json()).tarefa.col, 'A fazer');
+  assert.equal((await (await post(env, ck.af, '/api/tarefas', { acao: 'concluir', id, versao: 3 })).json()).tarefa.col, 'Concluída'); // Administrativo gere tarefas de todos
 });
 
 test('tarefas: cada perfil só vê as do seu âmbito', async () => {
@@ -80,12 +81,15 @@ test('horas: visibilidade por perfil (TC próprio, CC carteira, SG/AD/AU/AF tudo
   assert.equal(await falha(tratar(pedido('GET', '/api/horas?de=x&ate=y', null, ck.sg), env)), 400);
 });
 
-test('horas: só o próprio ou Sócio/Administrador apagam, e fica auditado', async () => {
+test('horas: só o próprio, o Administrador ou o Administrativo apagam, e tudo fica auditado', async () => {
   const { env, ck } = await ambiente(); const h = hora();
   await post(env, ck.tc1, '/api/horas', h);
   assert.equal(await falha(post(env, ck.tc2, '/api/horas/apagar', { id: h.id })), 403);
   assert.equal(await falha(post(env, ck.cc1, '/api/horas/apagar', { id: h.id })), 403);
   assert.equal((await post(env, ck.sg, '/api/horas/apagar', { id: h.id })).status, 200);
   assert.equal(await falha(post(env, ck.sg, '/api/horas/apagar', { id: h.id })), 404);
-  const { results } = await env.DB.prepare("SELECT acao FROM auditoria WHERE entidade = 'horas'").all(); assert.equal(results.length, 1);
+  const h2 = hora(); await post(env, ck.tc1, '/api/horas', h2);
+  assert.equal((await post(env, ck.af, '/api/horas/apagar', { id: h2.id })).status, 200);
+  const n = async (a) => (await env.DB.prepare('SELECT COUNT(*) AS n FROM auditoria WHERE acao = ?').bind(a).first()).n;
+  assert.deepEqual([await n('horas.registadas'), await n('horas.apagadas')], [2, 2]);
 });

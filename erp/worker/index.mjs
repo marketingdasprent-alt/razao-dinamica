@@ -1,10 +1,12 @@
 import { Falha, json, corpo } from './util.mjs';
 import { listar, gravar, prever, importar } from './clientes.mjs';
-import { periodo, alterar } from './obrigacoes.mjs';
+import { periodo, alterar, validarRegra, confirmarRegime } from './obrigacoes.mjs';
 import * as tarefas from './tarefas.mjs';
 import * as horas from './horas.mjs';
 import * as acessos from './acessos.mjs';
+import * as auditoria from './auditoria.mjs';
 import * as cofre from './cofre.mjs';
+import * as documentos from './documentos.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, criarUtilizador, exigirPerfil, publico, auditar } from './auth.mjs';
 
 const CABECALHOS = {
@@ -31,7 +33,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }
   if (sessao.deve_mudar_pw) throw new Falha(403, 'Altere a palavra-passe temporária antes de continuar.');
   if (rota === 'GET /api/utilizadores') {
-    exigirPerfil(sessao, 'SG', 'AD');
+    exigirPerfil(sessao, 'SG', 'AD', 'AF'); // o Administrativo vê a equipa; criar contas é só do Administrador
     const { results } = await db.prepare('SELECT id,email,nome,perfil,ativo,ultimo_acesso FROM utilizadores ORDER BY nome').all();
     return json(200, { utilizadores: results });
   }
@@ -45,12 +47,14 @@ export async function tratar(req, env) {
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao) });
+    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao) });
   }
   if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
   if (rota === 'POST /api/clientes/importar') return json(200, { importados: await importar(db, sessao, (await corpo(req))?.csv) });
   if (rota === 'GET /api/periodo') return json(200, await periodo(db, sessao, Number(url.searchParams.get('y')), Number(url.searchParams.get('m'))));
+  if (rota === 'POST /api/obrigacoes/regras/validar') { const c = await corpo(req); return json(200, await validarRegra(db, sessao, c?.id, c?.nota)); }
+  if (rota === 'POST /api/obrigacoes/regime/confirmar') return json(200, await confirmarRegime(db, sessao, (await corpo(req))?.cliente));
   if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
   if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '') });
@@ -59,7 +63,15 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/acessos') return json(200, { acesso: await acessos.gravar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));
+  if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
   if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+  if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '' })); }
+  if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });
+  if (rota === 'POST /api/documentos/carregar') {
+    if (Number(req.headers.get('content-length') || 0) > documentos.MAXIMO) throw new Falha(413, 'Ficheiro acima de 15 MB.');
+    return json(200, { documento: await documentos.carregar(db, env, sessao, req.headers.get('x-nome'), await req.arrayBuffer()) });
+  }
+  if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'));
   if (rota === 'GET /api/cofre/registo') return json(200, await cofre.registo(db, sessao));
   throw new Falha(404, 'Endereço indisponível.');
 }

@@ -1,0 +1,108 @@
+/* Regras de interface por perfil: entrada, navegação, módulos disponíveis, próxima ação e período.
+   Usado pelo app.js (window.RDUI) e pelos testes em Node (module.exports). Sem dependências. */
+(function (raiz) {
+  'use strict';
+  const ALL = ['AF', 'AD'];
+  const GESTAO = ['AD', 'AF']; // Administrativo gere a plataforma (DECISIONS 2026-12-14)
+  const ADMIN = ['AD']; // contas, permissões e registo de ações
+  // A matriz mostrada ao Administrador nega Honorários e Rentabilidade ao Administrativo; DECISIONS 2026-12-14 concede.
+  // Até o Luiz decidir, vale a regra mais restritiva (só ecrãs: não há endpoint próprio destes módulos).
+  const FINANCAS = ['AD'];
+
+  // slug: [rótulo, ícone, perfis, ecrãs filhos]
+  const ECRAS = {
+    's03-dashboard': ['Painel', 'i-grid', ALL],
+    'meu-trabalho': ['O meu trabalho', 'i-user', ALL],
+    's11-tarefas-lista': ['Tarefas', 'i-tasks', ALL, ['s12-tarefas-kanban', 's13-detalhe-tarefa']],
+    's10-calendario-fiscal': ['Agenda fiscal', 'i-cal', ALL],
+    's19-registo-horas': ['Registo de horas', 'i-clock', ALL],
+    's04-clientes': ['Carteira de clientes', 'i-building', ALL, ['s05-novo-cliente', 's06-ficha-cliente']],
+    's18-pedidos-documentos': ['Pedidos de documentos', 'i-inbox', ALL],
+    's17-documentos': ['Gestão documental', 'i-file', ALL],
+    's07-cofre-acessos': ['Cofre de acessos', 'i-key', ALL],
+    's21-leads': ['Leads', 'i-funnel', ALL],
+    's08-mapa-mensal': ['Mapa mensal', 'i-map', ALL, ['s09-detalhe-obrigacao']],
+    's14-fecho-mensal': ['Fecho mensal', 'i-check-sq', ALL],
+    's15-contratos': ['Contratos e avenças', 'i-contract', GESTAO],
+    's16-honorarios': ['Honorários e cobranças', 'i-euro', FINANCAS],
+    's20-rentabilidade': ['Rentabilidade', 'i-chart', FINANCAS],
+    's22-equipa': ['Equipa', 'i-users', GESTAO],
+    's23-permissoes': ['Permissões', 'i-shield', ADMIN],
+    's24-relatorios': ['Relatórios', 'i-report', ALL],
+    's25-auditoria': ['Auditoria', 'i-audit', ADMIN],
+    's26-integracoes': ['Integrações', 'i-plug', GESTAO],
+    's27-configuracoes': ['Configurações', 'i-gear', ALL]
+  };
+  // Ecrãs que, ligados ao servidor, ainda não têm dados reais: mostram indisponibilidade em vez de zeros ou exemplos.
+  const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's18-pedidos-documentos', 's21-leads', 's22-equipa', 's24-relatorios', 's26-integracoes'];
+
+  const GRUPOS = {
+    // Administrativo: trabalho primeiro; gestão só com o que o perfil pode abrir.
+    AF: [
+      { g: 'Trabalho', flat: true, items: ['meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal', 's19-registo-horas'] },
+      { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
+      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal', 's14-fecho-mensal'] },
+      { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's20-rentabilidade'] },
+      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's24-relatorios', 's26-integracoes', 's27-configuracoes'] }
+    ],
+    // Administrador: painel de risco como entrada, operação e gestão.
+    AD: [
+      { g: 'Painel', flat: true, items: ['s03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
+      { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
+      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal', 's14-fecho-mensal'] },
+      { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's19-registo-horas', 's20-rentabilidade'] },
+      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
+    ]
+  };
+
+  const ecraPai = (slug) => {
+    if (ECRAS[slug]) return slug;
+    for (const [k, v] of Object.entries(ECRAS)) if ((v[3] || []).includes(slug)) return k;
+    return null;
+  };
+  // Ecrãs fora do menu (índice, guia, portal) não têm regra aqui e ficam abertos, como antes.
+  const permitido = (slug, papel) => { const p = ecraPai(slug); return p ? ECRAS[p][2].includes(papel) : true; };
+  const disponivel = (slug, real) => !real || !SEM_DADOS_REAIS.includes(ecraPai(slug));
+  const visivelNoMenu = (slug, papel, real) => permitido(slug, papel) && disponivel(slug, real);
+
+  // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
+  function navegacao(papel, real) {
+    return (GRUPOS[papel] || GRUPOS.AF).map((g) => {
+      const items = g.items.filter((s) => visivelNoMenu(s, papel, real)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
+      return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
+    }).filter((g) => g.items.length);
+  }
+  const inicio = (papel) => (papel === 'AD' ? 's03-dashboard' : 'meu-trabalho');
+
+  // Próxima ação descrita a partir das transições existentes; nunca executa nada sozinha.
+  const PROXIMA_OBRIGACAO = {
+    pe: 'Iniciar execução', ad: 'Aguardar documentos do cliente', ex: 'Enviar para revisão', rv: 'Rever e aprovar',
+    ps: 'Submeter e registar comprovativo', su: 'Confirmar conclusão', bl: 'Resolver o bloqueio'
+  };
+  function proximaAcao(tipo, estado) {
+    if (tipo === 'Obrigação') return PROXIMA_OBRIGACAO[estado] || 'Abrir detalhe';
+    if (tipo === 'Tarefa') return estado === 'Concluída' ? 'Reabrir se necessário' : 'Concluir tarefa';
+    if (tipo === 'Pedido') return 'Aguardar resposta do cliente';
+    return 'Abrir detalhe';
+  }
+
+  // Data de hoje no fuso do gabinete, como data local à meia-noite.
+  function hojeEm(fuso, agora) {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora || new Date());
+    const [y, m, d] = p.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  // Período de trabalho: mês de referência anterior ao atual (prazos de M caem em M+1 e M+2).
+  const periodoPadrao = (hoje) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
+
+  // Até n itens alternando entre grupos já ordenados (um tipo de urgência não esconde os outros).
+  function intercalar(grupos, n) {
+    const g = grupos.map((x) => x.slice()); const out = [];
+    while (out.length < n && g.some((x) => x.length)) for (const x of g) if (x.length && out.length < n) out.push(x.shift());
+    return out;
+  }
+
+  const api = { intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, ecraPai, permitido, disponivel, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else raiz.RDUI = api;
+})(typeof window !== 'undefined' ? window : globalThis);

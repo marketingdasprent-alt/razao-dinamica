@@ -276,7 +276,7 @@
           ${atalhosPermitidos().filter(([, , label]) => ['Novo cliente', 'Pedir documentos', 'Registar documento'].includes(label)).map(([href, icon, label]) => `<a href="${href}">${ic(icon)}${label}</a>`).join('')}
         </div>
         <details class="nav-reference"><summary>Protótipo</summary><a class="nav-link" href="#/s28-portal-dashboard">${ic('i-building')}Portal do cliente</a><a class="nav-link" href="#/navegacao">${ic('i-map')}Mapa de navegação</a><a class="nav-link" href="#/guia-estilo">${ic('i-grid')}Componentes</a></details>
-        <div class="sidebar-foot"><span>${app.real ? 'Razão Dinâmica ERP' : 'Protótipo RD-01 · dados sintéticos de 09/12/2026'}</span></div>
+        <div class="sidebar-foot"><span>${app.real ? 'Razão Dinâmica ERP' : 'Protótipo RD-01 · dados sintéticos de 09/12/2026'}</span><a class="legal-link" href="#/s02-legal">Informação legal</a></div>
       </aside>
       <div class="main">
         <header class="topbar">
@@ -309,6 +309,7 @@
       ${app.real ? '<p class="muted" style="font-size:13px">Esqueceu-se da palavra-passe? Peça ao administrador para a repor.</p><span class="err" id="login-err" role="alert" hidden></span>' : '<div class="row"><label class="check"><input type="checkbox"> Manter sessão neste dispositivo</label><a href="#/s02-recuperacao-acesso">Esqueci-me da palavra-passe</a></div>'}
       <button class="btn btn-primary btn-block" type="submit">${app.real ? 'Entrar' : 'Continuar'}</button>
     </form>
+    <p class="muted mt-4 legal-login" style="font-size:13px">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações. <a href="#/s02-legal">Informação legal e privacidade</a>.</p>
     <p class="muted mt-4" style="font-size:13px">É cliente do gabinete? <a href="#/s28-portal-dashboard">Entrar no portal do cliente</a></p>`);
   S['s02-alterar-palavra'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Defina a sua palavra-passe</h1><p class="sub">A palavra-passe temporária só serve para o primeiro acesso. Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
     <form data-form="mudar-pw" novalidate>
@@ -1582,6 +1583,49 @@
     }
     return base.concat([[TITLES[slug] || slug]]);
   }
+  /* >>> LEGAL (A3): página de informação legal, isolada para facilitar o merge >>> */
+  const legalInline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+  function legalMd(md) {
+    const L = md.split('\n'), out = []; let i = 0;
+    const cel = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    while (i < L.length) {
+      const l = L[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^Estado:/.test(l)) { out.push(`<p class="legal-estado">${legalInline(l)}</p>`); i++; continue; }
+      let m;
+      if ((m = l.match(/^(#{1,3}) (.*)/))) { const n = m[1].length; out.push(n === 1 ? `<h1 tabindex="-1" id="ptitle">${legalInline(m[2])}</h1>` : `<h${n}>${legalInline(m[2])}</h${n}>`); i++; continue; }
+      if (l.startsWith('|')) {
+        const lin = []; while (i < L.length && L[i].startsWith('|')) lin.push(L[i++]);
+        const [h, , ...c] = lin;
+        out.push(`<div class="legal-tabela" role="region" aria-label="Tabela" tabindex="0"><table><thead><tr>${cel(h).map((x) => `<th scope="col">${legalInline(x)}</th>`).join('')}</tr></thead><tbody>${c.map((r) => `<tr>${cel(r).map((x) => `<td>${legalInline(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+        continue;
+      }
+      if (/^(- |\d+\. )/.test(l)) {
+        const ord = /^\d/.test(l), it = [];
+        while (i < L.length && (/^(- |\d+\. )/.test(L[i]) || /^\s+- /.test(L[i]))) {
+          if (/^\s+- /.test(L[i])) { it[it.length - 1] += '<ul><li>' + legalInline(L[i].replace(/^\s+- /, '')) + '</li></ul>'; }
+          else it.push(legalInline(L[i].replace(/^(- |\d+\. )/, '')));
+          i++;
+        }
+        out.push(`<${ord ? 'ol' : 'ul'}>${it.map((x) => `<li>${x}</li>`).join('')}</${ord ? 'ol' : 'ul'}>`);
+        continue;
+      }
+      const par = []; while (i < L.length && L[i].trim() && !/^(#|\||- |\d+\. )/.test(L[i])) par.push(L[i++]);
+      out.push(`<p>${legalInline(par.join(' '))}</p>`);
+    }
+    return out.join('');
+  }
+  Object.assign(TITLES, { 's02-legal': 'Informação legal' });
+  S['s02-legal'] = (q) => {
+    const docs = window.LEGAL_DOCS || [];
+    const d = docs.find((x) => x.id === q.d) || docs[0];
+    const corpo = d ? legalMd(d.md) : '<p>Textos legais indisponíveis.</p>';
+    return `<div class="legal"><header class="legal-top"><a class="legal-logo" href="${app.me || !app.real ? '#/s03-dashboard' : '#/s01-login'}"><img src="assets/logo-razao-dinamica-colorida.png" alt="Razão Dinâmica"></a><a class="btn btn-sm" href="${app.me || !app.real ? '#/s03-dashboard' : '#/s01-login'}">${app.me || !app.real ? 'Voltar ao ERP' : 'Voltar ao início de sessão'}</a></header>
+      <div class="legal-corpo"><nav class="legal-nav" aria-label="Documentos legais"><ul role="list">${docs.map((x) => `<li><a href="#/s02-legal?d=${x.id}" ${x.id === d?.id ? 'aria-current="page"' : ''}>${esc(x.titulo)}</a></li>`).join('')}</ul></nav>
+      <main id="conteudo" class="legal-art"><p class="legal-aviso" role="note">Minuta para aprovação do responsável. Nada neste texto constitui parecer jurídico. Os campos [A PREENCHER PELO GABINETE] ainda não têm resposta.</p>${corpo}</main></div></div>`;
+  };
+  /* <<< LEGAL (A3) <<< */
+
   function render() {
     guardarPosicao(); closePop(); closeLayer(true);
     $('#toasts').replaceChildren();

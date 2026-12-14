@@ -14,7 +14,7 @@ const contas = new Map();
 const perfis = new Set(store.dados.ROLES.map(({ id }) => id));
 const ficheiros = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
-  ['/data.js', ['data.js', 'text/javascript']], ['/styles.css', ['styles.css', 'text/css']],
+  ['/data.js', ['data.js', 'text/javascript']], ['/legal-data.js', ['legal-data.js', 'text/javascript']], ['/styles.css', ['styles.css', 'text/css']],
   ...['branca', 'colorida'].map(cor => {
     const path = 'assets/logo-razao-dinamica-' + cor + '.png';
     return ['/' + path, [path, 'image/png']];

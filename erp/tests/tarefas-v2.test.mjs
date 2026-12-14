@@ -92,3 +92,12 @@ test('tarefas: obrigação opcional do mesmo cliente, ao criar e ao editar (B22)
   const lista = (await get(env, ck.tc1, '/api/arranque')).tarefas;
   assert.equal(lista.filter((x) => x.obrigacao === ob).length, 1);
 });
+
+test('B14: Fecho mensal fora do menu de todos os perfis, ecrã preservado', async () => {
+  await import('../backoffice/perfis.js');
+  const UI = globalThis.RDUI;
+  for (const papel of ['AF', 'AD']) for (const real of [true, false]) {
+    assert.ok(!UI.navegacao(papel, real).flatMap((g) => g.items.map((i) => i.slug)).includes('s14-fecho-mensal'), papel);
+  }
+  assert.ok(UI.ECRAS['s14-fecho-mensal'], 'o ecrã continua definido');
+});

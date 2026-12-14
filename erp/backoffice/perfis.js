@@ -37,7 +37,7 @@
   const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's22-equipa', 's24-relatorios', 's26-integracoes'];
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
-  const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
+  const OCULTOS_MVP = ['s14-fecho-mensal', 's21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
     'navegacao', 'guia-estilo', 'estados', 'index'];
 
   const GRUPOS = {

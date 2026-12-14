@@ -1922,3 +1922,12 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .d-arranque .state-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3, 10px); }
 .d-arranque .state-box .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
 @media (max-width: 480px) { .dl { grid-template-columns: minmax(0, 1fr); } .dl dd + dt { margin-top: var(--s-2); } }
+/* Barra superior a 375 px (B41): pesquisa só com ícone para caber o botão de sair. */
+@media (max-width: 640px) {
+  .topbar .search-global { flex: 0 0 44px; width: 44px; max-width: 44px; padding: 0; justify-content: center; }
+  .topbar .search-global span { display: none; }
+  .topbar .user-chip { padding-left: 8px; margin-left: 0; gap: 8px; }
+  .topbar [data-action="sair"] { white-space: nowrap; }
+}
+/* Rodapé do menu: separa o nome do produto da ligação legal. */
+.sidebar-foot { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); }

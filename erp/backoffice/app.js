@@ -2631,7 +2631,7 @@
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
-    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Versão inicial.</strong> <span class="long">Honorários e pedidos de documentos ainda não estão disponíveis.</span>';
+    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Versão inicial.</strong> <span class="long">Alguns módulos ainda não fazem parte desta versão.</span>';
   }
   /* >>> ESTADOS DE ARRANQUE (D, B42) >>> */
   const dCarregar = () => { $('#app').innerHTML = `<main id="conteudo" class="content d-arranque">${stateBox('loading')}</main>`; };

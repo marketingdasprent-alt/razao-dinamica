@@ -13,4 +13,5 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [RD-UX-03: entrada e navegação por perfil](RD-UX-03/README.md)
 - [MVP_SCOPE.md](MVP_SCOPE.md): RD-MVP-01, matriz funcional dos oito módulos e bloqueadores de segurança.
 - [MVP_BACKLOG.md](MVP_BACKLOG.md): RD-MVP-01, backlog priorizado e propriedade de ficheiros por agente.
+- [PRODUCTION_GATE.md](PRODUCTION_GATE.md): RD-MVP-01, critérios de segurança para produção, matriz de perfis, rotação da chave do cofre e backup cifrado.
 - [MVP_QA.md](MVP_QA.md): RD-MVP-01, revisão visual a 375 e 1280 px por dono e checklist de homologação em 20 passos.

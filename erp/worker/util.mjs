@@ -1,6 +1,7 @@
 // Utilitários partilhados: respostas JSON, erros, cripto. Sem dependências, corre no Workers e no Node.
 export class Falha extends Error {
-  constructor(status, mensagem) { super(mensagem); this.status = status; }
+  // extra: campos públicos acrescentados à resposta (ex.: { reautenticar: true }).
+  constructor(status, mensagem, extra = null) { super(mensagem); this.status = status; this.extra = extra; }
 }
 
 export const json = (estado, corpo, cabecalhos = {}) => new Response(JSON.stringify(corpo), {

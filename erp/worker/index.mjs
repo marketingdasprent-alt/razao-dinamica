@@ -9,7 +9,13 @@ import * as cofre from './cofre.mjs';
 import * as documentos from './documentos.mjs';
 import * as leads from './leads.mjs';
 import * as portal from './portal.mjs';
-import { entrar, sair, sessaoDe, mudarPalavra, criarUtilizador, exigirPerfil, publico, auditar } from './auth.mjs';
+import * as utilizadores from './utilizadores.mjs';
+import { entrar, sair, sessaoDe, mudarPalavra, confirmar, publico } from './auth.mjs';
+import { accessAtivo, isento, verificarAccess } from './access.mjs';
+
+// D03: módulos fora do âmbito do MVP. A API responde 404 e o arranque omite-os; retirar daqui reverte.
+// POST /api/publico/lead (formulário do site) mantém-se ativo.
+export const MODULOS_OCULTOS = new Set(['leads']);
 
 const CABECALHOS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -29,7 +35,7 @@ export async function tratar(req, env) {
   if (url.pathname.startsWith('/api/portal/')) return portal.tratar(req, env, url);
   const db = env.DB; const rota = req.method + ' ' + url.pathname;
   if (rota === 'POST /api/auth/entrar') {
-    const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('user-agent'));
+    const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('user-agent'), req.headers.get('cf-connecting-ip') || '');
     return json(200, { utilizador: r.utilizador }, { 'Set-Cookie': r.cookie });
   }
   const sessao = await sessaoDe(db, req);
@@ -38,22 +44,18 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/auth/sair') return json(200, { ok: true }, { 'Set-Cookie': await sair(db, sessao, https) });
   if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }
   if (sessao.deve_mudar_pw) throw new Falha(403, 'Altere a palavra-passe temporária antes de continuar.');
-  if (rota === 'GET /api/utilizadores') {
-    exigirPerfil(sessao, 'SG', 'AD', 'AF'); // o Administrativo vê a equipa; criar contas é só do Administrador
-    const { results } = await db.prepare('SELECT id,email,nome,perfil,ativo,ultimo_acesso FROM utilizadores ORDER BY nome').all();
-    return json(200, { utilizadores: results });
-  }
-  if (rota === 'POST /api/utilizadores') {
-    exigirPerfil(sessao, 'SG', 'AD');
-    const b = await corpo(req);
-    const id = await criarUtilizador(db, env.PEPPER, b);
-    await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { perfil: b.perfil });
-    return json(201, { id });
-  }
+  if (rota === 'POST /api/auth/confirmar') return json(200, await confirmar(db, env.PEPPER, sessao, await corpo(req)));
+  // O Administrativo vê a equipa; gerir contas é só do Administrador (worker/perfis.mjs).
+  if (rota === 'GET /api/utilizadores') return json(200, await utilizadores.listar(db, sessao));
+  if (rota === 'POST /api/utilizadores') return json(201, await utilizadores.criar(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'POST /api/utilizadores/desativar') return json(200, await utilizadores.desativar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/utilizadores/reativar') return json(200, await utilizadores.reativar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/utilizadores/repor') return json(200, await utilizadores.repor(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'POST /api/utilizadores/sessoes/terminar') return json(200, await utilizadores.terminarSessoes(db, sessao, await corpo(req)));
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), leads: await leads.listar(db, sessao) });
+    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
   }
   if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
@@ -62,7 +64,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/obrigacoes/regras/validar') { const c = await corpo(req); return json(200, await validarRegra(db, sessao, c?.id, c?.nota)); }
   if (rota === 'POST /api/obrigacoes/regime/confirmar') return json(200, await confirmarRegime(db, sessao, (await corpo(req))?.cliente));
   if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
-  if (rota === 'POST /api/leads') return json(200, await leads.operar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/leads' && !MODULOS_OCULTOS.has('leads')) return json(200, await leads.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '') });
   if (rota === 'POST /api/horas') return json(200, { registo: await horas.registar(db, sessao, await corpo(req)) });
@@ -84,14 +86,23 @@ export async function tratar(req, env) {
   throw new Falha(404, 'Endereço indisponível.');
 }
 
+// Logs sem segredos: só nome, mensagem e 3 linhas da pilha, com valores sensíveis e cadeias longas omitidos.
+const SENSIVEL = /\b((?:palavra|senha|password|segredo|cifra|token|hash|sal|iv|chave|cookie|authorization|pepper)[a-z_]*"?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;)}]+)/gi;
+export const limparLog = (t) => String(t ?? '').replace(SENSIVEL, '$1[omitido]').replace(/[A-Za-z0-9+/_-]{24,}={0,2}/g, '[omitido]');
+export function registarErro(e) {
+  console.error('Erro interno', limparLog(e?.name || 'Error') + ': ' + limparLog(e?.message), limparLog(String(e?.stack || '').split('\n').slice(1, 4).join(' | ')));
+}
+
 export default {
   async fetch(req, env) {
     let resposta;
     try {
-      resposta = (await tratar(req, env)) || await env.ASSETS.fetch(req);
+      const url = new URL(req.url);
+      if (accessAtivo(env) && !isento(url, req.method) && !(await verificarAccess(req, env))) resposta = json(403, { erro: 'Acesso negado.' });
+      else resposta = (await tratar(req, env)) || await env.ASSETS.fetch(req);
     } catch (e) {
-      if (!e.status) console.error(e);
-      resposta = json(e.status || 500, { erro: e.status ? e.message : 'Não foi possível concluir o pedido.' });
+      if (!e.status) registarErro(e);
+      resposta = json(e.status || 500, e.status ? { ...(e.extra || {}), erro: e.message } : { erro: 'Não foi possível concluir o pedido.' });
     }
     const r = new Response(resposta.body, resposta);
     for (const [k, v] of Object.entries(CABECALHOS)) r.headers.set(k, v);

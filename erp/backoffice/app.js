@@ -235,7 +235,7 @@
   const { ALL, GESTAO } = UI;
   const inicio = () => '#/' + UI.inicio(app.role);
   const navParent = (slug) => UI.ecraPai(slug);
-  const allowed = (slug) => UI.permitido(slug, app.role);
+  const allowed = (slug) => UI.permitido(slug, app.role, app.perfil);
   // Módulo sem dados reais quando ligado ao servidor: o ecrã explica em vez de mostrar zeros ou exemplos.
   const disponivel = (slug) => UI.disponivel(slug, app.real);
   const ME = () => app.real ? app.me : ({ AF: 'u7', AD: 'u8' }[app.role]);
@@ -252,7 +252,7 @@
   const atalhosPermitidos = () => atalhos.filter(([href]) => allowed(href.slice(2).split('?')[0]) && disponivel(href.slice(2).split('?')[0]) &&
     (podeOrganizar() || !/[?]/.test(href)) && (!href.includes('acao=nova') || carteiraVisivel().length > 0));
   function shell(slug, crumbs, inner, wide) {
-    const nav = UI.navegacao(app.role, app.real).map((g) => {
+    const nav = UI.navegacao(app.role, app.real, app.perfil).map((g) => {
       const active = g.items.some((it) => navParent(slug) === it.slug);
       const links = g.items.map((it) => `<li><a class="nav-link" href="#/${it.slug}" ${navParent(slug) === it.slug ? 'aria-current="page"' : ''}>${ic(it.icon)}${it.label}${navCount[it.slug] ? navCount[it.slug]() : ''}</a></li>`).join('');
       if (g.flat) return `<ul class="nav-top" role="list" aria-label="${g.g}">${links}</ul>`;
@@ -921,9 +921,10 @@
   const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
   function timeline(items) { return `<ol class="timeline">${items.map((i) => `<li><span class="tl-dot" aria-hidden="true"></span><div>${esc(i[0])}</div><div class="tl-meta">${esc(i[1])}, ${esc(i[2])}</div></li>`).join('')}</ol>`; }
   const cofreSlug = 's07-cofre-acessos';
-  const podeRevelar = () => app.real && ['SG', 'AF'].includes(app.perfil);
+  const podeRevelar = () => app.real && !!app.cap?.revelar;
   const precisaCredencial = (a) => ['segredo_externo', 'subutilizador_at', 'utilizador_proprio'].includes(a.type) && a.state !== 'revogado';
-  const acessoSolicitavel = a => ['segredo_externo', 'subutilizador_at'].includes(a.type) &&
+  // B33: o pedido de acesso é só demonstração do protótipo; em modo real não aparece (?pedido=1 dá indisponível).
+  const acessoSolicitavel = a => !app.real && ['segredo_externo', 'subutilizador_at'].includes(a.type) &&
     ALL.includes(app.role);
   function cofreContexto(q = parse().q) {
     const campos = ['q', 'plataforma', 'tipo', 'titular', 'estado', 'validade', 'cred', 'pagina'];
@@ -1438,7 +1439,7 @@
       </form>
       ${app.real ? `<p class="muted" role="status">${acessos.filter((a) => precisaCredencial(a) && !a.segredo).length} acessos sem credencial guardada. ${acessos.filter((a) => a.segredo).length} com credencial cifrada.</p>` : ''}
       <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos ${resultados.length ? '(' + (primeiro + 1) + ' a ' + (primeiro + list.length) + ')' : ''}</p>
-      <div class="mt-4">${accessTable(list, { empty: 'Nenhum acesso corresponde aos filtros.' })}</div>${paginacao}${app.real && app.perfil === 'SG' ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
+      <div class="mt-4">${accessTable(list, { empty: 'Nenhum acesso corresponde aos filtros.' })}</div>${paginacao}${app.real && app.cap?.administrar ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   };
   const cvIb = (ico, rot, attrs) => `<button type="button" class="fc-ib" aria-label="${esc(rot)}" title="${esc(rot)}" ${attrs}>${ic(ico)}</button>`;
   // Linha do cofre: na ficha do cliente a 1.ª coluna é a plataforma; no cofre é o cliente.
@@ -1470,14 +1471,15 @@
       <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos${semCred ? ` · ${semCred} sem credencial guardada` : ''}</p>
       ${ordem.length ? ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')
         : stateBox('empty', { title: 'Nenhum acesso encontrado', text: 'Altere a pesquisa ou limpe os filtros.' })}
-      ${app.perfil === 'SG' ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
+      ${app.cap?.administrar ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   }
   // Utilizadores vêm de uma consulta auditada; guardam-se só em memória durante 5 minutos.
-  let cvUtil = null, cvUtilEm = 0, cvUtilPedido = null;
+  let cvUtil = null, cvUtilEm = 0, cvUtilPedido = null, cvUtilRecusado = false;
   async function preencherCofre() {
     const alvos = document.querySelectorAll('[data-cv-u]'); if (!alvos.length) return;
+    if (cvUtilRecusado) { alvos.forEach((el) => { el.textContent = '(confirme a palavra-passe)'; }); return; }
     if (!cvUtil || Date.now() - cvUtilEm > 300000) {
-      cvUtilPedido = cvUtilPedido || pedir('cofre/utilizadores').then((r) => { cvUtil = r.utilizadores || {}; cvUtilEm = Date.now(); }).finally(() => { cvUtilPedido = null; });
+      cvUtilPedido = cvUtilPedido || pedirC1('cofre/utilizadores').then((r) => { cvUtil = r.utilizadores || {}; cvUtilEm = Date.now(); }).finally(() => { cvUtilPedido = null; });
       try { await cvUtilPedido; } catch { alvos.forEach((el) => { el.textContent = 'indisponível'; }); return; }
     }
     document.querySelectorAll('[data-cv-u]').forEach((el) => { const u = cvUtil[el.dataset.cvU]; el.textContent = u || '(sem utilizador)'; el.classList.toggle('muted', !u); });
@@ -1486,7 +1488,7 @@
   const cvSeg = new Map();
   async function segredoCofre(id, motivo) {
     const c = cvSeg.get(id); if (c && Date.now() - c.em < 30000) return c.v;
-    const v = await pedir('cofre/revelar', { id, motivo }); cvSeg.set(id, { v, em: Date.now() }); return v;
+    const v = await pedirC1('cofre/revelar', { id, motivo }); cvSeg.set(id, { v, em: Date.now() }); return v;
   }
   async function acaoCofre(tipo, botao) {
     const id = botao.dataset.id; botao.disabled = true;
@@ -1682,6 +1684,7 @@
     table([{ h: 'Lead', f: (l) => esc(l.name) + fict }, { h: 'Serviço', f: (l) => l.service }, { h: 'Estado', f: (l) => tone(l.stage, l.stage === 'Ganho' ? 'success' : l.stage === 'Perdido' ? 'neutral' : 'info', l.stage === 'Ganho' ? 'i-check' : l.stage === 'Perdido' ? 'st-na' : 'st-ex') }, { h: 'Responsável', f: (l) => avatar(l.owner, true) }, { h: 'Avença proposta', f: (l) => eur(l.value), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: (l) => (l.stage === 'Ganho' ? btn('Converter em cliente', { cls: 'btn-sm btn-primary', action: 'convert', attrs: `data-id="${l.id}"` }) : '') }], R.leads, { label: 'Leads' }));
   let teamTab = 'Utilizadores';
   S['s23-permissoes'] = () => {
+    if (app.real) return permissoesC1();
     const tabs = ['Utilizadores', 'Papéis e permissões', 'Acessos temporários'];
     const body = {
       'Utilizadores': table([{ h: 'Nome', f: (u) => avatar(u.id) + fict }, { h: 'Email', f: (u) => u.email }, { h: 'Função', f: (u) => R.FUNCOES[u.role] }, { h: 'Último acesso', f: (u, i) => '09/12/2026' }, { h: 'Estado', f: () => tone('Ativo', 'success', 'i-check') }], R.users, { label: 'Utilizadores' }),
@@ -1695,7 +1698,7 @@
     table([{ h: 'Relatório', f: (r) => `<strong>${r[0]}</strong><div class="sub">${r[1]}</div>` }, { h: 'Formatos', f: (r) => r[2] }, { h: 'Última geração', f: (r) => r[3] }, { h: '<span class="sr-only">Ações</span>', f: (r) => btn('Gerar', { cls: 'btn-sm', icon: 'i-download', action: 'toast', attrs: `data-msg="Relatório ${esc(r[0])} gerado (simulação, dados sintéticos)."` }) }],
       [['Mapa mensal de obrigações', 'Estados, fases e evidências por cliente', 'Excel, PDF', '08/12/2026'], ['Obrigações em atraso', 'Por responsável e por cliente', 'Excel, PDF', '09/12/2026'], ['Conta corrente de honorários', 'Dívida e antiguidade', 'Excel', '01/12/2026'], ['Rentabilidade por cliente', 'Avença, horas e margem', 'Excel', '30/11/2026'], ['Carga da equipa', 'Horas planeadas e registadas', 'Excel, PDF', 'Nunca'], ['Registo de revelações de acessos', 'Para auditoria do cofre', 'Excel', '01/12/2026']], { label: 'Relatórios' }));
   S['s25-auditoria'] = (q) => app.real ? page('Registo de ações', 'Tudo o que a equipa faz na plataforma fica registado aqui. Ninguém edita nem apaga eventos.', '',
-    `<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['login', 'Sessões'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button></form><div class="mt-2" data-auditoria-lista><p class="muted">A carregar…</p></div>`)
+    `<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['cofre', 'Consultas e alertas do cofre'], ['login', 'Sessões'], ['reautenticacao', 'Confirmações de palavra-passe'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button></form><div class="mt-2" data-auditoria-lista><p class="muted">A carregar…</p></div>`)
   : page('Auditoria', 'Registo imutável de eventos. Ninguém edita ou apaga registos, incluindo o administrador.', btn('Exportar', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada (fica registada)."' }),
     `<div class="toolbar"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" placeholder="Utilizador, cliente ou ação" aria-label="Pesquisar eventos"></span><select class="select" aria-label="Tipo de evento"><option>Todos os eventos</option><option>Revelações de acesso</option><option>Alterações de estado</option><option>Exportações</option><option>Sessões</option></select><input class="input" type="date" value="2026-12-09" aria-label="Data"></div>
     ${table([{ h: 'Data e hora', f: (a) => a.at.toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) }, { h: 'Utilizador', f: (a) => avatar(a.user, true) }, { h: 'Ação', f: (a) => esc(a.action) }, { h: 'Cliente', f: (a) => clientLink(C(a.client)) }, { h: 'IP', f: (a) => a.ip }, { h: 'Detalhe', f: (a) => `<span class="muted">${esc(a.detail)}</span>` }], R.audit, { sticky: true, label: 'Eventos de auditoria' })}`);
@@ -2382,7 +2385,7 @@
   function openCmdk() {
     if (!$('.main')) return;
     closeLayer(true); app.lastFocus = document.activeElement;
-    const modulos = UI.navegacao(app.role, app.real).flatMap(g => g.items.map(it =>
+    const modulos = UI.navegacao(app.role, app.real, app.perfil).flatMap(g => g.items.map(it =>
       ({ label: it.label, grp: 'Módulos', href: '#/' + it.slug })));
     const clientes = carteiraVisivel().map(c =>
       ({ label: c.name, grp: 'Clientes', chave: c.nif, nif: soDigitos(c.nif), href: url('s06-ficha-cliente', { id: c.id }) }));
@@ -2524,7 +2527,7 @@
     const rel = setInterval(() => { resto--; if (resto <= 0) fim(); else texto(); }, 1000);
     window.addEventListener('hashchange', fim); limparSegredo = fim;
   }
-  const NOMES_ACAO = { 'cliente.criado': 'Criou cliente', 'cliente.alterado': 'Alterou cliente', 'clientes.importados': 'Importou clientes', 'obrigacoes.alteradas': 'Alterou obrigações', 'obrigacoes.regra_validada': 'Validou regra', 'obrigacoes.regime_confirmado': 'Confirmou regime de IVA', 'tarefa.criada': 'Criou tarefa', 'tarefa.concluida': 'Concluiu tarefa', 'tarefa.reaberta': 'Reabriu tarefa', 'horas.registadas': 'Registou horas', 'horas.apagadas': 'Apagou horas', 'acesso.criado': 'Criou acesso', 'acesso.alterado': 'Alterou acesso', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelado': 'Carregou senha do cofre', 'cofre.consultado': 'Abriu o cofre', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'login.ok': 'Entrou', 'logout': 'Terminou sessão', 'login.falhou': 'Falhou a entrada', 'login.bloqueado': 'Conta bloqueada', 'utilizador.criado': 'Criou utilizador', 'palavra.alterada': 'Alterou a palavra-passe' };
+  const NOMES_ACAO = { 'cliente.criado': 'Criou cliente', 'cliente.alterado': 'Alterou cliente', 'clientes.importados': 'Importou clientes', 'obrigacoes.alteradas': 'Alterou obrigações', 'obrigacoes.regra_validada': 'Validou regra', 'obrigacoes.regime_confirmado': 'Confirmou regime de IVA', 'tarefa.criada': 'Criou tarefa', 'tarefa.concluida': 'Concluiu tarefa', 'tarefa.reaberta': 'Reabriu tarefa', 'horas.registadas': 'Registou horas', 'horas.apagadas': 'Apagou horas', 'acesso.criado': 'Criou acesso', 'acesso.alterado': 'Alterou acesso', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelado': 'Carregou senha do cofre', 'cofre.consultado': 'Abriu o cofre', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'login.ok': 'Entrou', 'logout': 'Terminou sessão', 'login.falhou': 'Falhou a entrada', 'login.bloqueado': 'Conta bloqueada', 'utilizador.criado': 'Criou utilizador', 'palavra.alterada': 'Alterou a palavra-passe', 'cofre.anomalia': 'Alerta: revelações em excesso', 'reautenticacao.ok': 'Confirmou a palavra-passe', 'reautenticacao.falhou': 'Falhou a confirmação da palavra-passe', 'login.limite_ip': 'Entradas bloqueadas por IP', 'utilizador.desativado': 'Desativou utilizador', 'utilizador.reativado': 'Reativou utilizador', 'utilizador.palavra_reposta': 'Repôs palavra-passe', 'utilizador.sessoes_terminadas': 'Terminou sessões' };
   async function carregarAuditoria() {
     const alvo = document.querySelector('[data-auditoria-lista]'); if (!alvo) return;
     const f = document.querySelector('[data-auditoria-filtro]'); const v = Object.fromEntries(new FormData(f));
@@ -2534,7 +2537,7 @@
       alvo.innerHTML = table([
         { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
         { h: 'Utilizador', f: (e) => esc(e.utilizador) + (e.perfil ? ` <span class="muted">(${esc(e.perfil)})</span>` : '') },
-        { h: 'Ação', f: (e) => esc(NOMES_ACAO[e.acao] || e.acao) }, { h: 'Cliente', f: (e) => esc(e.cliente) },
+        { h: 'Ação', f: (e) => e.acao === 'cofre.anomalia' ? tone(NOMES_ACAO[e.acao], 'danger', 'i-alert') : esc(NOMES_ACAO[e.acao] || e.acao) }, { h: 'Cliente', f: (e) => esc(e.cliente) },
         { h: 'Detalhe', f: (e) => `<span class="muted">${esc(det(e))}</span>` },
       ], eventos, { sticky: true, label: 'Registo de ações (últimos 500)', empty: 'Sem eventos para estes filtros.' });
     } catch (x) { alvo.innerHTML = `<p class="muted">${esc(x.status === 403 ? 'Só o administrador consulta o registo de ações.' : 'Registo indisponível.')}</p>`; }
@@ -2545,17 +2548,17 @@
     const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
     try {
       const { eventos } = await pedir('cofre/registo');
-      const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais' };
-      alvo.innerHTML = panel('Registo do cofre (últimos 200 eventos, só o sócio-gerente vê)', table([
+      const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais', 'cofre.anomalia': 'Alerta: revelações em excesso' };
+      alvo.innerHTML = panel('Registo do cofre (últimos 200 eventos, só o administrador vê)', table([
         { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
-        { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => esc(nomes[e.acao] || e.acao) },
-        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : '', e.total != null ? e.total + ' utilizadores' : '', e.justificacao].filter(Boolean).join(' · ')) },
+        { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => e.acao === 'cofre.anomalia' ? tone(nomes[e.acao], 'danger', 'i-alert') : esc(nomes[e.acao] || e.acao) },
+        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : '', e.total != null ? e.total + ' utilizadores' : '', e.revelacoes10min != null ? e.revelacoes10min + ' senhas em 10 min' : '', e.justificacao].filter(Boolean).join(' · ')) },
       ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' }));
     } catch { alvo.innerHTML = '<p class="muted">Registo do cofre indisponível.</p>'; }
   }
   window.addEventListener('hashchange', () => setTimeout(carregarRegistoCofre, 0));
   const paraAcesso = (a) => ({ ...a, valid: a.valid ? dia(a.valid) : null });
-  const podeGerirAcessos = () => app.real && ['SG', 'AF'].includes(app.perfil);
+  const podeGerirAcessos = () => app.real && !!app.cap?.guardarCofre;
   const ESTADOS_ACESSO = ['ativo', 'a migrar para delegação', 'revogado'];
   function abrirAcesso(id) {
     const a = R.accesses.find((x) => x.id === id);
@@ -2599,7 +2602,7 @@
       const caixa = $('[data-acesso-erro]', form), saida = $('[data-revelado]', form), botao = $('button[type="submit"]', form);
       botao.disabled = true; caixa.textContent = '';
       try {
-        const v = await pedir('cofre/revelar', { id: form.dataset.cofreRevelar, motivo: 'ver' });
+        const v = await pedirC1('cofre/revelar', { id: form.dataset.cofreRevelar, motivo: 'ver' });
         mostrarSegredo(saida, v, () => { botao.disabled = false; });
       } catch (x) { caixa.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
     }
@@ -2615,7 +2618,7 @@
   });
   async function arrancar(utilizador) {
     const eu = utilizador || (await pedir('auth/eu')).utilizador;
-    app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.role = ['AD', 'SG'].includes(eu.perfil) ? 'AD' : 'AF'; app.deveMudarPw = !!eu.deveMudarPw;
+    app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.role = UI.papelDe(eu.perfil); app.cap = eu.capacidades || {}; app.deveMudarPw = !!eu.deveMudarPw;
     if (app.deveMudarPw) return; // Só depois de trocar a palavra-passe temporária o servidor entrega dados.
     // Falha do arranque não lança: o render mostra o estado de erro com "Tentar novamente" (B42).
     let d;
@@ -2819,4 +2822,111 @@
     }
     carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });
   })();
+
+  /* C1: pedidos que podem exigir reautenticação (cofre). Pede a palavra-passe num modal e repete uma vez. */
+  async function pedirC1(path, body) {
+    const ir = async () => {
+      const r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { r, d: await r.json().catch(() => ({})) };
+    };
+    let { r, d } = await ir();
+    if (r.status === 403 && d.reautenticar) { await reautenticarC1(); ({ r, d } = await ir()); }
+    if (!r.ok) throw Object.assign(new Error(d.erro || 'Pedido recusado.'), { status: r.status });
+    return d;
+  }
+  /* C1: modal de confirmação da palavra-passe (válida 15 min na sessão). Cancelar rejeita o pedido. */
+  let reautC1 = null;
+  function reautenticarC1() {
+    if (reautC1) return reautC1;
+    reautC1 = new Promise((resolve, reject) => {
+      let feito = false;
+      openLayer('modal', 'Confirme a sua palavra-passe', `<form id="c1-reaut" novalidate><p>Para ver credenciais do cofre, confirme a sua palavra-passe. A confirmação vale 15 minutos nesta sessão.</p>
+        <div class="field"><label for="c1-reaut-pw">Palavra-passe</label><input class="input" id="c1-reaut-pw" name="palavra" type="password" autocomplete="current-password" required aria-describedby="c1-reaut-err"></div>
+        <p class="err" id="c1-reaut-err" role="alert"></p></form>`, `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-reaut">Confirmar</button>`, (dlg) => {
+        const form = $('#c1-reaut', dlg); const erro = $('#c1-reaut-err', dlg); const campo = $('#c1-reaut-pw', dlg);
+        const camada = $('#layer');
+        const obs = new MutationObserver(() => { if (!camada.innerHTML) { obs.disconnect(); if (!feito) { cvUtilRecusado = true; reject(Object.assign(new Error('Confirmação cancelada.'), { status: 403 })); } } });
+        obs.observe(camada, { childList: true });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (!campo.value) { erro.textContent = 'Indique a palavra-passe.'; campo.setAttribute('aria-invalid', 'true'); campo.focus(); return; }
+          const botao = $('[form="c1-reaut"]', dlg); botao.disabled = true; erro.textContent = '';
+          try {
+            await pedir('auth/confirmar', { palavra: campo.value });
+            feito = true; cvUtilRecusado = false; closeLayer(); resolve();
+            setTimeout(preencherCofre, 0);
+          } catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; campo.value = ''; campo.setAttribute('aria-invalid', 'true'); campo.focus(); botao.disabled = false; }
+        });
+      });
+    }).finally(() => { reautC1 = null; });
+    return reautC1;
+  }
+
+  /* C1: S23 em modo real. Lista da equipa e ações de conta, só para o Administrador (o servidor confirma). */
+  const PERFIS_C1 = { SG: 'Sócio-gerente (Administrador)', AD: 'Administrador', AF: 'Administrativo', CC: 'Contabilista certificado', TC: 'Técnico de contabilidade', AU: 'Auditor (só leitura)' };
+  function permissoesC1() {
+    const admin = !!app.cap?.administrar;
+    return page('Equipa e permissões', admin ? 'Contas da equipa. Cada ação fica no registo de ações.' : 'Equipa do gabinete. Só o administrador gere contas.',
+      admin ? `<button type="button" class="btn btn-primary" data-c1="criar">${ic('i-plus')}Criar utilizador</button>` : '',
+      '<div data-c1-utilizadores><p class="muted">A carregar…</p></div>');
+  }
+  async function carregarUtilizadoresC1() {
+    const alvo = document.querySelector('[data-c1-utilizadores]'); if (!alvo) return;
+    const admin = !!app.cap?.administrar;
+    try {
+      const { utilizadores } = await pedir('utilizadores');
+      const data = (t) => t ? new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca';
+      const estado = (u) => !u.ativo ? tone('Desativado', 'neutral', 'st-na') : u.bloqueado ? tone('Bloqueado (falhas)', 'warning', 'st-ad') : u.deve_mudar_pw ? tone('Palavra temporária', 'info', 'i-key') : tone('Ativo', 'success', 'i-check');
+      const acoes = (u) => {
+        const b = (acao, rot, cls = 'btn-sm') => `<button type="button" class="btn ${cls}" data-c1="${acao}" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}">${esc(rot)}</button>`;
+        if (!u.ativo) return b('reativar', 'Reativar');
+        return (u.id !== app.me ? b('repor', 'Repor palavra-passe') : '') + b('terminar', u.id === app.me ? 'Terminar outras sessões' : 'Terminar sessões') + (u.id !== app.me ? b('desativar', 'Desativar', 'btn-sm btn-danger') : '');
+      };
+      alvo.innerHTML = table([
+        { h: 'Nome', f: (u) => esc(u.nome) + (u.id === app.me ? ' <span class="muted">(você)</span>' : '') }, { h: 'Email', f: (u) => esc(u.email) },
+        { h: 'Perfil', f: (u) => esc(PERFIS_C1[u.perfil] || u.perfil) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
+        { h: 'Estado', f: estado },
+        ...(admin ? [{ h: 'Sessões ativas', f: (u) => String(u.sessoes ?? 0), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: acoes }] : []),
+      ], utilizadores, { label: 'Utilizadores', empty: 'Sem utilizadores.' });
+    } catch (x) { alvo.innerHTML = `<p class="muted">${esc(x.status === 403 ? 'Sem permissão para ver a equipa.' : 'Lista indisponível.')}</p>`; }
+  }
+  window.addEventListener('hashchange', () => setTimeout(carregarUtilizadoresC1, 0));
+  const observadorC1 = new MutationObserver(() => { const a = document.querySelector('[data-c1-utilizadores]'); if (a && !a.dataset.c1Pedido) { a.dataset.c1Pedido = '1'; carregarUtilizadoresC1(); } });
+  observadorC1.observe(document.body, { childList: true, subtree: true });
+  // Palavra temporária mostrada uma única vez, para entregar por canal à parte.
+  function mostrarTemporariaC1(nome, palavra) {
+    openLayer('modal', 'Palavra-passe temporária', `<p>Entregue esta palavra-passe a ${esc(nome)} por um canal à parte. Não volta a ser mostrada e terá de ser mudada no primeiro acesso.</p>
+      <p><code data-c1-temp style="font-size:16px;user-select:all">${esc(palavra)}</code></p>`, `<button type="button" class="btn" data-c1-copiar>Copiar</button>${btn('Fechar', { cls: 'btn-primary', action: 'close-layer' })}`, (d) => {
+      $('[data-c1-copiar]', d).addEventListener('click', async () => { try { await navigator.clipboard.writeText(palavra); toast('Palavra-passe copiada.'); } catch { toast('Não foi possível copiar.', { error: true }); } });
+    });
+  }
+  function criarUtilizadorC1() {
+    openLayer('modal', 'Criar utilizador', `<form id="c1-novo" novalidate>
+      <div class="field"><label for="c1-nome">Nome</label><input class="input" id="c1-nome" name="nome" maxlength="120" required autocomplete="off"></div>
+      <div class="field"><label for="c1-email">Email profissional</label><input class="input" id="c1-email" name="email" type="email" maxlength="200" required autocomplete="off"></div>
+      <div class="field"><label for="c1-perfil">Perfil</label><select class="select" id="c1-perfil" name="perfil">${['AF', 'SG', 'AD', 'CC', 'TC', 'AU'].map((k) => `<option value="${k}">${esc(PERFIS_C1[k])}</option>`).join('')}</select></div>
+      <p class="sub">É gerada uma palavra-passe temporária, mostrada uma única vez.</p><p class="err" role="alert" data-c1-erro></p></form>`,
+    `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-novo">Criar</button>`, (d) => {
+      const form = $('#c1-novo', d);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const v = Object.fromEntries(new FormData(form)); const erro = $('[data-c1-erro]', form); const botao = $('[form="c1-novo"]', d);
+        if (!v.nome.trim() || !/.+@.+\..+/.test(v.email)) { erro.textContent = 'Indique o nome e um email válido.'; return; }
+        botao.disabled = true; erro.textContent = '';
+        try { const r = await pedir('utilizadores', { nome: v.nome.trim(), email: v.email.trim(), perfil: v.perfil }); mostrarTemporariaC1(v.nome.trim(), r.palavra); carregarUtilizadoresC1(); }
+        catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
+      });
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c1]'); if (!b) return;
+    const { c1: acao, id, nome } = b.dataset;
+    if (acao === 'criar') { criarUtilizadorC1(); return; }
+    const feito = (msg) => { toast(msg); carregarUtilizadoresC1(); };
+    const falhou = (x) => toast(x.status ? x.message : 'Servidor indisponível.', { error: true });
+    if (acao === 'desativar') confirmModal('Desativar ' + nome, 'A conta deixa de entrar e as sessões abertas terminam já. Pode reativá-la depois.', 'Desativar ' + nome, () => pedir('utilizadores/desativar', { id }).then(() => feito('Utilizador desativado.'), falhou), true);
+    if (acao === 'reativar') pedir('utilizadores/reativar', { id }).then(() => feito('Utilizador reativado.'), falhou);
+    if (acao === 'terminar') confirmModal('Terminar sessões', id === app.me ? 'As suas outras sessões terminam; esta continua.' : 'Todas as sessões de ' + nome + ' terminam já.', 'Terminar sessões', () => pedir('utilizadores/sessoes/terminar', { id }).then((r) => feito(r.total + ' sessões terminadas.'), falhou), true);
+    if (acao === 'repor') confirmModal('Repor palavra-passe de ' + nome, 'É gerada uma palavra-passe temporária e as sessões de ' + nome + ' terminam.', 'Repor palavra-passe', () => pedir('utilizadores/repor', { id }).then((r) => { mostrarTemporariaC1(nome, r.palavra); carregarUtilizadoresC1(); }, falhou), true);
+  });
 })();

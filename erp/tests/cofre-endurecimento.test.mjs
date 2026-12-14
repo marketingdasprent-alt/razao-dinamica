@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, pedido, falha } from './_helpers.mjs';
+import { ambiente, pedido, falha, confirmar } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 
 const post = (env, ck, c, b) => tratar(pedido('POST', c, b, ck), env);
@@ -11,6 +11,7 @@ async function montar() {
   const a = await ambiente(); const c = await a.mk();
   const acesso = (await (await post(a.env, a.ck.sg, '/api/acessos', { id: 'X-' + crypto.randomUUID(), client: c.id, platform: 'Portal das Finanças', type: 'segredo_externo', holder: a.ids.af, valid: null, state: 'ativo', ref: '' })).json()).acesso;
   await post(a.env, a.ck.sg, '/api/cofre/guardar', { id: acesso.id, utilizador: 'u-sintetico', senha: SENHA });
+  for (const k of ['sg', 'af']) await confirmar(a.env, a.ck[k]); // B03: revelar exige reautenticação
   return { ...a, c, acesso };
 }
 
@@ -35,10 +36,11 @@ test('cofre: revelação nunca é guardada em cache', async () => {
   assert.match(r.headers.get('cache-control'), /no-store/); assert.equal(r.headers.get('pragma'), 'no-cache');
 });
 
-test('cofre: registo só para o SG e sem cifra nem senha; listagens também limpas', async () => {
+test('cofre: registo só para o Administrador (SG/AD) e sem cifra nem senha; listagens também limpas', async () => {
   const { env, ck, acesso } = await montar();
   await post(env, ck.af, '/api/cofre/revelar', { id: acesso.id, justificacao: JUST });
-  for (const k of ['cc1', 'af', 'af', 'ad', 'au']) assert.equal(await falha(get(env, ck[k], '/api/cofre/registo')), 403);
+  for (const k of ['cc1', 'af', 'tc1', 'au']) assert.equal(await falha(get(env, ck[k], '/api/cofre/registo')), 403);
+  assert.equal((await get(env, ck.ad, '/api/cofre/registo')).status, 200);
   const t = await (await get(env, ck.sg, '/api/cofre/registo')).text();
   const ev = JSON.parse(t).eventos; assert.ok(ev.some((e) => e.acao === 'acesso.revelado' && e.justificacao === JUST && e.utilizador === 'Pessoa af'));
   const { results } = await env.DB.prepare('SELECT iv,cifra FROM segredos').all();
@@ -51,6 +53,6 @@ test('cofre: registo só para o SG e sem cifra nem senha; listagens também limp
 test('cofre: GET não revela e perfis sem permissão não decifram; AF revela qualquer cliente', async () => {
   const { env, ck, acesso } = await montar();
   assert.equal(await falha(get(env, ck.sg, '/api/cofre/revelar')), 404);
-  for (const k of ['au', 'ad', 'cc1', 'cc2', 'tc1', 'tc2']) assert.equal(await falha(post(env, ck[k], '/api/cofre/revelar', { id: acesso.id, justificacao: JUST })), 403);
+  for (const k of ['au', 'cc1', 'cc2', 'tc1', 'tc2']) assert.equal(await falha(post(env, ck[k], '/api/cofre/revelar', { id: acesso.id, justificacao: JUST })), 403);
   assert.equal((await post(env, ck.af, '/api/cofre/revelar', { id: acesso.id, justificacao: JUST })).status, 200);
 });

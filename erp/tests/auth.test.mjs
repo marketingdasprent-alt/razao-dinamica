@@ -9,6 +9,7 @@ import { criarUtilizador } from '../worker/auth.mjs';
 function d1() {
   const s = new DatabaseSync(':memory:');
   s.exec(readFileSync(new URL('../migrations/0001_base.sql', import.meta.url), 'utf8'));
+  s.exec(readFileSync(new URL('../migrations/0015_seguranca.sql', import.meta.url), 'utf8')); // sessões (C1)
   const ops = (sql, a) => ({
     first: async () => s.prepare(sql).get(...a) ?? null,
     all: async () => ({ results: s.prepare(sql).all(...a) }),

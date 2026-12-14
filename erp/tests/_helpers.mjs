@@ -26,3 +26,5 @@ export async function ambiente() {
   const api = async (m, c, b, k) => (await tratar(pedido(m, c, b, ck[k]), env)).json();
   return { env, ids, ck, mk, api };
 }
+// C1: reautenticação da sessão (B03), exigida antes de revelar credenciais do cofre.
+export const confirmar = (env, ck, palavra = 'Palavra-Segura-123') => tratar(pedido('POST', '/api/auth/confirmar', { palavra }, ck), env);

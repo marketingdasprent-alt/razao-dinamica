@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, pedido, falha } from './_helpers.mjs';
+import { ambiente, pedido, falha, confirmar } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 import { cifrar, decifrar } from '../worker/cofre.mjs';
 
@@ -9,6 +9,7 @@ const JUST = 'Submeter o IVA de novembro';
 async function montar() {
   const a = await ambiente(); const c = await a.mk();
   const acesso = (await (await post(a.env, a.ck.sg, '/api/acessos', { id: 'X-' + crypto.randomUUID(), client: c.id, platform: 'Portal das Finanças', type: 'segredo_externo', holder: a.ids.af, valid: null, state: 'ativo', ref: '' })).json()).acesso;
+  for (const k of ['sg', 'af']) await confirmar(a.env, a.ck[k]); // B03: revelar exige reautenticação
   return { ...a, c, acesso };
 }
 
@@ -22,10 +23,10 @@ test('cifra: ida e volta, chave errada e acesso diferente falham', async () => {
   await assert.rejects(cifrar({ CHAVE_COFRE: 'curta' }, 'X-1', { p: 'x' }));
 });
 
-test('cofre: guardar só por SG/AF; nunca aparece nas listagens', async () => {
+test('cofre: guardar só por SG/AD/AF; nunca aparece nas listagens', async () => {
   const { env, ck, acesso } = await montar();
   const g = { id: acesso.id, utilizador: '500000000', senha: 'Segredo#123' };
-  for (const k of ['tc1', 'cc1', 'ad', 'au']) assert.equal(await falha(post(env, ck[k], '/api/cofre/guardar', g)), 403);
+  for (const k of ['tc1', 'cc1', 'au']) assert.equal(await falha(post(env, ck[k], '/api/cofre/guardar', g)), 403);
   assert.equal(await falha(post(env, ck.sg, '/api/cofre/guardar', { id: acesso.id })), 422);
   assert.equal((await post(env, ck.af, '/api/cofre/guardar', g)).status, 200);
   const arr = await (await tratar(pedido('GET', '/api/arranque', null, ck.af), env)).text();
@@ -34,11 +35,11 @@ test('cofre: guardar só por SG/AF; nunca aparece nas listagens', async () => {
   assert.ok(!JSON.stringify(results).includes('Segredo#123'));
 });
 
-test('cofre: revelar exige perfil SG/AF, dispensa justificação e deixa auditoria', async () => {
+test('cofre: revelar exige perfil SG/AD/AF, dispensa justificação e deixa auditoria', async () => {
   const { env, ck, acesso } = await montar();
   await post(env, ck.sg, '/api/cofre/guardar', { id: acesso.id, utilizador: 'u1', senha: 'Segredo#123' });
   const r = (b, k) => post(env, ck[k], '/api/cofre/revelar', { id: acesso.id, ...b });
-  for (const k of ['au', 'ad', 'cc1', 'tc1']) assert.equal(await falha(r({ justificacao: JUST }, k)), 403);
+  for (const k of ['au', 'cc1', 'tc1']) assert.equal(await falha(r({ justificacao: JUST }, k)), 403);
   const rapido = await r({ motivo: 'copiar' }, 'af');
   assert.equal(rapido.status, 200);
   const ultimo = await env.DB.prepare("SELECT detalhe FROM auditoria WHERE acao='acesso.revelado' ORDER BY id DESC").first();
@@ -62,7 +63,7 @@ test('cofre: sem credenciais guardadas devolve 404 e chave errada devolve 500 se
 test('cofre: lista de utilizadores para a consulta rápida, sem senhas, auditada', async () => {
   const { env, ck, acesso } = await montar();
   await post(env, ck.sg, '/api/cofre/guardar', { id: acesso.id, utilizador: '500497087', senha: 'Segredo#123' });
-  for (const k of ['au', 'ad', 'cc1', 'tc1']) assert.equal(await falha(tratar(pedido('GET', '/api/cofre/utilizadores', null, ck[k]), env)), 403);
+  for (const k of ['au', 'cc1', 'tc1']) assert.equal(await falha(tratar(pedido('GET', '/api/cofre/utilizadores', null, ck[k]), env)), 403);
   const r = await tratar(pedido('GET', '/api/cofre/utilizadores', null, ck.af), env);
   const texto = await r.text();
   assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /no-store/);

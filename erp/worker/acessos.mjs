@@ -1,13 +1,14 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { GUARDA_COFRE } from './perfis.mjs';
 
 export const TIPOS = ['nomeacao_cc', 'representacao_ss', 'autorizacao_at', 'subutilizador_at', 'utilizador_proprio', 'segredo_externo', 'sem_acesso'];
 const ESTADOS = ['ativo', 'a migrar para delegação', 'revogado'];
 // X-uuid é o formato do ecrã; a_ + 12 hex vem das importações antigas da folha (têm de continuar editáveis).
 const ID = /^(?:X-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|a_[a-f0-9]{12})$/i;
-const ESCREVE = ['SG', 'AF'];
-const PEDE = ['SG', 'AF'];
+const ESCREVE = GUARDA_COFRE;
+const PEDE = GUARDA_COFRE;
 const dataOk = (s) => /^20\d{2}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 // Endereços oficiais de entrada (confirmados em 14/12/2026). Cada acesso pode ter um link próprio.
 export const LINKS = {

@@ -1,7 +1,8 @@
 import { Falha } from './util.mjs';
+import { ADMINISTRA } from './perfis.mjs';
 
 // Registo geral de ações, só para o Administrador. Só leitura: ninguém edita nem apaga eventos.
-export const CONSULTA = ['SG', 'AD'];
+export const CONSULTA = ADMINISTRA;
 const CHAVES_SENSIVEIS = /palavra|senha|password|segredo|cifra|token|hash|sal$/i;
 
 export async function listar(db, sessao, { utilizador = '', acao = '', de = '', ate = '' } = {}) {

@@ -6,6 +6,11 @@
   // Fora do ar (D01, 2026-12-14): reativar só nos períodos de teste combinados com o Luiz.
   "workers_dev": false,
   "preview_urls": false,
+  // Logs por pedido (Workers > Observability), sem segredos (worker/index.mjs: registarErro).
+  "observability": { "enabled": true },
+  // Cloudflare Access (B02): definir como vars, não segredos, quando o Access existir:
+  // "vars": { "ACCESS_AUD": "<Application Audience (AUD) Tag>", "ACCESS_EQUIPA": "<equipa>.cloudflareaccess.com" }
+  // Com as duas, o Worker recusa (403) pedidos sem JWT válido, exceto POST /api/publico/lead e /api/portal/*.
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   // Ficheiros dos documentos dos clientes (worker/documentos.mjs).
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-preview-docs" }],

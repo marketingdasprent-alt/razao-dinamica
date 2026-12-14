@@ -5,8 +5,8 @@ import { podeLer } from './clientes.mjs';
 export const TIPOS = ['nomeacao_cc', 'representacao_ss', 'autorizacao_at', 'subutilizador_at', 'utilizador_proprio', 'segredo_externo', 'sem_acesso'];
 const ESTADOS = ['ativo', 'a migrar para delegação', 'revogado'];
 const ID = /^X-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const ESCREVE = ['SG', 'CC'];
-const PEDE = ['SG', 'CC', 'TC'];
+const ESCREVE = ['SG', 'AF'];
+const PEDE = ['SG', 'AF'];
 const dataOk = (s) => /^20\d{2}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 const paraFront = (a) => ({ id: a.id, client: a.cliente, platform: a.plataforma, type: a.tipo, holder: a.titular, valid: a.validade, state: a.estado, ref: a.referencia, versao: a.ver, segredo: !!a.segredo });
 

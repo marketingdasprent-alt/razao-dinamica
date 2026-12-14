@@ -5,8 +5,9 @@ import { podeLer } from './clientes.mjs';
 const enc = new TextEncoder(); const dec = new TextDecoder();
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const LER = ['SG', 'CC', 'TC'];
-const ESCREVER = ['SG', 'CC'];
+const LER = ['SG', 'AF']; // Administrador e Administrativo (todos os clientes)
+const ESCREVER = ['SG', 'AF'];
+const LIMITE_HORA = 20; // revelações por utilizador e hora; env.LIMITE_REVELACOES_HORA sobrepõe
 
 async function chave(env) {
   const hex = env.CHAVE_COFRE;
@@ -54,6 +55,25 @@ export async function revelar(db, env, sessao, p) {
   if (just.length < 10) throw new Falha(422, 'Indique uma justificação entre 10 e 300 caracteres.');
   const s = await db.prepare('SELECT iv,cifra FROM segredos WHERE acesso = ?').bind(a.id).first();
   if (!s) throw new Falha(404, 'Este acesso não tem credenciais guardadas.');
+  // Limite por utilizador/hora: trava a extração em massa com uma sessão roubada (sem MFA, esta defesa pesa mais).
+  const lim = Number.isInteger(Number(env.LIMITE_REVELACOES_HORA)) && Number(env.LIMITE_REVELACOES_HORA) > 0 ? Number(env.LIMITE_REVELACOES_HORA) : LIMITE_HORA;
+  const { n } = await db.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE utilizador = ? AND acao = 'acesso.revelado' AND em > ?").bind(sessao.id, Date.now() - 3600000).first();
+  if (n >= lim) {
+    await auditar(db, sessao.id, 'acesso.revelacao_bloqueada', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, motivo: 'limite_hora' });
+    throw new Falha(429, 'Atingiu o limite de revelações por hora. Tente mais tarde ou contacte o administrador.');
+  }
   await auditar(db, sessao.id, 'acesso.revelado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, justificacao: just });
   try { return await decifrar(env, a.id, s); } catch { throw new Falha(500, 'Não foi possível decifrar as credenciais.'); }
+}
+
+// Registo de revelações e alterações de credenciais, só para o SG. Nunca inclui cifra nem valores.
+export async function registo(db, sessao) {
+  if (sessao.perfil !== 'SG') throw new Falha(403, 'Só o sócio-gerente consulta o registo do cofre.');
+  const { results } = await db.prepare(`SELECT a.em, a.utilizador, u.nome, a.acao, a.entidade_id, a.detalhe FROM auditoria a LEFT JOIN utilizadores u ON u.id = a.utilizador
+    WHERE a.acao IN ('acesso.revelado','acesso.pedido','acesso.segredo_guardado','acesso.revelacao_bloqueada','acessos.segredos_importados') ORDER BY a.id DESC LIMIT 200`).all();
+  const cl = new Map((await db.prepare('SELECT id,nome FROM clientes').all()).results.map((c) => [c.id, c.nome]));
+  return { eventos: results.map((r) => {
+    let d = {}; try { d = JSON.parse(r.detalhe || '{}'); } catch { /* detalhe ilegível: ignora */ }
+    return { em: r.em, utilizador: r.nome || r.utilizador, acao: r.acao, cliente: cl.get(d.cliente) || '', plataforma: d.plataforma || '', justificacao: d.justificacao || '' };
+  }) };
 }

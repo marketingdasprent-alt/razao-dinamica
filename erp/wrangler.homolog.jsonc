@@ -1,0 +1,15 @@
+{
+  // Homologação remota só com dados sintéticos (B09). Nunca importar dados reais para aqui.
+  // Criar recursos só com OK do Luiz: ver docs/PRODUCAO.md, secção Homologação sintética.
+  "name": "rd-erp-homolog",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
+  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-homolog-docs" }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "rd-erp-homolog", "database_id": "POR-CRIAR", "migrations_dir": "migrations" }
+  ]
+}

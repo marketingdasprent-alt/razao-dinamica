@@ -12,7 +12,9 @@ Diagnóstico dos oito módulos do MVP em 2026-12-14, aprovado pelo Luiz com as d
 
 Legenda: **Real** = API + D1 + ecrã a funcionar. **Parcial** = parte real, parte em falta. **Visual** = só demonstração no navegador. **Ausente** = não existe.
 
-## Matriz funcional
+## Matriz funcional (diagnóstico de 2026-12-14, anterior à implementação)
+Fotografia do estado antes da sprint. Não se atualiza: o andamento está em "Matriz de entregas" abaixo. As referências a decisões (comunicação retirada, horas fora do âmbito) refletem o estado de então e foram substituídas por D03, D05 e D08.
+
 
 | # | Módulo | Real | Parcial | Só visual | Ausente e indispensável | Fora do âmbito ou redundante | Integrações em falta | Impede uso real |
 |---|---|---|---|---|---|---|---|---|
@@ -25,16 +27,17 @@ Legenda: **Real** = API + D1 + ecrã a funcionar. **Parcial** = parte real, part
 | 7 | Comunicação | Nada em modo real | Nenhum | Mensagens do portal (S32, conversa fictícia) | Registo de contactos e solicitações por cliente | Leads (CRM comercial) ocupam este espaço no menu | Ficha do cliente sem histórico de contactos | Sim: módulo inexistente |
 | 8 | Portal do cliente | Nada | Nenhum | S28 a S32 inteiros: pedidos, entrega, obrigações, honorários e mensagens fictícios; em modo real abre para qualquer sessão da equipa e mostra o nome de um cliente real com dados inventados | Identidade do cliente, isolamento por cliente, entrega de documentos a pedido | Honorários no portal (gestão financeira) | Pedidos, documentos e obrigações | Sim: o link "Entrar no portal do cliente" no login volta ao login |
 
-## Fora do âmbito do MVP (existem hoje)
-Leads (S21 e `POST /api/publico/lead`), Contratos (S15), Honorários (S16), Registo de horas (S19), Rentabilidade (S20), Equipa e carga (S22), Relatórios (S24), Integrações (S26), ecrãs de referência (Mapa de navegação, Guia de estilo, Estados). [Proposta] esconder do menu em vez de apagar; remover exige aprovação (decisão 3).
+## Fora do âmbito do MVP (D03, escondidos, código preservado)
+Leads no ERP (S21 e `POST /api/leads`), Contratos (S15), Honorários (S16), Rentabilidade (S20), Equipa e carga (S22), Relatórios (S24), Integrações (S26), ecrãs de referência (Mapa de navegação, Guia de estilo, Estados). Ficam no MVP: Registo de horas (S19, D08), Permissões (S23), Auditoria (S25), Configurações (S27, só consulta).
+A integração do formulário do site institucional (`POST /api/publico/lead`) mantém-se ativa: os leads continuam a ser gravados, só o ecrã comercial fica escondido nesta sprint.
 
 ## Segurança: bloqueadores para dados reais
 [Facto verificado] em código e em `docs/CONTEXTO.md`.
 
 | Id | Sev. | Achado | Evidência |
 |---|---|---|---|
-| S0 | P0 aberto | Dados reais (40 clientes, 105 credenciais) na pré-visualização `rd-erp-preview`, usada só pelo Luiz para testes. Proteção externa (Cloudflare Access) adiada pelo PO: S0 fica aberto até Access validado em workers.dev, URLs de versão e endpoints diretos; entretanto a preview está fora do ar. | DECISIONS 2026-12-14 "RD-MVP-01 sem MFA" |
-| S1 | P1 | Sem reautenticação para revelar: uma palavra-passe roubada de um AF ou SG revela as 106 credenciais em menos de uma hora (teto 300/h). O 2.º fator saiu do âmbito inicial por decisão do Luiz (risco aceite). | `worker/cofre.mjs:9`, DECISIONS "MFA retirado" |
+| S0 | P0 aberto | Dados reais (40 clientes, 105 credenciais) na pré-visualização `rd-erp-preview`, usada só pelo Luiz para testes. Proteção externa (Cloudflare Access) adiada pelo PO: S0 fica aberto até Access validado em workers.dev, URLs de versão e endpoints diretos; entretanto a preview está fora do ar. | DECISIONS 2026-12-14 "Cloudflare Access adiado; preview fora do ar" |
+| S1 | P1 | Sem reautenticação para revelar: uma palavra-passe roubada de um AF ou SG revela as credenciais em menos de uma hora (teto 300/h). Correção no âmbito: reautenticação com a palavra-passe antes da revelação (B03). MFA nativo fora do MVP (D09). | `worker/cofre.mjs:9`, DECISIONS "MFA retirado" |
 | S2 | P0 | Chave do cofre (`CHAVE_COFRE`) e dados na mesma conta Cloudflare; cópia em `.local/preview.chave` no portátil; conta ligada é `marketing.dasprent`, talvez não a do gabinete. | `docs/CONTEXTO.md`, `docs/PRODUCAO.md` |
 | S3 | P1 | Não há desativar utilizador, repor palavra-passe nem terminar sessões de outro utilizador pela aplicação (só criar). Saída de um colaborador exige SQL manual. | `worker/index.mjs`, sem `SET ativo` em `worker/` |
 | S4 | P1 | Portal acessível a qualquer sessão da equipa, sem identidade de cliente nem isolamento. | `backoffice/perfis.js:69` (ecrãs fora do menu ficam abertos) |
@@ -56,3 +59,19 @@ Limitação: não foram encontrados indícios de acesso indevido nos registos di
 - 7 contas provisórias nunca usadas (1 CC, 6 TC) desativadas (`ativo = 0`, reversível), sem sessões a revogar; 7 eventos `utilizador.desativado` na auditoria. Conta de testes do Luiz (SG) ativa. 40 clientes, 105 acessos e 105 credenciais intactos.
 - Exposição pública desligada sem publicar código novo (`wrangler triggers deploy` com `workers_dev: false` e `preview_urls: false`). Versão ativa continua `5f3ed400` de 11/12. `curl` a `/`, `/api/auth/eu`, `/api/publico/lead` e aos URLs das versões `5f3ed400` e `d4c5e059`: todos 404. Para um período de teste: pôr `workers_dev: true` e repetir o comando; voltar a desligar no fim.
 - Palavras-passe temporárias só em `erp/.local/preview-equipa.csv`, ignorado pelo git (`erp/.gitignore:2`) e ausente do histórico; ficaram inúteis com as contas desativadas. Reativar uma conta exige nova palavra temporária (B04).
+
+## Matriz de entregas (atualizada pelo Maestro)
+Estados: Implementado (código no branch do agente), Em correção, Em testes (integrado em `mvp/integracao`, a validar), Validado (jornada e QA aprovados), Bloqueado.
+
+| # | Módulo | Estado | Entregas integradas | Pendente | Bloqueio |
+|---|---|---|---|---|---|
+| 1 | Painel operacional | Em correção | D: estado de erro do arranque | A: pendências de documentos e acessos a expirar (B21) | Nenhum |
+| 2 | Carteira e ficha | Em correção | D: módulos fora do âmbito escondidos | B: ficha como núcleo (B23), exportar CSV | Nenhum |
+| 3 | Obrigações fiscais | Implementado | Diagnóstico | A: ligação a tarefas e pedidos (B20, B22), tabela para o CC (B15) | Uso operacional só depois da validação fiscal (D07) |
+| 4 | Tarefas e horas | Implementado | Nenhuma ainda | Integração do branch do Agente A (B13, B16, B22) | Nenhum |
+| 5 | Documentação | Em correção | Nenhuma ainda | B: pedidos reais (B10) | R2 por ativar na conta (produção) |
+| 6 | Cofre de acessos | Em correção | Nenhuma ainda | C1: reautenticação (B03), alertas, perfis | S0 e S2 para dados reais |
+| 7 | Comunicação | Em correção | Migration 0014 | B: aba Comunicação (B11) | Nenhum |
+| 8 | Portal do cliente | Implementado | Migration 0014 | Integração do branch do Agente C2 | Depende de B10 para entrega real |
+
+Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

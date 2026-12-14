@@ -108,3 +108,11 @@ O ERP passa a receber os leads em `POST /api/publico/lead` (sem sessão, só cri
 7. Exportar e importar outra vez (passos 3 a 5) para apanhar os leads que entraram no Supabase entre a primeira exportação e a mudança do site.
 8. Só depois: retirar a permissão de INSERT do papel `anon` na tabela `leads` do Supabase e desligar o CRM (`crm/`). Manter um export final arquivado.
 Pendências: mensagens de WhatsApp (`whatsapp_mensagens`), registo de leads apagados (`eventos_leads`) e notificações de novo lead por email não foram migrados.
+
+## Homologação sintética (B09)
+Alternativa à preview para testes remotos enquanto esta está desligada. Só dados sintéticos; segredos próprios (nunca os da preview ou da produção). Estado: preparado, recursos por criar (precisa do OK do Luiz).
+1. `npx wrangler d1 create rd-erp-homolog` e copiar o `database_id` para `wrangler.homolog.jsonc`; `npx wrangler r2 bucket create rd-erp-homolog-docs` (R2 tem de estar ativo na conta).
+2. Segredos novos: `npx wrangler secret put PEPPER -c wrangler.homolog.jsonc` e `CHAVE_COFRE` (64 hex), guardados em `.local/homolog.*`.
+3. `npx wrangler d1 migrations apply rd-erp-homolog --remote -c wrangler.homolog.jsonc`.
+4. `node scripts/semente-homolog.mjs --pepper=<PEPPER> --chave=<CHAVE> > .local/homolog-semente.sql` e `npx wrangler d1 execute rd-erp-homolog --remote -c wrangler.homolog.jsonc --file .local/homolog-semente.sql`. Contas em `.local/homolog-contas.txt`.
+5. `npx wrangler deploy -c wrangler.homolog.jsonc`. URL público, mas sem dados reais; desligar com `workers_dev: false` + `npx wrangler triggers deploy -c wrangler.homolog.jsonc` quando não estiver em uso.

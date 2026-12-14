@@ -39,10 +39,11 @@ Resumo: a base e os segredos existem na Cloudflare; falta publicar, importar e c
 **Risco aceite (decisão do dono):** sem MFA nem Cloudflare Access por agora. O ecrã de login fica exposto na internet e só as senhas protegem a carteira e o cofre. Mitigação: senhas temporárias fortes, mudança obrigatória no primeiro acesso, limite de tentativas da aplicação, auditoria. Rever Access com código por e-mail (passo 6 acima) logo que possível, antes de crescer o cofre.
 
 ## Importação de produção (a executar só quando o integrador mandar)
-1. O integrador fornece `.local/utilizadores-reais.csv` (cabeçalho `nome;perfil;email`, perfis SG, CC, TC, AF, AD, AU; tem de haver 1 SG).
-2. `node scripts/preparar-producao.mjs [--cc=<email CC>] [--tc-padrao=<email TC>]` gera `.local/producao/producao.sql` (utilizadores, 40 clientes, 105 acessos só com metadados) e `.local/producao/credenciais-temporarias.csv`. Não toca na Cloudflare. Usa o PEPPER de `.local/segredos-producao.txt`. Os clientes são validados pelo mesmo código do Worker.
-3. O script aborta se um técnico do Excel não tiver utilizador TC (hoje: Beatriz 17 clientes, Viseu 8, sem técnico 7), salvo `--tc-padrao`. Decisão pendente: quem fica como técnico desses clientes. Se Beatriz for só CC, ela vê a carteira como CC.
-4. Os 7 clientes sem regime de IVA entram como `trimestral` provisório (ver `.local/iva-por-validar.txt`); o CC corrige.
+Só existem 2 perfis em uso: Administrador (SG: Luiz, Beatriz) e Administrativo (AF: Cláudia, Rafaelle, Sara, Valdir). CC, TC, AD e AU deixam de ser usados.
+1. `.local/utilizadores-reais.csv` (`nome;perfil;email`) já existe.
+2. `node scripts/preparar-producao.mjs` gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes, 105 acessos só com metadados), `credenciais-temporarias.csv` e `sem-tecnico.txt`. Não toca na Cloudflare. Usa o PEPPER de `.local/segredos-producao.txt`. Restauro do SQL testado numa base vazia com as migrations (6, 40 e 105 linhas).
+3. O técnico de cada cliente é o utilizador com o mesmo primeiro nome (Beatriz, Sara, Cláudia, Valdir). O schema exige `cc` e `tc` não nulos, por isso os 15 clientes com técnico "Viseu" ou sem técnico ficam com a Beatriz como responsável de reserva (lista em `sem-tecnico.txt`); o titular dos acessos é o técnico ou, na falta, a Beatriz. Como SG e AF veem toda a carteira, isto não restringe ninguém.
+4. Os 7 clientes sem regime de IVA entram como `trimestral` provisório (`.local/iva-por-validar.txt`); a Beatriz confirma.
 5. Depois do deploy: `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv`.
 6. As senhas dos clientes (cofre) são importadas pelo script do agente A2, depois deste passo.
 
@@ -52,7 +53,7 @@ npx wrangler whoami                       # confirmar marketing.dasprent@gmail.c
 npm run check
 npx wrangler d1 migrations apply rd-erp --remote   # se houver migrations novas (0007+)
 npx wrangler deploy
-node scripts/preparar-producao.mjs ...    # ver acima
+node scripts/preparar-producao.mjs
 npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql
 node scripts/backup-d1.mjs                # backup logo após importar; conferir contagens
 curl -I https://app.razaodinamica.pt/     # CSP, X-Frame-Options, HSTS

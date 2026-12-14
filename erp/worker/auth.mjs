@@ -1,9 +1,15 @@
 import { Falha, aleatorio, derivar, igual, sha256, ITERACOES } from './util.mjs';
+import { PERFIS, capacidades } from './perfis.mjs';
 
-const SESSAO_MS = 8 * 3600 * 1000;
+export { PERFIS };
+const SESSAO_MS = 8 * 3600 * 1000; // limite absoluto
+const INATIVIDADE_MS = 30 * 60 * 1000;
+const TOQUE_MS = 60 * 1000; // ultimo_uso grava no máximo uma vez por minuto
+const REAUT_MS = 15 * 60 * 1000;
 const MAX_FALHAS = 5;
 const BLOQUEIO_MS = 15 * 60 * 1000;
-export const PERFIS = ['SG', 'CC', 'TC', 'AF', 'AD', 'AU'];
+export const MAX_FALHAS_IP = 20;
+const JANELA_IP_MS = 15 * 60 * 1000;
 const COOKIE = 'rd_sessao';
 
 export async function auditar(db, utilizador, acao, entidade = null, entidadeId = null, detalhe = null) {
@@ -15,6 +21,16 @@ export const validarPalavra = (p) => {
   if (typeof p !== 'string' || p.length < 12 || p.length > 128) throw new Falha(400, 'A palavra-passe deve ter entre 12 e 128 caracteres.');
   if (!/[a-zà-ú]/i.test(p) || !/\d/.test(p)) throw new Falha(400, 'A palavra-passe deve incluir letras e números.');
 };
+
+// Palavra temporária forte (20 caracteres, sem caracteres ambíguos), sempre com letras e números.
+const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+export function palavraTemporaria() {
+  for (;;) {
+    const b = crypto.getRandomValues(new Uint8Array(40)); let p = '';
+    for (const x of b) { if (x < 228) p += ALFABETO[x % 57]; if (p.length === 20) break; } // 228 = 4*57: sem enviesamento
+    if (p.length === 20 && /[a-z]/i.test(p) && /\d/.test(p)) return p;
+  }
+}
 
 export async function criarUtilizador(db, pepper, { email, nome, perfil, palavra, deveMudar = true }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) throw new Falha(400, 'E-mail inválido.');
@@ -34,38 +50,57 @@ export async function criarUtilizador(db, pepper, { email, nome, perfil, palavra
 
 const cookie = (token, https, maxAge) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${https ? '; Secure' : ''}`;
 
-export async function entrar(db, pepper, { email, palavra }, https, agente) {
-  const u = await db.prepare('SELECT * FROM utilizadores WHERE email = ?').bind(String(email || '').trim().toLowerCase()).first();
+// Contagem de falhas por conta, partilhada pela entrada e pela reautenticação.
+async function falhaDeConta(db, u, agora, acao) {
+  const falhas = u.tentativas + 1;
+  await db.prepare('UPDATE utilizadores SET tentativas = ?, bloqueado_ate = ? WHERE id = ?')
+    .bind(falhas >= MAX_FALHAS ? 0 : falhas, falhas >= MAX_FALHAS ? agora + BLOQUEIO_MS : null, u.id).run();
+  await auditar(db, u.id, falhas >= MAX_FALHAS ? 'login.bloqueado' : acao);
+}
+
+export async function entrar(db, pepper, { email, palavra }, https, agente, ip = '') {
   const agora = Date.now();
+  // Limite por IP (hash com o pepper): trava tentativas distribuídas por várias contas a partir da mesma ligação.
+  const ipHash = ip ? await sha256(pepper + ':login-ip:' + ip) : null;
+  if (ipHash) {
+    const { n } = await db.prepare('SELECT COUNT(*) AS n FROM login_falhas_ip WHERE ip_hash = ? AND em > ?').bind(ipHash, agora - JANELA_IP_MS).first();
+    if (n >= MAX_FALHAS_IP) throw new Falha(429, 'Demasiadas tentativas falhadas a partir desta ligação. Tente mais tarde.');
+  }
+  const u = await db.prepare('SELECT * FROM utilizadores WHERE email = ?').bind(String(email || '').trim().toLowerCase()).first();
   // Derivação feita sempre, para o tempo de resposta não revelar se o e-mail existe.
   const hash = await derivar(String(palavra || ''), u?.sal || '00'.repeat(16), pepper, u?.iteracoes || ITERACOES);
   if (u?.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
   if (!u || !u.ativo || !igual(hash, u.hash)) {
-    if (u) {
-      const falhas = u.tentativas + 1;
-      await db.prepare('UPDATE utilizadores SET tentativas = ?, bloqueado_ate = ? WHERE id = ?')
-        .bind(falhas >= MAX_FALHAS ? 0 : falhas, falhas >= MAX_FALHAS ? agora + BLOQUEIO_MS : null, u.id).run();
-      await auditar(db, u.id, falhas >= MAX_FALHAS ? 'login.bloqueado' : 'login.falhou');
+    if (u) await falhaDeConta(db, u, agora, 'login.falhou');
+    if (ipHash) {
+      await db.prepare('DELETE FROM login_falhas_ip WHERE em <= ?').bind(agora - JANELA_IP_MS).run();
+      await db.prepare('INSERT INTO login_falhas_ip (ip_hash, em) VALUES (?,?)').bind(ipHash, agora).run();
+      const { n } = await db.prepare('SELECT COUNT(*) AS n FROM login_falhas_ip WHERE ip_hash = ? AND em > ?').bind(ipHash, agora - JANELA_IP_MS).first();
+      if (n === MAX_FALHAS_IP) await auditar(db, null, 'login.limite_ip', null, null, { ip: ipHash.slice(0, 12) });
     }
     throw new Falha(401, 'E-mail ou palavra-passe incorretos.');
   }
   const token = aleatorio(32);
   await db.prepare('UPDATE utilizadores SET tentativas = 0, bloqueado_ate = NULL, ultimo_acesso = ? WHERE id = ?').bind(agora, u.id).run();
-  await db.prepare('DELETE FROM sessoes WHERE expira_em < ?').bind(agora).run();
-  await db.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em,agente) VALUES (?,?,?,?,?)')
-    .bind(await sha256(token), u.id, agora, agora + SESSAO_MS, String(agente || '').slice(0, 200)).run();
+  await db.prepare('DELETE FROM sessoes WHERE expira_em < ? OR COALESCE(ultimo_uso, criado_em) < ?').bind(agora, agora - INATIVIDADE_MS).run();
+  await db.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em,agente,ultimo_uso) VALUES (?,?,?,?,?,?)')
+    .bind(await sha256(token), u.id, agora, agora + SESSAO_MS, String(agente || '').slice(0, 200), agora).run();
   await auditar(db, u.id, 'login.ok');
   return { utilizador: publico(u), cookie: cookie(token, https, SESSAO_MS / 1000) };
 }
 
-export const publico = (u) => ({ id: u.id, email: u.email, nome: u.nome, perfil: u.perfil, deveMudarPw: !!u.deve_mudar_pw });
+export const publico = (u) => ({ id: u.id, email: u.email, nome: u.nome, perfil: u.perfil, deveMudarPw: !!u.deve_mudar_pw, capacidades: capacidades(u.perfil) });
 
 export async function sessaoDe(db, req) {
   const token = new RegExp(`(?:^|; *)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.get('cookie') || '')?.[1];
   if (!token) return null;
-  const linha = await db.prepare(`SELECT u.* FROM sessoes s JOIN utilizadores u ON u.id = s.utilizador
-    WHERE s.token_hash = ? AND s.expira_em > ? AND u.ativo = 1`).bind(await sha256(token), Date.now()).first();
-  return linha ? { ...linha, token } : null;
+  const agora = Date.now(); const th = await sha256(token);
+  const linha = await db.prepare(`SELECT u.*, s.criado_em AS sessao_criada, s.ultimo_uso AS sessao_uso, s.reautenticada_ate AS sessao_reaut
+    FROM sessoes s JOIN utilizadores u ON u.id = s.utilizador
+    WHERE s.token_hash = ? AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ? AND u.ativo = 1`).bind(th, agora, agora - INATIVIDADE_MS).first();
+  if (!linha) return null;
+  if (agora - (linha.sessao_uso ?? linha.sessao_criada) >= TOQUE_MS) await db.prepare('UPDATE sessoes SET ultimo_uso = ? WHERE token_hash = ?').bind(agora, th).run();
+  return { ...linha, token };
 }
 
 export async function sair(db, sessao, https) {
@@ -84,6 +119,27 @@ export async function mudarPalavra(db, pepper, sessao, { atual, nova }) {
   await db.prepare('DELETE FROM sessoes WHERE utilizador = ? AND token_hash <> ?').bind(sessao.id, await sha256(sessao.token)).run();
   await auditar(db, sessao.id, 'palavra.alterada');
 }
+
+// Reautenticação: mesma derivação e contagem de falhas da entrada; vale 15 min nesta sessão.
+export async function confirmar(db, pepper, sessao, b) {
+  const agora = Date.now();
+  const u = await db.prepare('SELECT * FROM utilizadores WHERE id = ?').bind(sessao.id).first();
+  if (u.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
+  const palavra = typeof b?.palavra === 'string' ? b.palavra : '';
+  if (!igual(await derivar(palavra, u.sal, pepper, u.iteracoes), u.hash)) {
+    await falhaDeConta(db, u, agora, 'reautenticacao.falhou');
+    throw new Falha(403, 'Palavra-passe incorreta.');
+  }
+  const ate = agora + REAUT_MS;
+  await db.prepare('UPDATE utilizadores SET tentativas = 0, bloqueado_ate = NULL WHERE id = ?').bind(u.id).run();
+  await db.prepare('UPDATE sessoes SET reautenticada_ate = ? WHERE token_hash = ?').bind(ate, await sha256(sessao.token)).run();
+  await auditar(db, u.id, 'reautenticacao.ok');
+  return { ok: true, validaAte: ate };
+}
+
+export const exigirReautenticacao = (sessao) => {
+  if (!(Number(sessao?.sessao_reaut) > Date.now())) throw new Falha(403, 'Confirme a sua palavra-passe para continuar.', { reautenticar: true });
+};
 
 export const exigirPerfil = (sessao, ...perfis) => {
   if (!sessao) throw new Falha(401, 'Sessão inválida.');

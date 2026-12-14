@@ -11,7 +11,7 @@ test('acessos: só SG e AF (todos os clientes) gravam; os restantes perfis não'
   const { env, ids, ck, mk } = await ambiente(); const c = await mk();
   assert.equal((await post(env, ck.af, '/api/acessos', base(c, ids))).status, 200);
   assert.equal((await post(env, ck.sg, '/api/acessos', base(c, ids, { platform: 'SS' }))).status, 200);
-  for (const k of ['cc1', 'tc1', 'ad', 'au']) assert.equal(await falha(post(env, ck[k], '/api/acessos', base(c, ids, { platform: 'X' + k }))), 403);
+  for (const k of ['cc1', 'tc1', 'au']) assert.equal(await falha(post(env, ck[k], '/api/acessos', base(c, ids, { platform: 'X' + k }))), 403);
 });
 
 test('acessos: validações, duplicado e nunca aceita senha na referência', async () => {
@@ -42,7 +42,7 @@ test('acessos: pedido exige justificação, tipo adequado e fica auditado', asyn
   const del = (await (await post(env, ck.sg, '/api/acessos', base(c, ids))).json()).acesso;
   assert.equal(await falha(post(env, ck.af, '/api/acessos/pedido', { id: seg.id, justificacao: 'curto' })), 422);
   assert.equal(await falha(post(env, ck.af, '/api/acessos/pedido', { id: del.id, justificacao: 'Consultar movimentos de novembro' })), 422);
-  for (const k of ['au', 'tc1', 'cc1', 'ad']) assert.equal(await falha(post(env, ck[k], '/api/acessos/pedido', { id: seg.id, justificacao: 'Consultar movimentos de novembro' })), 403);
+  for (const k of ['au', 'tc1', 'cc1']) assert.equal(await falha(post(env, ck[k], '/api/acessos/pedido', { id: seg.id, justificacao: 'Consultar movimentos de novembro' })), 403);
   assert.equal((await post(env, ck.af, '/api/acessos/pedido', { id: seg.id, justificacao: 'Consultar movimentos de novembro' })).status, 200);
   const { results } = await env.DB.prepare("SELECT acao FROM auditoria WHERE acao = 'acesso.pedido'").all(); assert.equal(results.length, 1);
 });

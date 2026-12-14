@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, pedido, falha } from './_helpers.mjs';
-import { tratar } from '../worker/index.mjs';
+import { tratar, MODULOS_OCULTOS } from '../worker/index.mjs';
+// D03 esconde leads da API; o código continua testado com o módulo reativado só neste processo.
+MODULOS_OCULTOS.delete('leads');
 import { LIMITE_IP } from '../worker/leads.mjs';
 import { paraSql } from '../scripts/importar-leads.mjs';
 

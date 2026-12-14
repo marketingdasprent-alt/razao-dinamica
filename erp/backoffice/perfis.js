@@ -55,20 +55,28 @@
     ]
   };
 
+  /* C1: perfis do servidor (worker/perfis.mjs) mapeados para os dois menus. SG e AD usam o do Administrador;
+     CC, TC e AU usam o do Administrativo sem os ecrãs que o servidor lhes recusa (cofre) ou que são gestão do AF. */
+  const MENU_DE = { SG: 'AD', AD: 'AD', AF: 'AF', CC: 'AF', TC: 'AF', AU: 'AF' };
+  const SO_GESTAO = ['s07-cofre-acessos', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's26-integracoes'];
+  const VEDADOS = { CC: SO_GESTAO, TC: SO_GESTAO, AU: SO_GESTAO };
+  const papelDe = (perfil) => MENU_DE[perfil] || 'AF';
+
   const ecraPai = (slug) => {
     if (ECRAS[slug]) return slug;
     for (const [k, v] of Object.entries(ECRAS)) if ((v[3] || []).includes(slug)) return k;
     return null;
   };
   // Ecrãs fora do menu (índice, guia, portal) não têm regra aqui e ficam abertos, como antes.
-  const permitido = (slug, papel) => { const p = ecraPai(slug); return p ? ECRAS[p][2].includes(papel) : true; };
+  // perfil (opcional): perfil real do servidor; sem ele (protótipo) vale só o papel do menu.
+  const permitido = (slug, papel, perfil) => { const p = ecraPai(slug); return p ? ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p) : true; };
   const disponivel = (slug, real) => !real || !SEM_DADOS_REAIS.includes(ecraPai(slug));
-  const visivelNoMenu = (slug, papel, real) => permitido(slug, papel) && disponivel(slug, real);
+  const visivelNoMenu = (slug, papel, real, perfil) => permitido(slug, papel, perfil) && disponivel(slug, real);
 
   // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
-  function navegacao(papel, real) {
+  function navegacao(papel, real, perfil) {
     return (GRUPOS[papel] || GRUPOS.AF).map((g) => {
-      const items = g.items.filter((s) => visivelNoMenu(s, papel, real)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
+      const items = g.items.filter((s) => visivelNoMenu(s, papel, real, perfil)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);
   }
@@ -102,7 +110,7 @@
     return out;
   }
 
-  const api = { intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, ecraPai, permitido, disponivel, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
+  const api = { papelDe, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, ecraPai, permitido, disponivel, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

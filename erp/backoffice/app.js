@@ -928,8 +928,9 @@
       const corpo = !allowed('s07-cofre-acessos') ? '<p class="muted">O seu perfil não consulta o cofre de acessos.</p>' : app.real
         ? (meus.length ? `<ul class="cv-lista cv-ficha">${meus.sort((x, y) => x.platform.localeCompare(y.platform, 'pt-PT')).map((a) => cvLinha(a, true)).join('')}</ul><p class="sub cv-nota">Cada senha vista ou copiada fica registada.</p>` : '<p class="muted">Sem acessos registados para este cliente.</p>')
         : accessTable(meus);
+      const portal = app.real && ['SG', 'AD', 'AF', 'CC'].includes(app.perfil) ? `<div class="panel mt-4"><div class="panel-body"><h2>Contas do portal do cliente</h2><p class="muted">Gerir as pessoas que acedem ao portal deste cliente.</p><button type="button" class="btn" data-pc="abrir" data-cliente="${esc(c.id)}">Gerir contas do portal</button></div></div>` : '';
       return sec('i-key', 'Acessos às plataformas', 'Credenciais que o gabinete usa em nome do cliente nos portais oficiais. Os contactos do cliente estão na Ficha do cliente.',
-        allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-sm', icon: 'i-plus', action: 'acesso-novo' }) : '') + `<div class="panel"><div class="panel-body">${corpo}</div></div>`;
+        allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-sm', icon: 'i-plus', action: 'acesso-novo' }) : '') + `<div class="panel"><div class="panel-body">${corpo}</div></div>` + portal;
     };
     const historicoTab = () => {
       // Obrigações, pedidos, documentos e comunicação do cliente, do mais recente para o mais antigo.
@@ -2873,6 +2874,42 @@
       else await pedir('portal/palavra', { atual: v('atual'), nova: v('nova') });
       portalEst.fase = 'a-verificar'; render(); await portalCarregar();
     } catch (x) { mostrar(x.status ? x.message : 'Servidor indisponível. Tente novamente.'); botao.disabled = false; }
+  });
+
+  /* Gestão de contas do portal na ficha do cliente. */
+  async function pcAbrir(cliente) {
+    openLayer('drawer', 'Contas do portal', '<p role="status">A carregar contas…</p>', btn('Fechar', { action: 'close-layer' }));
+    try {
+      const { contas } = await pedir('portal-contas?cliente=' + encodeURIComponent(cliente));
+      const linhas = contas.length ? `<ul class="checklist">${contas.map((u) => `<li><div><strong>${esc(u.nome)}</strong><br><span class="muted">${esc(u.email)} · ${u.ativo ? 'Ativa' : 'Desativada'}</span></div><span class="spacer"></span>${u.ativo ? `<button type="button" class="btn btn-sm" data-pc="repor" data-cliente="${esc(cliente)}" data-id="${esc(u.id)}">Repor palavra-passe</button><button type="button" class="btn btn-sm" data-pc="desativar" data-cliente="${esc(cliente)}" data-id="${esc(u.id)}">Desativar</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Ainda não existem contas para este cliente.</p>';
+      openLayer('drawer', 'Contas do portal', `${linhas}<h3 class="mt-4">Criar conta</h3><form id="pc-form" data-pc-form data-cliente="${esc(cliente)}"><div class="field"><label for="pc-nome">Nome</label><input class="input" id="pc-nome" name="nome" maxlength="120" required></div><div class="field"><label for="pc-email">Email</label><input class="input" id="pc-email" name="email" type="email" maxlength="200" required></div><p class="muted">A palavra-passe temporária é mostrada uma vez. Envie-a ao cliente por um canal seguro.</p><p role="alert" class="err" data-pc-erro></p><button type="submit" class="btn btn-primary">Criar conta</button></form>`, btn('Fechar', { action: 'close-layer' }));
+    } catch (e) {
+      openLayer('drawer', 'Contas do portal', `<p role="alert">${esc(e.status ? e.message : 'Servidor indisponível. Tente novamente.')}</p><button type="button" class="btn" data-pc="abrir" data-cliente="${esc(cliente)}">Tentar novamente</button>`, btn('Fechar', { action: 'close-layer' }));
+    }
+  }
+  function pcPalavra(cliente, palavra) {
+    openLayer('modal', 'Palavra-passe temporária', `<p>Esta palavra-passe é mostrada apenas agora. Transmita-a ao cliente por um canal seguro.</p><p><strong style="overflow-wrap:anywhere">${esc(palavra)}</strong></p><p>O cliente terá de alterá-la ao entrar.</p>`, `<button type="button" class="btn btn-primary" data-pc="abrir" data-cliente="${esc(cliente)}">Voltar às contas</button>`);
+  }
+  document.addEventListener('click', (e) => {
+    const botao = e.target.closest('[data-pc]'); if (!botao) return;
+    const { pc: acao, cliente, id } = botao.dataset;
+    if (acao === 'abrir') { pcAbrir(cliente); return; }
+    if (!['repor', 'desativar'].includes(acao)) return;
+    const repor = acao === 'repor';
+    confirmModal(repor ? 'Repor palavra-passe' : 'Desativar conta', repor ? 'A palavra-passe atual deixará de funcionar e as sessões serão terminadas.' : 'A conta deixará de aceder ao portal e as sessões serão terminadas.', repor ? 'Repor' : 'Desativar', async () => {
+      try {
+        const resultado = await pedir('portal-contas/' + acao, { id });
+        if (repor) pcPalavra(cliente, resultado.palavra); else { toast('Conta desativada.'); pcAbrir(cliente); }
+      } catch (x) { toast(x.status ? x.message : 'Servidor indisponível.', { error: true }); pcAbrir(cliente); }
+    }, !repor);
+  });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; if (!f.matches('[data-pc-form]')) return;
+    e.preventDefault(); const erro = f.querySelector('[data-pc-erro]'); const botao = f.querySelector('button[type=submit]'); botao.disabled = true;
+    try {
+      const resultado = await pedir('portal-contas', { cliente: f.dataset.cliente, nome: f.elements.nome.value, email: f.elements.email.value });
+      pcPalavra(f.dataset.cliente, resultado.palavra);
+    } catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
   });
 
   /* B: pedidos de documentos (S18), comunicação (D05) e histórico na ficha, exportação da carteira (S04). */

@@ -165,7 +165,22 @@ export async function contas(req, env, url, sessao) {
     }
     await auditar(db, sessao.id, 'portal.conta.criada', 'portal_utilizador', id, { cliente: c.id });
     // A palavra temporária só é devolvida aqui, uma vez; não fica guardada em claro.
-    return json(201, { id, palavra });
+    return json(201, { id, palavra }, { 'Cache-Control': 'no-store' });
+  }
+  if (rota === 'POST /api/portal-contas/repor') {
+    const b = await corpo(req);
+    const u = await db.prepare('SELECT id, cliente, ativo FROM portal_utilizadores WHERE id = ?').bind(String(b?.id || '')).first();
+    if (!u) throw new Falha(404, 'Conta indisponível.');
+    await clienteGerivel(db, sessao, u.cliente);
+    if (!u.ativo) throw new Falha(409, 'Conta desativada.');
+    const palavra = temporaria(); const sal = aleatorio(16);
+    const hash = await derivar(palavra, sal, env.PEPPER);
+    await db.batch([
+      db.prepare('UPDATE portal_utilizadores SET sal = ?, hash = ?, iteracoes = ?, deve_mudar_pw = 1, tentativas = 0, bloqueado_ate = NULL WHERE id = ?').bind(sal, hash, ITERACOES, u.id),
+      db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ?').bind(u.id),
+    ]);
+    await auditar(db, sessao.id, 'portal.conta.palavra_reposta', 'portal_utilizador', u.id, { cliente: u.cliente });
+    return json(200, { palavra }, { 'Cache-Control': 'no-store' });
   }
   if (rota === 'POST /api/portal-contas/desativar') {
     const b = await corpo(req);

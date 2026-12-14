@@ -110,9 +110,17 @@ O ERP passa a receber os leads em `POST /api/publico/lead` (sem sessão, só cri
 Pendências: mensagens de WhatsApp (`whatsapp_mensagens`), registo de leads apagados (`eventos_leads`) e notificações de novo lead por email não foram migrados.
 
 ## Homologação sintética (B09)
-Alternativa à preview para testes remotos enquanto esta está desligada. Só dados sintéticos; segredos próprios (nunca os da preview ou da produção). Estado: preparado, recursos por criar (precisa do OK do Luiz).
-1. `npx wrangler d1 create rd-erp-homolog` e copiar o `database_id` para `wrangler.homolog.jsonc`; `npx wrangler r2 bucket create rd-erp-homolog-docs` (R2 tem de estar ativo na conta).
-2. Segredos novos: `npx wrangler secret put PEPPER -c wrangler.homolog.jsonc` e `CHAVE_COFRE` (64 hex), guardados em `.local/homolog.*`.
-3. `npx wrangler d1 migrations apply rd-erp-homolog --remote -c wrangler.homolog.jsonc`.
-4. `node scripts/semente-homolog.mjs --pepper=<PEPPER> --chave=<CHAVE> > .local/homolog-semente.sql` e `npx wrangler d1 execute rd-erp-homolog --remote -c wrangler.homolog.jsonc --file .local/homolog-semente.sql`. Contas em `.local/homolog-contas.txt`.
-5. `npx wrangler deploy -c wrangler.homolog.jsonc`. URL público, mas sem dados reais; desligar com `workers_dev: false` + `npx wrangler triggers deploy -c wrangler.homolog.jsonc` quando não estiver em uso.
+Estado: em preparação. D1 própria declarada em `wrangler.homolog.jsonc`; confirmar existência remota. Não usar dados nem segredos da preview ou produção.
+
+### Painel Supabase
+1. Na organização escolhida, confirmar o plano e a previsão de custo antes de criar recursos. Se houver custo adicional, parar e pedir autorização.
+2. Criar projeto dedicado `rd-erp-homolog`, região da União Europeia, com palavra-passe de base de dados nova. Não usar o projeto de outro sistema. Guardar a palavra-passe no gestor de senhas; não enviar no chat.
+3. Em **Storage**, criar bucket `rd-erp-homolog` como **Private**, nunca público. Definir limite por ficheiro de 15 MB, se disponível; garantir que o limite global é pelo menos 15 MB. Não criar políticas de acesso para `anon` ou `authenticated`.
+4. Copiar apenas o **Project URL** ou **Project ID** para informar o operador de integração. Em **Project Settings > API Keys**, ter disponível a chave secreta de backend do projeto dedicado. Não publicar nem enviar a chave no chat; instalá-la como segredo no Worker de homologação.
+5. Não alterar o limite de gastos nem subscrever plano pago. Acesso à Storage API é apenas pelo Worker: o segredo de servidor contorna RLS, pelo que a autorização por cliente no Worker e o isolamento do projeto são obrigatórios. As descargas passam pelo Worker autenticado, sem URLs públicas ou assinadas.
+
+### Configuração técnica
+- Aplicar migrations e sementes só na D1 `rd-erp-homolog` depois de confirmar o identificador e que não contém dados reais. Nunca importar a base da preview.
+- Definir segredos novos `PEPPER`, `CHAVE_COFRE` (64 hex) e `SUPABASE_STORAGE_KEY` no Worker de homologação; definir `SUPABASE_URL` para o projeto dedicado. Nunca reutilizar segredos de outros ambientes.
+- Validar upload, descarga, limpeza, permissões e acesso cruzado antes da publicação. O cabeçalho `X-Robots-Tag` é aplicado quando `HOMOLOGACAO=1`.
+- A publicação e o carregamento dos documentos de ensaio dependem do bucket e da semente sintética completa.

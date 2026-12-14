@@ -181,3 +181,27 @@ test('obrigações: só estado resumido, sem notas, comentários, responsáveis 
   assert.equal(por['Pagamento de retenções IRS/IRC'], 'Concluída');
   assert.equal(r.obrigacoes.length, 4);
 });
+
+
+test('reposição da palavra do portal restringe carteira, revoga sessões e obriga mudança', async () => {
+  const { env, ck, mk, ids } = await ambiente();
+  const c = await mk({ name: 'Cliente Ensaio, Lda' });
+  const criacao = await tratar(pedido('POST', '/api/portal-contas', { cliente: c.id, email: 'repor@cliente.test', nome: 'Ana Ensaio' }, ck.sg), env);
+  assert.match(criacao.headers.get('cache-control'), /no-store/);
+  const { id, palavra: antiga } = await criacao.json();
+  const sessao = await entrarPortal(env, 'repor@cliente.test', antiga);
+  const repor = (perfil) => tratar(pedido('POST', '/api/portal-contas/repor', { id }, ck[perfil]), env);
+  assert.equal(await falha(repor('tc1')), 403);
+  assert.equal(await falha(repor('cc2')), 404);
+  const resposta = await repor('cc1'); assert.equal(resposta.status, 200);
+  assert.match(resposta.headers.get('cache-control'), /no-store/);
+  const { palavra } = await resposta.json(); assert.notEqual(palavra, antiga);
+  assert.equal(await falha(resumo(env, sessao.ck)), 401);
+  assert.equal(await falha(entrarPortal(env, 'repor@cliente.test', antiga)), 401);
+  const nova = await entrarPortal(env, 'repor@cliente.test', palavra);
+  assert.equal(nova.corpo.utilizador.deveMudarPw, true);
+  assert.equal(await falha(resumo(env, nova.ck)), 403);
+  assert.ok(await env.DB.prepare("SELECT 1 FROM auditoria WHERE acao = 'portal.conta.palavra_reposta' AND utilizador = ?").bind(ids.cc1).first());
+  await tratar(pedido('POST', '/api/portal-contas/desativar', { id }, ck.sg), env);
+  assert.equal(await falha(repor('sg')), 409);
+});

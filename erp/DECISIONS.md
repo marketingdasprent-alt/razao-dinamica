@@ -53,3 +53,6 @@ Decisão do PO: adiar Zero Trust e Access. A proteção externa fica como bloque
 
 ## 2026-12-14: Leads do site preservados; reautenticação do cofre mantida
 Decisão do PO: o ecrã Leads fica escondido nesta sprint (D03), mas a integração com o site institucional (`POST /api/publico/lead`) continua ativa e a gravar. A reautenticação com a palavra-passe antes da revelação de credenciais (B03) faz parte do MVP e não é afetada pela retirada do MFA nativo (D09). A preview só volta a estar pública com proteção adequada; testes remotos usam um ambiente separado com dados sintéticos (B09).
+
+## 2026-12-14: Supabase Storage para documentos do MVP
+Decisão definitiva do PO: Workers e D1 continuam como núcleo, com autenticação, sessões, autorização e auditoria no Worker. Supabase é usado exclusivamente para objetos documentais, por adaptador substituível (`worker/armazenamento.mjs`). Substitui a escolha de R2 para esta entrega. Homologação usa projeto e bucket privados separados e dados sintéticos; produção e preview não são alteradas. Chave de backend nunca no browser. O acesso pelo segredo do servidor contorna RLS: o Worker verifica a carteira antes de servir cada documento; bucket privado e ausência de políticas públicas recusam acesso direto. Segredos, sessão e cofre são independentes por ambiente. Não contratar plano pago sem autorização.

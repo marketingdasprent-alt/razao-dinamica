@@ -96,7 +96,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/pedidos') return json(200, { pedido: await pedidos.operar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/contactos') return json(200, { contacto: await contactos.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/cofre/registo') return json(200, await cofre.registo(db, sessao));
-  if (url.pathname === '/api/portal-contas' || url.pathname === '/api/portal-contas/desativar') return portal.contas(req, env, url, sessao); // C2: contas do portal geridas pela equipa
+  if (url.pathname === '/api/portal-contas' || url.pathname === '/api/portal-contas/desativar' || url.pathname === '/api/portal-contas/repor') return portal.contas(req, env, url, sessao); // C2: contas do portal geridas pela equipa
   throw new Falha(404, 'Endereço indisponível.');
 }
 
@@ -120,6 +120,7 @@ export default {
     }
     const r = new Response(resposta.body, resposta);
     for (const [k, v] of Object.entries(CABECALHOS)) r.headers.set(k, v);
+    if (env.HOMOLOGACAO === '1') r.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return r;
   },
 };

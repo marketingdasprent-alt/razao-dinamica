@@ -37,7 +37,7 @@
   const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's22-equipa', 's24-relatorios', 's26-integracoes'];
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
-  const OCULTOS_MVP = ['s14-fecho-mensal', 's21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
+  const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
     'navegacao', 'guia-estilo', 'estados', 'index'];
 
   const GRUPOS = {
@@ -45,7 +45,7 @@
     AF: [
       { g: 'Trabalho', flat: true, items: ['meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal', 's19-registo-horas'] },
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
-      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal', 's14-fecho-mensal'] },
+      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's20-rentabilidade'] },
       { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's24-relatorios', 's26-integracoes', 's27-configuracoes'] }
     ],
@@ -53,7 +53,7 @@
     AD: [
       { g: 'Painel', flat: true, items: ['s03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
-      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal', 's14-fecho-mensal'] },
+      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's19-registo-horas', 's20-rentabilidade'] },
       { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
     ]

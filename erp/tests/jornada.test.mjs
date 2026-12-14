@@ -1,8 +1,8 @@
 // B43: jornada principal de homologação ao nível da API, com dados sintéticos e D1 simulada.
-// Passos com rotas que ainda não existem ficam em test.todo com o contrato de docs/MVP_BACKLOG.md.
+// Integração dos percursos obrigatórios com armazenamento em memória e dois clientes sintéticos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, pedido, falha } from './_helpers.mjs';
+import { ambiente, pedido, falha, origem } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 
 const PW = 'Palavra-Segura-123';
@@ -11,6 +11,9 @@ const prazoTarefa = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 1
 
 test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre e conclusão', async (t) => {
   const { env, ids, ck, mk } = await ambiente();
+  const ficheiros = new Map();
+  env.DOCS = { put: async (k, v) => ficheiros.set(k, v), get: async (k) => ficheiros.has(k) ? { body: ficheiros.get(k) } : null, delete: async (k) => ficheiros.delete(k) };
+  const outro = await mk({ name: 'Outro Cliente Sintético, Lda', nif: '503504564', cc: ids.cc2, tc: ids.tc2 });
   const get = async (c, k) => (await tratar(pedido('GET', c, null, ck[k]), env)).json();
   const post = async (c, b, k) => (await tratar(pedido('POST', c, b, ck[k]), env)).json();
   const cliente = await mk({ name: 'Cliente Sintético Jornada, Lda' });
@@ -60,9 +63,70 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     assert.ok((await get('/api/arranque', 'tc1')).tarefas.some((x) => x.id === tarefa.id));
   });
 
+  await t.test('6. cronómetro da tarefa persiste no servidor', async () => {
+    const { cronometro } = await post('/api/cronometro', { acao: 'iniciar', task: s.tarefa.id, activity: 'IVA' }, 'tc1');
+    assert.equal(cronometro.task, s.tarefa.id); assert.equal(cronometro.client, cliente.id);
+    assert.equal((await get('/api/cronometro', 'tc1')).cronometro.registo, cronometro.registo);
+    s.inicio = Date.now();
+  });
+
   await t.test('7. documentação em falta: obrigação passa a "Aguardar docs"', async () => {
     const e = await mudar('ad', 'af');
     assert.equal(e.from, 'pe'); assert.equal(e.st, 'ad');
+  });
+
+  await t.test('8. pedido de documentos fica ligado à obrigação em espera', async () => {
+    const ob = await env.DB.prepare('SELECT id FROM obrigacoes WHERE cliente = ? AND ano = ? AND mes = ? AND def = ?').bind(cliente.id, Y, M, 'efat').first();
+    assert.ok(ob);
+    s.pedido = (await post('/api/pedidos', { acao: 'criar', cliente: cliente.id, obrigacao: ob.id, titulo: 'Documentos para e-fatura', prazo: prazoTarefa }, 'cc1')).pedido;
+    assert.equal(s.pedido.estado, 'aberto'); assert.equal(s.pedido.obrigacao, ob.id); assert.equal((await celula('cc1')).st, 'ad');
+    assert.ok((await get('/api/arranque', 'cc1')).pedidos.some(p => p.id === s.pedido.id && p.obrigacao === ob.id));
+    s.pedidoOutro = (await post('/api/pedidos', { acao: 'criar', cliente: outro.id, titulo: 'Faturas de outra empresa', prazo: prazoTarefa }, 'cc2')).pedido;
+  });
+
+  await t.test('9. comunicação associada ao pedido aparece na ficha', async () => {
+    const { contacto } = await post('/api/contactos', { acao: 'criar', cliente: cliente.id, canal: 'telefone', tipo: 'contacto', assunto: 'Solicitar documentos', nota: 'Contacto sintético', pedido: s.pedido.id }, 'cc1');
+    assert.equal(contacto.pedido, s.pedido.id);
+    assert.ok((await get('/api/arranque', 'cc1')).contactos.some(c => c.id === contacto.id && c.cliente === cliente.id));
+    assert.ok(!(await get('/api/arranque', 'cc2')).contactos.some(c => c.id === contacto.id));
+  });
+
+  await t.test('10. cliente entra no portal com sessão própria', async () => {
+    const { palavra } = await post('/api/portal-contas', { cliente: cliente.id, email: 'cliente-jornada@exemplo.test', nome: 'Cliente de Ensaio' }, 'cc1');
+    const entrada = await tratar(pedido('POST', '/api/portal/entrar', { email: 'cliente-jornada@exemplo.test', palavra }), env);
+    assert.equal(entrada.status, 200); assert.match(entrada.headers.get('set-cookie'), /^rd_portal=/);
+    s.portal = entrada.headers.get('set-cookie').split(';')[0];
+    assert.equal(await falha(tratar(pedido('GET', '/api/arranque', null, s.portal), env)), 401);
+    assert.equal(await falha(tratar(pedido('GET', '/api/portal/resumo', null, ck.cc1), env)), 401);
+    assert.equal((await tratar(pedido('POST', '/api/portal/palavra', { atual: palavra, nova: 'Nova-Palavra-Sintetica-42' }, s.portal), env)).status, 200);
+  });
+
+  await t.test('11. portal mostra apenas pedidos do próprio cliente', async () => {
+    const resumo = await (await tratar(pedido('GET', '/api/portal/resumo', null, s.portal), env)).json();
+    assert.deepEqual(resumo.pedidos.map(p => p.id), [s.pedido.id]);
+    assert.ok(!JSON.stringify(resumo).includes(s.pedidoOutro.id));
+  });
+
+  await t.test('12. entrega do portal associa documento e marca pedido recebido', async () => {
+    const enviar = (id) => tratar(new Request(origem + '/api/portal/entregar', { method: 'POST', headers: { origin: origem, cookie: s.portal, 'content-type': 'application/octet-stream', 'x-pedido': id, 'x-nome': 'documento.pdf' }, body: new TextEncoder().encode('%PDF-1.7 documento sintético') }), env);
+    assert.equal(await falha(enviar(s.pedidoOutro.id)), 404);
+    const resultado = await (await enviar(s.pedido.id)).json();
+    assert.equal(resultado.pedido.estado, 'recebido'); assert.equal(ficheiros.size, 1);
+    assert.equal(resultado.pedido.documentos[0].documento, resultado.documento.id);
+    assert.equal(resultado.pedido.documentos[0].origem, 'portal');
+    s.pedido = resultado.pedido;
+  });
+
+  await t.test('13. contabilista valida o documento recebido', async () => {
+    s.pedido = (await post('/api/pedidos', { acao: 'estado', id: s.pedido.id, estado: 'validado', versao: s.pedido.versao }, 'cc1')).pedido;
+    assert.equal(s.pedido.estado, 'validado');
+  });
+
+  await t.test('14. pedido validado deixa de estar entre pendências abertas', async () => {
+    const { pedidos } = await get('/api/arranque', 'af');
+    assert.equal(pedidos.find(p => p.id === s.pedido.id).estado, 'validado');
+    assert.ok(!pedidos.filter(p => p.estado === 'aberto').some(p => p.id === s.pedido.id));
+    assert.ok(pedidos.filter(p => p.estado === 'aberto').some(p => p.id === s.pedidoOutro.id));
   });
 
   await t.test('15. cofre: credencial guardada e revelada pelo Administrativo, com auditoria', async () => {
@@ -91,10 +155,28 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     assert.equal(e.evid, 'AT-COMPROVATIVO-SINTETICO-001');
   });
 
+  await t.test('18. finalizar cronómetro grava duração da tarefa calculada pelo servidor', async () => {
+    const agora = Date.now;
+    try {
+      Date.now = () => s.inicio + 120000;
+      const fim = await post('/api/cronometro', { acao: 'finalizar' }, 'tc1');
+      assert.equal(fim.cronometro, null); assert.equal(fim.registo.task, s.tarefa.id);
+      assert.equal(fim.registo.client, cliente.id); assert.ok(fim.registo.seconds >= 120);
+      s.segundos = fim.registo.seconds;
+    } finally { Date.now = agora; }
+  });
+
   await t.test('19. conclui a tarefa e a obrigação', async () => {
     const { tarefa } = await post('/api/tarefas', { acao: 'concluir', id: s.tarefa.id, versao: s.tarefa.versao }, 'af');
     assert.equal(tarefa.col, 'Concluída');
     assert.equal((await mudar('ok', 'af')).st, 'ok');
+  });
+
+  await t.test('20b. totais de tarefa e cliente refletem as horas finalizadas', async () => {
+    assert.equal((await get('/api/horas/totais?tarefa=' + encodeURIComponent(s.tarefa.id), 'cc1')).segundos, s.segundos);
+    assert.equal((await get('/api/horas/totais?cliente=' + encodeURIComponent(cliente.id), 'cc1')).segundos, s.segundos);
+    assert.equal(await falha(tratar(pedido('GET', '/api/horas/totais?cliente=' + encodeURIComponent(cliente.id), null, ck.cc2), env)), 404);
+    assert.equal((await get('/api/arranque', 'cc1')).tarefas.find(x => x.id === s.tarefa.id).seconds, s.segundos);
   });
 
   await t.test('20. painel e ficha refletem os estados finais', async () => {
@@ -106,15 +188,3 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     assert.equal(n, 6, 'histórico só de inserção com as seis transições');
   });
 });
-
-// Passos que dependem de rotas futuras (contratos em docs/MVP_BACKLOG.md). O Maestro ativa-os na integração.
-test.todo('6. cronómetro: POST /api/cronometro {acao:"iniciar", tarefa} cria o ativo do colaborador; GET /api/cronometro devolve-o (Agente A)');
-test.todo('8. pedido de documentos: POST /api/pedidos {acao:"criar", cliente, obrigacao, titulo, prazo} com estado "aberto"; obrigação em "ad" mostra o pedido ligado (Agente B)');
-test.todo('9. comunicação: POST /api/contactos {acao:"criar", cliente, canal, assunto, nota, tipo} aparece na lista do cliente em /api/arranque (Agente B)');
-test.todo('10. cliente entra no portal: sessão com cookie rd_portal separado, só em /api/portal/* (Agente C2)');
-test.todo('11. portal: cliente consulta o pedido aberto; cliente A não vê nada do cliente B (Agente C2)');
-test.todo('12. portal: entrega do documento grava via documentos.carregar com pedido e passa o pedido a "recebido" (Agentes C2 e B)');
-test.todo('13. contabilista valida: POST /api/pedidos {acao:"estado", estado:"validado"} (Agente B)');
-test.todo('14. pendência atualizada: o painel deixa de contar o pedido em "aberto" (Agentes B e A)');
-test.todo('18. finaliza sessão de tempo: POST /api/cronometro {acao:"finalizar"} grava em horas com tarefa; duração calculada no servidor (Agente A)');
-test.todo('20b. horas: GET /api/horas/totais?tarefa= e ?cliente= refletem a sessão finalizada na ficha (Agentes A e B)');

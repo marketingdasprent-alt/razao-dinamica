@@ -3,6 +3,7 @@ import { Falha, aleatorio, hex } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { classificar } from './documentos-nome.mjs';
+import { armazenamento } from './armazenamento.mjs';
 
 export const ESCRITA = ['SG', 'AD', 'AF', 'CC', 'TC']; // o auditor (AU) só consulta
 export const MAXIMO = 15 * 1024 * 1024;
@@ -35,7 +36,7 @@ export async function classificarNomes(db, sessao, nomes) {
 
 // Sem o binding R2 (conta sem R2 ativo) falha cedo e com mensagem clara.
 export function semArmazenamento(env) {
-  if (!env.DOCS) throw new Falha(503, 'Armazenamento de documentos indisponível.');
+  armazenamento(env);
 }
 export const decodificarNome = (v) => { try { return decodeURIComponent(v || ''); } catch { return ''; } };
 
@@ -61,12 +62,12 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
   if (repetido) throw new Falha(409, 'Este ficheiro já foi carregado para o cliente.');
   const id = 'd_' + aleatorio(10);
   const chave = `${r.cliente}/${r.ano}/${id}.${f.ext}`;
-  await env.DOCS.put(chave, f.bytes, { httpMetadata: { contentType: f.formato[0] } });
+  await armazenamento(env).put(chave, f.bytes, { httpMetadata: { contentType: f.formato[0] } });
   const inserir = db.prepare(`INSERT INTO documentos (id,cliente,nome,tipo,pasta,mes,trimestre,ano,tamanho,mime,sha256,chave,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .bind(id, r.cliente, f.nome, r.rotulo, r.pasta, r.mes, r.trimestre, r.ano, f.bytes.length, f.formato[0], sha, chave, criadoPor, Date.now());
   try {
     if (junto) await db.batch([inserir, ...junto(id)]); else await inserir.run();
-  } catch (e) { await env.DOCS.delete(chave); throw e; } // sem registo, o ficheiro não fica órfão
+  } catch (e) { await armazenamento(env).delete(chave); throw e; } // sem registo, o ficheiro não fica órfão
   return id;
 }
 
@@ -93,7 +94,7 @@ export async function descarregar(db, env, sessao, id) {
   const d = await db.prepare('SELECT d.*, c.cc, c.tc FROM documentos d JOIN clientes c ON c.id = d.cliente WHERE d.id = ?').bind(String(id || '')).first();
   if (!d || !podeLer(sessao.perfil, sessao.id, d)) throw new Falha(404, 'Documento indisponível.');
   semArmazenamento(env);
-  const obj = await env.DOCS.get(d.chave);
+  const obj = await armazenamento(env).get(d.chave);
   if (!obj) throw new Falha(404, 'Ficheiro indisponível.');
   await auditar(db, sessao.id, 'documento.descarregado', 'documento', d.id);
   // Sempre como anexo: o navegador não executa o conteúdo na origem da aplicação.

@@ -60,4 +60,23 @@ Levantamento do Agente D em 2026-12-14 no ensaio local (`node scripts/ensaio-ux.
 | 19 | Concluir tarefa e obrigação | Por testar |
 | 20 | Painel e ficha refletem estados e horas | Por testar |
 
-Cobertura automática ao nível da API: `tests/jornada.test.mjs` (passos 1 a 5, 7, 15, 16, 17, 19 e 20 sem horas; restantes em `test.todo` à espera das rotas de A, B e C2).
+Cobertura automática ao nível da API: `tests/jornada.test.mjs` cobre a jornada completa com armazenamento em memória. Os passos acima continuam por validar no ambiente remoto e no navegador.
+
+## Classificação dos dez testes integrados (2026-12-14)
+
+Os dez percursos abaixo são requisitos do MVP, conforme B10, B11, B16, B21 e B43. A existência de testes separados não substitui a jornada integrada. Os dez foram implementados e passaram em `tests/jornada.test.mjs` com armazenamento em memória.
+
+| Passo | Requisito MVP | Validação pendente |
+|---|---|---|
+| 6 | Iniciar e consultar cronómetro | Jornada integrada |
+| 8 | Criar pedido ligado à obrigação | Jornada integrada |
+| 9 | Registar comunicação na ficha | Jornada integrada |
+| 10 | Sessão própria do portal | Jornada integrada |
+| 11 | Consultar pedido e isolar clientes | Jornada integrada |
+| 12 | Entregar e associar documento | Jornada integrada e fornecedor real |
+| 13 | Validar pedido | Jornada integrada |
+| 14 | Atualizar pendência no painel | Jornada integrada e navegador |
+| 18 | Finalizar cronómetro no servidor | Jornada integrada |
+| 20b | Refletir totais de horas | Jornada integrada e ficha |
+
+Cobertura adicional de carga, formatos e combinações de navegador é melhoria posterior; não substitui os critérios acima.

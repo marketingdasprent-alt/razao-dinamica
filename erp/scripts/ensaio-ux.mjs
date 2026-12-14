@@ -6,8 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { d1 } from '../tests/_helpers.mjs';
-import { tratar } from '../worker/index.mjs';
+import { tratar, MODULOS_OCULTOS } from '../worker/index.mjs';
 import { criarUtilizador } from '../worker/auth.mjs';
+import { aleatorio, derivar, ITERACOES } from '../worker/util.mjs';
 
 const arg = (k, v) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || v;
 const PORTA = Number(arg('porta', 8791)); const VAZIO = process.argv.includes('--vazio');
@@ -43,6 +44,10 @@ if (!VAZIO) {
     const { cliente } = await json('POST', '/api/clientes', { cliente: { name, nif: nif(1000 + i * 37), type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.administrador, tc, workers: i % 2 ? 0 : 3, contab: 'Organizada', tags: [] } }, ck.administrador);
     cli.push(cliente);
   }
+  // Conta de portal descartável para o ensaio visual local.
+  const salPortal = aleatorio(16);
+  await env.DB.prepare('INSERT INTO portal_utilizadores (id,cliente,email,nome,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,0,?)')
+    .bind('pu_ensaio', cli[0].id, 'portal@ensaio.test', 'Cliente Ensaio', salPortal, await derivar(PALAVRA, salPortal, env.PEPPER), ITERACOES, Date.now()).run();
   // Estados variados no período de referência (mês anterior): execução, revisão, pronta, bloqueada, a aguardar documentos.
   const hoje = new Date(); const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); const y = ref.getFullYear(), m = ref.getMonth();
   const per = await json('GET', `/api/periodo?y=${y}&m=${m}`, null, ck.administrador);
@@ -64,13 +69,15 @@ if (!VAZIO) {
   for (const [c, title, d, quem] of tarefas) {
     await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[c].id, title, owner: ids[quem], due: emDias(d), priority: 'Normal' }, ck.administrador);
   }
-  // Leads fictícios: dois pelo formulário público (sem sessão) e dois registados pela equipa, em estados diferentes.
+  // Leads são semeados só quando o módulo está ativo.
+  if (!MODULOS_OCULTOS.has('leads')) {
   for (const [nome, email, servico] of [['Marta Ensaio', 'marta@ensaio.test', 'Contabilidade'], ['Rui Teste', 'rui@ensaio.test', 'IRS']]) {
     await chamar('POST', '/api/publico/lead', { nome, email, servico, telefone: '912 000 000', mensagem: 'Pedido de proposta (ensaio).', consentimento: true, origem: 'home', device_type: 'mobile' });
   }
   for (const [nome, empresa, estado] of [['Sofia Exemplo', 'Exemplo Gama, Lda', 'Qualificado'], ['Paulo Fictício', 'Fictícia Delta, SA', 'Proposta enviada']]) {
     const { lead } = await json('POST', '/api/leads', { acao: 'criar', lead: { nome, empresa, email: nome.split(' ')[0].toLowerCase() + '@ensaio.test', servico: 'Contabilidade organizada' } }, ck.administrativo);
     await json('POST', '/api/leads', { acao: 'estado', id: lead.id, versao: lead.versao, estado }, ck.administrativo);
+  }
   }
 }
 

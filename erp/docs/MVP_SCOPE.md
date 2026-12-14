@@ -65,14 +65,14 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 
 | # | Módulo | Estado | Entregas integradas | Pendente | Bloqueio |
 |---|---|---|---|---|---|
-| 1 | Painel operacional | Em correção | D: estado de erro do arranque | A: pendências de documentos e acessos a expirar (B21) | Nenhum |
-| 2 | Carteira e ficha | Em correção | D: módulos fora do âmbito escondidos | B: ficha como núcleo (B23), exportar CSV | Nenhum |
-| 3 | Obrigações fiscais | Implementado | Diagnóstico | A: ligação a tarefas e pedidos (B20, B22), tabela para o CC (B15) | Uso operacional só depois da validação fiscal (D07) |
-| 4 | Tarefas e horas | Implementado | Nenhuma ainda | Integração do branch do Agente A (B13, B16, B22) | Nenhum |
-| 5 | Documentação | Em correção | Nenhuma ainda | B: pedidos reais (B10) | R2 por ativar na conta (produção) |
-| 6 | Cofre de acessos | Em correção | Nenhuma ainda | C1: reautenticação (B03), alertas, perfis | S0 e S2 para dados reais |
-| 7 | Comunicação | Em correção | Migration 0014 | B: aba Comunicação (B11) | Nenhum |
-| 8 | Portal do cliente | Em testes | C2 (`1b1d4a0`): migration 0016, `worker/portal.mjs`, cookie `rd_portal`, login, troca de palavra temporária, S28 a S30 reais, S31 e S32 fechados, contas do portal por API, 7 testes de isolamento | Trocar `entregar()` por `pedidos.receberDocumento` (B); ecrã da equipa para contas do portal fora do âmbito; repor palavra do portal não existe | Nenhum |
+| 1 | Painel operacional | Em testes | A e D integrados | Validar pendências e estados no navegador | Nenhum identificado |
+| 2 | Carteira e ficha | Em testes | B e D integrados | Contas do portal e jornada na ficha | Interface de contas por concluir |
+| 3 | Obrigações fiscais | Em testes | A integrado | Validar ligações e regras | Validação fiscal pelo CC |
+| 4 | Tarefas e horas | Em testes | A integrado | Jornada e totais na ficha | Nenhum identificado |
+| 5 | Documentação | Em testes | B e C2 integrados; adaptador Supabase local | Validar armazenamento privado e percurso completo | Projeto e plano Supabase por verificar |
+| 6 | Cofre de acessos | Em testes | C1 integrado | Validar jornada e chave isolada | Sem configuração remota de homologação |
+| 7 | Comunicação | Em testes | B integrado | Validar jornada na ficha | Nenhum identificado |
+| 8 | Portal do cliente | Em testes | C2 integrado e receção partilhada com B | Gestão de contas, reposição, navegador e dados sintéticos | Storage e ambiente remoto por concluir |
 
-Check após C2: 129 testes, 119 aprovados, 0 falhas, 10 por ativar, build ok.
+Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar.
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

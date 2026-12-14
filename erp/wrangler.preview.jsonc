@@ -3,7 +3,9 @@
   "name": "rd-erp-preview",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true,
+  // Fora do ar (D01, 2026-12-14): reativar só nos períodos de teste combinados com o Luiz.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   // Ficheiros dos documentos dos clientes (worker/documentos.mjs).
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-preview-docs" }],

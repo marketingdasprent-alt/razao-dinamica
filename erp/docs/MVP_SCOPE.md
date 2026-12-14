@@ -33,7 +33,7 @@ Leads (S21 e `POST /api/publico/lead`), Contratos (S15), Honorários (S16), Regi
 
 | Id | Sev. | Achado | Evidência |
 |---|---|---|---|
-| S0 | Risco aceite | Dados reais (40 clientes, 105 credenciais) na pré-visualização `rd-erp-preview`, usada só pelo Luiz para testes. Reavaliar antes de dar contas a outras pessoas. | DECISIONS 2026-12-14 "RD-MVP-01 sem MFA" |
+| S0 | P0 aberto | Dados reais (40 clientes, 105 credenciais) na pré-visualização `rd-erp-preview`, usada só pelo Luiz para testes. Proteção externa (Cloudflare Access) adiada pelo PO: S0 fica aberto até Access validado em workers.dev, URLs de versão e endpoints diretos; entretanto a preview está fora do ar. | DECISIONS 2026-12-14 "RD-MVP-01 sem MFA" |
 | S1 | P1 | Sem reautenticação para revelar: uma palavra-passe roubada de um AF ou SG revela as 106 credenciais em menos de uma hora (teto 300/h). O 2.º fator saiu do âmbito inicial por decisão do Luiz (risco aceite). | `worker/cofre.mjs:9`, DECISIONS "MFA retirado" |
 | S2 | P0 | Chave do cofre (`CHAVE_COFRE`) e dados na mesma conta Cloudflare; cópia em `.local/preview.chave` no portátil; conta ligada é `marketing.dasprent`, talvez não a do gabinete. | `docs/CONTEXTO.md`, `docs/PRODUCAO.md` |
 | S3 | P1 | Não há desativar utilizador, repor palavra-passe nem terminar sessões de outro utilizador pela aplicação (só criar). Saída de um colaborador exige SQL manual. | `worker/index.mjs`, sem `SET ativo` em `worker/` |
@@ -50,3 +50,9 @@ Produção `rd-erp`: vazia, sem deploy, migrations só até 0006. R2 por ativar.
 ## Fase 0: pré-visualização (2026-12-14)
 [Facto verificado] Auditoria da D1 `rd-erp-preview` (só leitura): 5 eventos no total; 1 login com sucesso e 1 falhado (`socio.preview@exemplo.invalid`, 11/12 17:08 a 17:09 UTC), 0 revelações, 0 consultas ao cofre; 8 utilizadores, só 1 alguma vez entrou; 0 sessões ativas. Sem indícios de acesso indevido. Logs do Worker não estão ativos (`observability` ausente em `wrangler.preview.jsonc`), por isso não há registo por pedido HTTP antes de hoje.
 [Facto verificado] Sem proteção: `/` e o URL de versão `5f3ed400-rd-erp-preview…workers.dev` respondem 200; a API sem sessão responde 401.
+Limitação: não foram encontrados indícios de acesso indevido nos registos disponíveis (tabela `auditoria`), mas a ausência de logs HTTP históricos limita esta conclusão (tentativas com emails inexistentes e pedidos a ficheiros estáticos não ficam registados).
+
+[Facto verificado] 2026-12-14, com autorização do PO:
+- 7 contas provisórias nunca usadas (1 CC, 6 TC) desativadas (`ativo = 0`, reversível), sem sessões a revogar; 7 eventos `utilizador.desativado` na auditoria. Conta de testes do Luiz (SG) ativa. 40 clientes, 105 acessos e 105 credenciais intactos.
+- Exposição pública desligada sem publicar código novo (`wrangler triggers deploy` com `workers_dev: false` e `preview_urls: false`). Versão ativa continua `5f3ed400` de 11/12. `curl` a `/`, `/api/auth/eu`, `/api/publico/lead` e aos URLs das versões `5f3ed400` e `d4c5e059`: todos 404. Para um período de teste: pôr `workers_dev: true` e repetir o comando; voltar a desligar no fim.
+- Palavras-passe temporárias só em `erp/.local/preview-equipa.csv`, ignorado pelo git (`erp/.gitignore:2`) e ausente do histórico; ficaram inúteis com as contas desativadas. Reativar uma conta exige nova palavra temporária (B04).

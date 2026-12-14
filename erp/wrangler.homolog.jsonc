@@ -10,6 +10,6 @@
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-homolog-docs" }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "rd-erp-homolog", "database_id": "POR-CRIAR", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "rd-erp-homolog", "database_id": "9487bafb-979a-465e-b51e-abbe9cb1db18", "migrations_dir": "migrations" }
   ]
 }

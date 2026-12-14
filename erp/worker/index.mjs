@@ -30,7 +30,10 @@ export async function tratar(req, env) {
   const url = new URL(req.url); const https = url.protocol === 'https:';
   if (!url.pathname.startsWith('/api/')) return null;
   // Formulário do site: outra origem, sem sessão; regras próprias em leads.publico.
-  if (url.pathname === '/api/publico/lead') return leads.publico(req, env, url);
+  if (url.pathname === '/api/publico/lead') {
+    if (env.HOMOLOGACAO === '1') throw new Falha(404, 'Endereço indisponível.');
+    return leads.publico(req, env, url);
+  }
   // CSRF: pedidos que alteram dados só da própria origem (e cookie SameSite=Strict).
   if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Falha(403, 'Pedido de origem inválida.');
   // Portal do cliente (C2): sessão própria (cookie rd_portal); nunca usa a sessão da equipa.

@@ -115,3 +115,20 @@ test('auditoria de criar, estado e ligar', async () => {
   assert.ok(results.every((r) => r.utilizador === ids.cc1));
   assert.equal(JSON.parse(results[1].detalhe).para, 'cancelado');
 });
+
+
+test('receção concorrente: fechar pedido durante upload faz rollback e remove o ficheiro', async () => {
+  const { env, okOp, cA } = await preparar();
+  let p = await okOp('cc1', { acao: 'criar', cliente: cA.id, titulo: 'Documentos', prazo });
+  p = await okOp('cc1', { acao: 'estado', id: p.id, estado: 'recebido', versao: p.versao });
+  const ficheiros = new Map();
+  env.DOCS = {
+    put: async (k, v) => { ficheiros.set(k, v); await okOp('cc1', { acao: 'estado', id: p.id, estado: 'validado', versao: p.versao }); },
+    delete: async (k) => ficheiros.delete(k),
+  };
+  assert.equal(await falha(receberDocumento(env.DB, env, { cliente: cA.id, pedido: p.id, nome: 'teste.pdf', corpo: PDF('concorrente'), origem: 'portal', autor: 'pu_teste' })), 409);
+  assert.equal(ficheiros.size, 0);
+  assert.equal((await env.DB.prepare('SELECT estado FROM pedidos WHERE id = ?').bind(p.id).first()).estado, 'validado');
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM pedido_documentos WHERE pedido = ?').bind(p.id).first()).n, 0);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM documentos WHERE cliente = ?').bind(cA.id).first()).n, 0);
+});

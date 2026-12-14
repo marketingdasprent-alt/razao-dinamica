@@ -67,7 +67,10 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
     .bind(id, r.cliente, f.nome, r.rotulo, r.pasta, r.mes, r.trimestre, r.ano, f.bytes.length, f.formato[0], sha, chave, criadoPor, Date.now());
   try {
     if (junto) await db.batch([inserir, ...junto(id)]); else await inserir.run();
-  } catch (e) { await armazenamento(env).delete(chave); throw e; } // sem registo, o ficheiro não fica órfão
+  } catch (e) {
+    try { await armazenamento(env).delete(chave); } catch { console.error('Falha na limpeza de documento após erro na base de dados.', id); }
+    throw e;
+  }
   return id;
 }
 

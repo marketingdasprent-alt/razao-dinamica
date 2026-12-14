@@ -11,7 +11,7 @@ export function armazenamento(env) {
     const caminho = (chave) => chave.split('/').map(encodeURIComponent).join('/');
     const headers = () => ({ apikey: env.SUPABASE_STORAGE_KEY, ...(env.SUPABASE_STORAGE_KEY.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${env.SUPABASE_STORAGE_KEY}` }) });
     const pedir = async (url, opcoes) => {
-      let r; try { r = await fetch(url, opcoes); } catch { throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
+      let r; try { r = await fetch(url, { ...opcoes, redirect: 'error' }); } catch { throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
       if (!r.ok && r.status !== 404) throw new Falha(503, 'Armazenamento de documentos indisponível.');
       return r;
     };

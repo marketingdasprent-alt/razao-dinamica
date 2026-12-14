@@ -114,8 +114,8 @@ Estado: em preparação. D1 própria declarada em `wrangler.homolog.jsonc`; conf
 
 ### Painel Supabase
 1. Na organização escolhida, confirmar o plano e a previsão de custo antes de criar recursos. Se houver custo adicional, parar e pedir autorização.
-2. Criar projeto dedicado `rd-erp-homolog`, região da União Europeia, com palavra-passe de base de dados nova. Não usar o projeto de outro sistema. Guardar a palavra-passe no gestor de senhas; não enviar no chat.
-3. Em **Storage**, criar bucket `rd-erp-homolog` como **Private**, nunca público. Definir limite por ficheiro de 15 MB, se disponível; garantir que o limite global é pelo menos 15 MB. Não criar políticas de acesso para `anon` ou `authenticated`.
+2. Usar projeto dedicado `RD-ERP`, região da União Europeia, com palavra-passe de base de dados nova. Não usar o projeto de outro sistema. Guardar a palavra-passe no gestor de senhas; não enviar no chat.
+3. Em **Storage**, criar bucket `rd-erp-homolog-docs` como **Private**, nunca público. Definir limite por ficheiro de 15 MB, se disponível; garantir que o limite global é pelo menos 15 MB. Não criar políticas de acesso para `anon` ou `authenticated`.
 4. Copiar apenas o **Project URL** ou **Project ID** para informar o operador de integração. Em **Project Settings > API Keys**, ter disponível a chave secreta de backend do projeto dedicado. Não publicar nem enviar a chave no chat; instalá-la como segredo no Worker de homologação.
 5. Não alterar o limite de gastos nem subscrever plano pago. Acesso à Storage API é apenas pelo Worker: o segredo de servidor contorna RLS, pelo que a autorização por cliente no Worker e o isolamento do projeto são obrigatórios. As descargas passam pelo Worker autenticado, sem URLs públicas ou assinadas.
 

@@ -13,6 +13,7 @@ test('adaptador privado encaminha gravação, leitura e limpeza ao bucket config
     assert.deepEqual(chamadas.map(x => x.method || 'GET'), ['POST', 'GET', 'DELETE']);
     assert.match(chamadas[1].url, /object\/authenticated\/homolog\/cliente\/2026\/a.pdf$/);
     assert.equal(chamadas[0].headers.Authorization, undefined);
+    assert.ok(chamadas.every(x => x.redirect === 'error'));
     assert.deepEqual(JSON.parse(chamadas[2].body), { prefixes: ['cliente/2026/a.pdf'] });
   } finally { globalThis.fetch = original; }
 });

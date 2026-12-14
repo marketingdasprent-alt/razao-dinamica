@@ -2,16 +2,16 @@
 // Uso: definir HOMOLOG_PEPPER e HOMOLOG_CHAVE_COFRE no processo; gravar stdout em UTF-8.
 // As palavras-passe das contas de ensaio vão para .local/homolog-contas.txt (fora do git).
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { receberDocumento } from '../worker/pedidos.mjs';
 import { tratar } from '../worker/index.mjs';
 import { criarUtilizador } from '../worker/auth.mjs';
 
 const arg = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || '';
 const PEPPER = process.env.HOMOLOG_PEPPER || arg('pepper'); const CHAVE = process.env.HOMOLOG_CHAVE_COFRE || arg('chave');
 const destino = arg('out') ? resolve(arg('out')) : fileURLToPath(new URL('../.local/', import.meta.url));
+if (['homolog-contas.txt', 'homolog-documentos.json'].some((nome) => existsSync(join(destino, nome)))) { console.error('Destino já contém uma semente gerada; use outro diretório vazio.'); process.exit(1); }
 if (!PEPPER || !/^[0-9a-f]{64}$/i.test(CHAVE)) { console.error('Defina HOMOLOG_PEPPER e HOMOLOG_CHAVE_COFRE (64 hex), os mesmos segredos do Worker de homologação.'); process.exit(1); }
 
 const s = new DatabaseSync(':memory:'); s.exec('PRAGMA foreign_keys = ON');
@@ -24,9 +24,7 @@ const ops = (sql, a) => ({
 });
 const DB = { prepare: (sql) => ({ ...ops(sql, []), bind: (...a) => ({ ...ops(sql, a), _sql: sql, _a: a }) }),
   batch: async (l) => { s.exec('BEGIN'); try { for (const x of l) s.prepare(x._sql).run(...x._a); s.exec('COMMIT'); } catch (e) { s.exec('ROLLBACK'); throw e; } } };
-const objetos = new Map();
-const DOCS = { put: async (chave, bytes, o) => objetos.set(chave, { chave, mime: o.httpMetadata.contentType, base64: Buffer.from(bytes).toString('base64') }), get: async (chave) => objetos.has(chave) ? { body: Buffer.from(objetos.get(chave).base64, 'base64') } : null, delete: async (chave) => objetos.delete(chave) };
-const env = { DB, PEPPER, CHAVE_COFRE: CHAVE, DOCS };
+const env = { DB, PEPPER, CHAVE_COFRE: CHAVE };
 const ORIGEM = 'https://homolog.invalid';
 const chamar = async (m, c, b, ck) => (await tratar(new Request(ORIGEM + c, { method: m, headers: { origin: ORIGEM, 'content-type': 'application/json', ...(ck ? { cookie: ck } : {}) }, body: b ? JSON.stringify(b) : undefined }), env));
 const json = async (...a) => { const r = await chamar(...a); const dados = await r.json(); if (!r.ok) throw new Error(`Falhou ${a[0]} ${a[1]}: ${r.status} ${dados.erro || ''}`); return dados; };
@@ -74,17 +72,24 @@ for (const [i, nome] of [[0, 'Contacto Padaria Ensaio'], [1, 'Contacto Oficina T
   const conta = await json('POST', '/api/portal-contas', { cliente: cli[i].id, email, nome }, ck);
   senhas.push(`${email}\tPORTAL\t${conta.palavra}`);
 }
-// O manifesto contém apenas objetos fictícios. Deve ser carregado no bucket privado antes do SQL.
-await receberDocumento(DB, env, { cliente: cli[0].id, pedido: pedidos[1].id, nome: 'faturas-sinteticas.csv', corpo: new TextEncoder().encode('referencia,valor\nENSAIO-001,12.34\n'), origem: 'equipa', autor: ids.administrador });
+// O documento só é registado depois de enviado pela API autenticada para o bucket.
+const documentos = [{ pedido: pedidos[1].id, nome: 'faturas-sinteticas.csv', base64: Buffer.from('referencia,valor\nENSAIO-001,12.34\n').toString('base64') }];
 
 // Exporta só dados de negócio: sem sessões, sem auditoria da semente, sem tabelas internas.
 const fora = new Set(['sessoes', 'portal_sessoes', 'auditoria', 'd1_migrations', 'sqlite_sequence', '_cf_KV']);
 const q = (v) => (v === null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : "'" + String(v).replaceAll("'", "''") + "'");
-const tabelas = s.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid").all().map((r) => r.name).filter((n) => !fora.has(n) && !n.startsWith('sqlite_'));
-const linhas = ['-- Semente sintética de homologação gerada por scripts/semente-homolog.mjs. Nenhum dado real.', 'PRAGMA defer_foreign_keys = ON;'];
+const candidatas = s.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid").all().map((r) => r.name).filter((n) => !fora.has(n) && !n.startsWith('sqlite_'));
+// A D1 aplica as chaves estrangeiras imediatamente, por isso as tabelas-pai vêm primeiro.
+const tabelas = []; const pendentes = new Set(candidatas);
+while (pendentes.size) {
+  const prontas = [...pendentes].filter((t) => s.prepare(`PRAGMA foreign_key_list("${t}")`).all().every((fk) => fk.table === t || !pendentes.has(fk.table)));
+  if (!prontas.length) throw new Error('Dependências circulares entre tabelas impedem a exportação segura.');
+  for (const t of prontas) { tabelas.push(t); pendentes.delete(t); }
+}
+const linhas = ['-- Semente sintética de homologação gerada por scripts/semente-homolog.mjs. Nenhum dado real.'];
 for (const t of tabelas) for (const r of s.prepare(`SELECT * FROM "${t}"`).all()) linhas.push(`INSERT OR IGNORE INTO "${t}" (${Object.keys(r).map((k) => `"${k}"`).join(',')}) VALUES (${Object.values(r).map(q).join(',')});`);
-process.stdout.write(linhas.join('\n') + '\n');
 mkdirSync(destino, { recursive: true });
-writeFileSync(join(destino, 'homolog-contas.txt'), senhas.join('\n') + '\n', { mode: 0o600 });
-writeFileSync(join(destino, 'homolog-objetos.json'), JSON.stringify([...objetos.values()], null, 2) + '\n', { mode: 0o600 });
-console.error(`Semente: ${cli.length} clientes, ${contas.length} contas de equipa, 2 contas de portal e ${objetos.size} objetos sintéticos. Migrations incluídas até ${migr.at(-1)}.`);
+writeFileSync(join(destino, 'homolog-contas.txt'), senhas.join('\n') + '\n', { mode: 0o600, flag: 'wx' });
+writeFileSync(join(destino, 'homolog-documentos.json'), JSON.stringify(documentos, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+process.stdout.write(linhas.join('\n') + '\n');
+console.error(`Semente: ${cli.length} clientes, ${contas.length} contas de equipa, 2 contas de portal e ${documentos.length} documento sintético pendente de envio pela API. Migrations incluídas até ${migr.at(-1)}.`);

@@ -91,16 +91,24 @@ export async function operar(db, sessao, b) {
   if (d.cliente !== p.cliente) throw new Falha(422, 'O documento é de outro cliente.');
   const ja = await db.prepare('SELECT 1 FROM pedido_documentos WHERE pedido = ? AND documento = ?').bind(p.id, d.id).first();
   if (ja) throw new Falha(409, 'O documento já está ligado a este pedido.');
-  await db.batch(ligacao(db, p.id, d.id, 'equipa', agora));
+  try { await db.batch(ligacao(db, p.id, d.id, 'equipa', agora)); }
+  catch (e) { await verificarEncerramento(db, p.id, e); }
   await auditar(db, sessao.id, 'pedido.documento_ligado', 'pedido', p.id, { cliente: p.cliente, documento: d.id, origem: 'equipa' });
   return umPedido(db, p.id);
 }
 
 // Liga o documento e passa o pedido de 'aberto' a 'recebido' (mantém 'recebido' se já estava).
 const ligacao = (db, pedido, documento, origem, agora) => [
-  db.prepare('INSERT INTO pedido_documentos (pedido, documento, origem, em) VALUES (?,?,?,?)').bind(pedido, documento, origem, agora),
+  // NOT NULL força rollback do lote se o pedido fechar durante o upload.
+  db.prepare("INSERT INTO pedido_documentos (pedido, documento, origem, em) VALUES ((SELECT id FROM pedidos WHERE id = ? AND estado IN ('aberto','recebido')),?,?,?)").bind(pedido, documento, origem, agora),
   db.prepare("UPDATE pedidos SET estado = 'recebido', ver = ver + 1, atualizado_em = ? WHERE id = ? AND estado IN ('aberto','recebido')").bind(agora, pedido),
 ];
+
+async function verificarEncerramento(db, id, erro) {
+  const atual = await db.prepare('SELECT estado FROM pedidos WHERE id = ?').bind(id).first();
+  if (atual && !ACEITA_DOCUMENTOS.includes(atual.estado)) throw new Falha(409, 'O pedido já está fechado.');
+  throw erro;
+}
 
 /* Contrato com o portal (Agente C2): grava o ficheiro para o pedido e liga-o.
    cliente vem da sessão (nunca do pedido recebido); origem 'equipa' ou 'portal'.
@@ -118,7 +126,9 @@ export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, 
   const c = classificar(f.nome, [cli]);
   const r = c.erro ? { cliente, rotulo: 'Documento entregue', pasta: 'Outros', mes: null, trimestre: null, ano: new Date().getFullYear() } : c;
   const agora = Date.now();
-  const id = await guardar(db, env, { f, r, criadoPor: origem === 'equipa' ? autor : p.criado_por, junto: (doc) => ligacao(db, p.id, doc, origem, agora) });
+  let id;
+  try { id = await guardar(db, env, { f, r, criadoPor: origem === 'equipa' ? autor : p.criado_por, junto: (doc) => ligacao(db, p.id, doc, origem, agora) }); }
+  catch (e) { await verificarEncerramento(db, p.id, e); }
   const quem = origem === 'equipa' ? autor : 'portal:' + autor;
   await auditar(db, quem, 'documento.carregado', 'documento', id, { cliente, tipo: r.rotulo, pedido: p.id, origem });
   await auditar(db, quem, 'pedido.documento_ligado', 'pedido', p.id, { cliente, documento: id, origem });

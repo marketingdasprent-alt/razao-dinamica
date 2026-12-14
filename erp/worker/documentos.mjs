@@ -7,7 +7,7 @@ import { classificar } from './documentos-nome.mjs';
 export const ESCRITA = ['SG', 'AD', 'AF', 'CC', 'TC']; // o auditor (AU) só consulta
 export const MAXIMO = 15 * 1024 * 1024;
 // Extensão -> [tipo MIME, assinatura inicial esperada]. A assinatura evita um .pdf que é outra coisa.
-const FORMATOS = {
+export const FORMATOS = {
   pdf: ['application/pdf', [0x25, 0x50, 0x44, 0x46]], png: ['image/png', [0x89, 0x50, 0x4e, 0x47]],
   jpg: ['image/jpeg', [0xff, 0xd8, 0xff]], jpeg: ['image/jpeg', [0xff, 0xd8, 0xff]],
   xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', [0x50, 0x4b]],

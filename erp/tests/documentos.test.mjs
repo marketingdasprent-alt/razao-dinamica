@@ -41,3 +41,16 @@ test('recusa formato falso, duplicado, nome fora da convenção, auditor e carte
   assert.equal(await falha(enviar(env, ck.tc2, 'razao_dinamica_iva_10_26.pdf', PDF('c'))), 422); // cliente fora da carteira não é encontrado
   assert.equal(env.DOCS.m.size, 1);
 });
+
+test('sem R2 (env.DOCS) responde 503 com mensagem clara ao carregar e descarregar', async () => {
+  const { env, ck, mk } = await ambiente(); env.DOCS = r2();
+  await mk({ name: 'Razão Dinâmica, Lda' });
+  const d = (await (await enviar(env, ck.sg, 'razao_dinamica_iva_12_26.pdf', PDF())).json()).documento;
+  delete env.DOCS;
+  const r = await (await import('../worker/index.mjs')).default.fetch(new Request(origem + '/api/documentos/carregar', {
+    method: 'POST', headers: { origin: origem, cookie: ck.sg, 'content-type': 'application/octet-stream', 'x-nome': 'razao_dinamica_iva_11_26.pdf' }, body: PDF('z'),
+  }), env);
+  assert.equal(r.status, 503);
+  assert.equal((await r.json()).erro, 'Armazenamento de documentos indisponível.');
+  assert.equal(await falha(tratar(new Request(origem + '/api/documentos/ficheiro?id=' + d.id, { headers: { cookie: ck.sg } }), env)), 503);
+});

@@ -308,7 +308,7 @@
       <button class="btn btn-primary btn-block" type="submit">${app.real ? 'Entrar' : 'Continuar'}</button>
     </form>
     <p class="muted mt-4 legal-login" style="font-size:13px">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações. <a href="#/s02-legal">Informação legal e privacidade</a>.</p>
-    <p class="muted mt-4" style="font-size:13px">É cliente do gabinete? <a href="#/s28-portal-dashboard">Entrar no portal do cliente</a></p>`);
+    <p class="muted mt-4" style="font-size:13px">É cliente do gabinete? <a href="${app.real ? '#/portal-entrar' : '#/s28-portal-dashboard'}">Entrar no portal do cliente</a></p>`);
   S['s02-alterar-palavra'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Defina a sua palavra-passe</h1><p class="sub">A palavra-passe temporária só serve para o primeiro acesso. Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
     <form data-form="mudar-pw" novalidate>
       <div class="field"><label for="pw0">Palavra-passe atual</label><input class="input input-lg" id="pw0" type="password" autocomplete="current-password"></div>
@@ -1726,11 +1726,14 @@
   /* ---------- Portal do cliente (S29 a S32) ---------- */
   const PC = () => R.clients[0];
   function portal(slug, inner) {
+    if (app.real) return portalReal(slug, inner); // sessão própria do portal; nunca dados da equipa nem fictícios
     const items = [['s28-portal-dashboard', 'Início'], ['s29-portal-documentos', 'Documentos e pedidos'], ['s30-portal-obrigacoes', 'Obrigações e pagamentos'], ['s31-portal-honorarios', 'Honorários'], ['s32-portal-comunicacoes', 'Mensagens']];
     return `<div class="portal"><header class="portal-top"><div class="inner"><img src="assets/logo-razao-dinamica-colorida.png" alt="Razão Dinâmica" style="height:44px;border-radius:4px"><span class="cl">${esc(PC().name)} ${fict}</span><span style="flex:1"></span><span class="avatar" aria-label="Sessão de contacto principal, fictício">CP</span><a class="btn btn-ghost btn-sm" href="#/s01-login">${ic('i-logout', 'i-sm')}Sair</a></div><nav class="portal-nav" aria-label="Portal do cliente">${items.map((i) => `<a href="#/${i[0]}" ${i[0] === slug ? 'aria-current="page"' : ''}>${i[1]}</a>`).join('')}</nav></header><main id="conteudo" class="portal-main">${inner}</main></div>`;
   }
   const clientView = (st) => ({ na: null, pe: ['Em preparação', 'neutral', 'st-pe'], ad: ['Precisamos de documentos', 'warning', 'st-ad'], ex: ['Em preparação', 'neutral', 'st-ex'], rv: ['Em preparação', 'neutral', 'st-ex'], ps: ['Em preparação', 'neutral', 'st-ex'], su: ['Entregue', 'info', 'st-su'], ok: ['Concluída', 'success', 'i-check'], at: ['O gabinete vai contactar', 'danger', 'st-at'], bl: ['O gabinete vai contactar', 'danger', 'st-at'] }[st]);
+  S['portal-entrar'] = () => '';
   S['s28-portal-dashboard'] = () => {
+    if (app.real) return portalInicio();
     const row = R.getMonth(2026, 10)[0]; const reqs = portalRequests.map((title, i) => ({ title, i })).filter((r) => !delivered.has(r.i));
     return page('Olá, bem-vindo ao seu portal', 'Resumo de novembro de 2026. Só vê dados da sua empresa.', '',
       `<div class="grid g-3">${panel('O que precisamos de si', `<ul class="checklist">${reqs.map((r) => `<li>${tone('Por entregar', 'warning', 'st-ad')}<span><a href="#/s29-portal-documentos?pedido=${r.i}">${esc(r.title)}</a><br><span class="muted">Até 15/12/2026</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Enviar documentos', 'btn-primary mt-4')}`)}
@@ -1740,6 +1743,7 @@
   const portalRequests = ['Extratos bancários de novembro', 'Faturas de compra de novembro'];
   const delivered = new Set();
   S['s29-portal-documentos'] = (q) => {
+    if (app.real) return portalDocumentos(q);
     const selected = ['0', '1'].includes(q.pedido) ? Number(q.pedido) : null;
     return page('Documentos e pedidos', 'Envie os documentos pedidos pelo gabinete. Os ficheiros ficam no arquivo do período.', '',
     `<div class="grid g-main-side"><div class="grid">${panel('Pedidos abertos', `<ul class="checklist">${portalRequests.map((t, i) => `<li>${delivered.has(i) ? tone('Entregue', 'success', 'i-check') : i ? tone('Por entregar', 'warning', 'st-ad') : tone('Entregue parcialmente', 'info', 'st-ex')}<a href="#/s29-portal-documentos?pedido=${i}" ${selected === i ? 'aria-current="true"' : ''}>${t}</a><span class="muted">Até 15/12/2026</span></li>`).join('')}</ul>`)}
@@ -1747,17 +1751,19 @@
       ${panel('Enviados recentemente', `<ul class="checklist">${R.docs.filter((doc) => doc.client === PC().id).slice(0, 5).map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</span><span class="spacer"></span>${tone(d.status, d.status === 'Validado' ? 'success' : 'neutral')}</li>`).join('')}</ul>`)}</div>`);
   };
   S['s30-portal-obrigacoes'] = () => {
+    if (app.real) return portalObrigacoes();
     const row = R.getMonth(2026, 10)[0];
     return page('Obrigações e pagamentos', 'Estado simplificado das suas obrigações e guias de pagamento. Os estados internos do gabinete não são mostrados.', '',
       `${table([{ h: 'Obrigação', f: (o) => esc(o.name) }, { h: 'Prazo legal', f: (o) => fmtD(row.cells[o.id].due) }, { h: 'Estado', f: (o) => { const v = clientView(row.cells[o.id].st); return tone(v[0], v[1], v[2]); } }, { h: 'Guia de pagamento', f: (o) => (o.phases.includes('pag') ? btn('Descarregar guia', { cls: 'btn-sm', icon: 'i-download', action: 'toast', attrs: 'data-msg="Guia fictícia (simulação)."' }) : '<span class="muted">Sem pagamento</span>') }], R.OBLIGATIONS.filter((o) => row.cells[o.id].st !== 'na' && o.id !== 'fecho'), { label: 'Obrigações' })}
       <p class="mt-4">${link('#/s31-portal-honorarios', 'Ver honorários do gabinete', 'btn')}</p>`);
   };
   S['s31-portal-honorarios'] = () => {
+    if (app.real) return ''; // fora do MVP (D02): em modo real não abre
     const mine = R.fees.filter((f) => f.client === PC().id);
     return page('Honorários', 'Documentos de honorários do gabinete e estado de pagamento. As faturas são emitidas no software certificado do gabinete.', '',
       panel('Honorários do gabinete', table([{ h: 'Documento', f: (f) => esc(f.doc) }, { h: 'Período', f: (f) => f.period }, { h: 'Valor', f: (f) => eur(f.value), cls: 'num' }, { h: 'Vencimento', f: (f) => fmtD(f.due) }, { h: 'Estado', f: (f) => (f.paid ? tone('Pago', 'success', 'i-check') : tone('Por pagar', 'warning', 'st-ad')) }], mine, { label: 'Honorários' }), '', true));
   };
-  S['s32-portal-comunicacoes'] = () => page('Mensagens', 'Conversa com a equipa do gabinete. Não envie senhas por mensagem.', '',
+  S['s32-portal-comunicacoes'] = () => app.real ? '' : page('Mensagens', 'Conversa com a equipa do gabinete. Não envie senhas por mensagem.', '',
     `<div class="panel" style="max-width:760px"><div class="panel-body" id="thread" aria-live="polite">
       <div class="msg them">Bom dia. Já conseguimos fechar outubro. Falta apenas o extrato do segundo banco de novembro.<div class="m-meta">Tiago Freitas (fictício), 02/12/2026 09:40</div></div>
       <div class="msg me">Bom dia, envio hoje à tarde pelo portal.<div class="m-meta">Contacto principal (fictício), 02/12/2026 10:05</div></div>
@@ -1778,6 +1784,7 @@
     const form = event.target;
     if (!form.matches('[data-portal-delivery]')) return;
     event.preventDefault();
+    if (app.real) { portalEntregar(form); return; }
     const files = Array.from(form.querySelector('input').files);
     const feedback = $('#up-list');
     if (!files.length || files.some((file) => !/\.(pdf|jpe?g|png|xlsx|xml)$/i.test(file.name) || file.size > 20 * 1024 * 1024)) {
@@ -1952,9 +1959,9 @@
     const { slug, q } = parse();
     if (app.real && app.falhaArranque) { $('#app').innerHTML = dErroArranque(); document.title = 'Erro ao carregar | Razão Dinâmica ERP'; $('#app h2')?.setAttribute('tabindex', '-1'); $('#app h2')?.focus(); return; }
     if (app.real) {
-      const aberta = /^s0[12]-/.test(slug);
+      const aberta = /^s0[12]-/.test(slug) || ePortal(slug); // C2: o portal tem sessão própria
       if (!app.me && !aberta) { location.hash = '#/s01-login'; return; }
-      if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra') { location.hash = '#/s02-alterar-palavra'; return; }
+      if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra' && !ePortal(slug)) { location.hash = '#/s02-alterar-palavra'; return; }
       if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = inicio(); return; }
       // Módulos fora do âmbito do MVP (perfis.js, OCULTOS_MVP): endereço direto volta ao início com aviso.
       if (app.me && !app.deveMudarPw && UI.ocultoMvp(slug, true)) { app.aviso = 'Módulo indisponível nesta versão.'; location.replace(inicio()); return; }
@@ -1964,7 +1971,7 @@
     if (!fn) { root.innerHTML = `<main id="conteudo" class="content">${stateBox('empty', app.real ? { title: 'Ecrã não encontrado', text: 'O endereço não corresponde a nenhum ecrã.', actions: link(inicio(), 'Ir para o início', 'btn-primary') } : { title: 'Ecrã não encontrado', text: 'O endereço não corresponde a nenhum ecrã do protótipo.', actions: link('#/index', 'Ir para o índice', 'btn-primary') })}</main>`; return; }
     if (slug === 'index') root.innerHTML = fn(q);
     else if (/^s0[1-2]-/.test(slug)) root.innerHTML = fn(q);
-    else if (/^s(2[89]|3[0-2])-/.test(slug)) root.innerHTML = portal(slug, fn(q));
+    else if (ePortal(slug)) root.innerHTML = portal(slug, fn(q));
     else root.innerHTML = shell(slug, crumbsFor(slug, q), () => fn(q), slug === 's08-mapa-mensal');
     document.documentElement.dataset.density = app.density;
     document.title = (TITLES[slug] || 'Índice') + ' | Razão Dinâmica ERP' + (app.real ? '' : ' (protótipo)');
@@ -2649,6 +2656,156 @@
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-action="repetir-arranque"]'); if (b) dRepetirArranque(b); });
   /* <<< ESTADOS DE ARRANQUE (D, B42) <<< */
+
+  /* C2: portal do cliente em modo real. Sessão própria (cookie rd_portal) e dados só do cliente da sessão. */
+  function ePortal(slug) { return /^(s(2[89]|3[0-2])-|portal-)/.test(slug); }
+  const portalEst = { fase: 'inicial', eu: null, dados: null, erro: '', entregas: {} };
+  const PORTAL_ECRAS = [['s28-portal-dashboard', 'Início'], ['s29-portal-documentos', 'Documentos e pedidos'], ['s30-portal-obrigacoes', 'Obrigações']];
+  const PORTAL_FORMATOS = /\.(pdf|png|jpe?g|xlsx|docx|xls|csv|xml)$/i;
+  const PORTAL_MAX = 15 * 1024 * 1024;
+  const PORTAL_PEDIDO = { aberto: ['Por entregar', 'warning', 'st-ad'], recebido: ['Recebido', 'info', 'st-su'], validado: ['Validado', 'success', 'i-check'] };
+  const PORTAL_OBRIG = { 'Em preparação': ['neutral', 'st-pe'], 'Precisamos de documentos': ['warning', 'st-ad'], 'Entregue': ['info', 'st-su'], 'Concluída': ['success', 'i-check'] };
+  const PORTAL_ENTREGA = { 'a enviar': ['A enviar', 'neutral', 'i-refresh'], recebido: ['Recebido', 'success', 'i-check'], erro: ['Erro', 'danger', 'i-alert'] };
+  const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
+  const dataHoraPt = (ms) => new Date(ms).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tomPedido = (st) => { const v = PORTAL_PEDIDO[st] || [st, 'neutral']; return tone(v[0], v[1], v[2]); };
+  const tomObrig = (st) => { const v = PORTAL_OBRIG[st] || ['neutral']; return tone(st, v[0], v[1]); };
+  Object.assign(TITLES, { 'portal-entrar': 'Portal do cliente' });
+
+  function portalLimpar(fase) { Object.assign(portalEst, { fase, eu: null, dados: null, erro: '', entregas: {} }); }
+  async function portalCarregar() {
+    portalEst.fase = 'a-verificar';
+    try {
+      portalEst.eu = (await pedir('portal/eu')).utilizador;
+      if (portalEst.eu.deveMudarPw) portalEst.fase = 'palavra';
+      else { portalEst.dados = await pedir('portal/resumo'); portalEst.fase = 'dentro'; }
+    } catch (e) {
+      if (e.status === 401) portalLimpar('fora');
+      else Object.assign(portalEst, { fase: 'erro', erro: e.status ? e.message : 'Servidor indisponível. Tente novamente dentro de momentos.' });
+    }
+    if (ePortal(parse().slug)) render();
+  }
+
+  // Decide o que mostrar: a carregar, login, troca da palavra temporária, erro ou o ecrã pedido.
+  function portalReal(slug, inner) {
+    const e = portalEst;
+    if (e.fase === 'inicial') portalCarregar();
+    if (e.fase === 'a-verificar') return portalMoldura(null, stateBox('loading'));
+    if (e.fase === 'erro') return portalMoldura(null, stateBox('error', { text: e.erro, actions: '<button type="button" class="btn btn-primary" data-portal-acao="recarregar">Tentar novamente</button>' }));
+    if (e.fase === 'fora') return portalMoldura(null, portalLogin());
+    if (e.fase === 'palavra') return portalMoldura(null, portalPalavra(), true);
+    if (!PORTAL_ECRAS.some((i) => i[0] === slug)) { // portal-entrar com sessão, honorários e mensagens (fora do MVP)
+      setTimeout(() => { location.hash = '#/s28-portal-dashboard'; }, 0);
+      return portalMoldura(null, stateBox('loading'), true);
+    }
+    return portalMoldura(slug, inner, true);
+  }
+  function portalMoldura(slug, inner, sessao) {
+    const e = portalEst; const nome = sessao && e.eu ? e.eu.nome : '';
+    const ini = nome.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+    const cliente = (sessao && (e.dados?.cliente?.nome || e.eu?.cliente?.nome)) || 'Portal do cliente';
+    return `<div class="portal"><header class="portal-top"><div class="inner"><img src="assets/logo-razao-dinamica-colorida.png" alt="Razão Dinâmica" style="height:44px;border-radius:4px"><span class="cl">${esc(cliente)}</span><span style="flex:1"></span>${sessao ? `<span class="avatar" title="${esc(nome)}" aria-hidden="true">${esc(ini)}</span><span class="sr-only">Sessão de ${esc(nome)}</span><button type="button" class="btn btn-ghost btn-sm" data-portal-acao="sair">${ic('i-logout', 'i-sm')}Sair</button>` : ''}</div>${slug ? `<nav class="portal-nav" aria-label="Portal do cliente">${PORTAL_ECRAS.map((i) => `<a href="#/${i[0]}" ${i[0] === slug ? 'aria-current="page"' : ''}>${i[1]}</a>`).join('')}</nav>` : ''}</header><main id="conteudo" class="portal-main">${inner}</main></div>`;
+  }
+  const portalLogin = () => `<div class="auth-card" style="margin:0 auto"><h1 tabindex="-1" id="ptitle">Portal do cliente</h1><p class="sub">Entre com o email e a palavra-passe que o gabinete lhe enviou.</p>
+    <form data-portal-form="entrar" novalidate>
+      <div class="field"><label for="pem">Email</label><input class="input input-lg" id="pem" name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="ppw">Palavra-passe</label><input class="input input-lg" id="ppw" name="palavra" type="password" autocomplete="current-password" required></div>
+      <p class="muted" style="font-size:13px">Esqueceu-se da palavra-passe? Contacte o gabinete.</p>
+      <span class="err" role="alert" hidden></span>
+      <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+    </form><p class="muted mt-4" style="font-size:13px">É da equipa do gabinete? <a href="#/s01-login">Iniciar sessão no ERP</a></p></div>`;
+  const portalPalavra = () => `<div class="auth-card" style="margin:0 auto"><h1 tabindex="-1" id="ptitle">Defina a sua palavra-passe</h1><p class="sub">A palavra-passe temporária só serve para o primeiro acesso. Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
+    <form data-portal-form="palavra" novalidate>
+      <div class="field"><label for="ppw0">Palavra-passe atual</label><input class="input input-lg" id="ppw0" name="atual" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="ppw1">Nova palavra-passe</label><input class="input input-lg" id="ppw1" name="nova" type="password" autocomplete="new-password" required minlength="12"></div>
+      <div class="field"><label for="ppw2">Repita a nova palavra-passe</label><input class="input input-lg" id="ppw2" name="repetir" type="password" autocomplete="new-password" required></div>
+      <span class="err" role="alert" hidden></span>
+      <button class="btn btn-primary btn-block" type="submit">Guardar e continuar</button>
+    </form></div>`;
+
+  function portalInicio() {
+    const d = portalEst.dados; if (!d) return '';
+    const abertos = d.pedidos.filter((p) => p.estado === 'aberto');
+    const primeiro = (portalEst.eu?.nome || '').split(/\s+/)[0];
+    return page(primeiro ? `Olá, ${primeiro}` : 'Olá', 'Só vê dados da sua empresa.', '', `<div class="grid g-2">
+      ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}`
+        : stateBox('empty', { compact: true, title: 'Nada em falta', text: 'Não há pedidos de documentos por entregar.', actions: '' }))}
+      ${panel('Obrigações', d.obrigacoes.length ? `<ul class="checklist">${d.obrigacoes.slice(0, 8).map((o) => `<li><span style="flex:1">${esc(o.nome)}</span>${tomObrig(o.estado)}</li>`).join('')}</ul>${link('#/s30-portal-obrigacoes', 'Ver todas', 'mt-4')}`
+        : stateBox('empty', { compact: true, title: 'Sem obrigações a mostrar', text: 'Ainda não há obrigações registadas para os últimos períodos.', actions: '' }))}</div>`);
+  }
+  const portalListaEntregas = (lista) => (lista.length ? `<ul class="checklist">${lista.map((x) => { const v = PORTAL_ENTREGA[x.estado]; return `<li>${tone(v[0], v[1], v[2])}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.nome)}</span>${x.msg ? `<span class="muted">${esc(x.msg)}</span>` : ''}</li>`; }).join('')}</ul>` : '');
+  function portalDocumentos(q) {
+    const d = portalEst.dados; if (!d) return '';
+    const sel = d.pedidos.find((p) => p.id === q.pedido) || null;
+    const lista = d.pedidos.length ? `<ul class="checklist">${d.pedidos.map((p) => `<li>${tomPedido(p.estado)}<a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}" ${sel && sel.id === p.id ? 'aria-current="true"' : ''}>${esc(p.titulo)}</a><span class="muted">Até ${dataPt(p.prazo)}</span></li>`).join('')}</ul>`
+      : stateBox('empty', { compact: true, title: 'Sem pedidos', text: 'O gabinete ainda não lhe pediu documentos.', actions: '' });
+    let detalhe = '<p class="portal-instruction">Escolha um pedido para entregar documentos.</p>';
+    if (!sel && q.pedido) detalhe = stateBox('empty', { compact: true, title: 'Pedido indisponível', text: 'Este pedido não existe ou já não está disponível.', actions: link('#/s29-portal-documentos', 'Ver pedidos') });
+    if (sel) {
+      const aceita = ['aberto', 'recebido'].includes(sel.estado);
+      const docs = sel.documentos.length ? `<ul class="checklist">${sel.documentos.map((x) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.nome)}</span><span class="spacer"></span><span class="muted">${dataHoraPt(x.em)}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda não há documentos neste pedido.</p>';
+      detalhe = panel(sel.titulo, `${sel.descricao ? `<p>${esc(sel.descricao)}</p>` : ''}<p class="muted">Prazo: ${dataPt(sel.prazo)}. Estado: ${tomPedido(sel.estado)}</p>
+        ${aceita ? `<form data-portal-delivery data-pedido="${esc(sel.id)}"><div class="field"><label for="dz-in">Ficheiros a entregar</label><input id="dz-in" type="file" multiple required accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx,.xls,.csv,.xml"></div><p class="muted">PDF, imagem (JPG ou PNG), Excel, Word, CSV ou XML, até 15 MB por ficheiro.</p><button class="btn btn-primary" type="submit">Entregar documentos</button></form>` : '<p class="muted">Este pedido já foi validado pelo gabinete e não aceita mais documentos.</p>'}
+        <div id="up-list" class="mt-2" role="status" aria-live="polite">${portalListaEntregas(portalEst.entregas[sel.id] || [])}</div>
+        <h3 class="mt-4" style="font-size:14px">Documentos entregues</h3>${docs}`);
+    }
+    return page('Documentos e pedidos', 'Envie os documentos pedidos pelo gabinete. O gabinete confirma a receção e a validação.', '', `<div class="grid g-main-side">${panel('Pedidos', lista)}${detalhe}</div>`);
+  }
+  function portalObrigacoes() {
+    const d = portalEst.dados; if (!d) return '';
+    const per = (o) => MONTHS[o.mes] + ' de ' + o.ano;
+    return page('Obrigações', 'Estado resumido das obrigações fiscais dos últimos dois meses de referência. Os detalhes internos do gabinete não são mostrados.', '',
+      table([{ h: 'Obrigação', f: (o) => esc(o.nome) }, { h: 'Período', f: (o) => esc(per(o)) }, { h: 'Prazo legal', f: (o) => dataPt(o.prazo) }, { h: 'Estado', f: (o) => tomObrig(o.estado) }], d.obrigacoes,
+        { label: 'Obrigações', emptyTitle: 'Sem obrigações a mostrar', empty: 'Ainda não há obrigações registadas para os últimos períodos.', emptyActions: '' }));
+  }
+
+  // Entrega ficheiro a ficheiro, com estado visível de cada um (a enviar, recebido, erro).
+  async function portalEntregar(form) {
+    const id = form.dataset.pedido; const files = Array.from(form.querySelector('input[type=file]').files);
+    const pintar = (lista) => { const c = $('#up-list'); if (c) c.innerHTML = portalListaEntregas(lista); };
+    if (!files.length) { pintar([{ nome: 'Nenhum ficheiro escolhido', estado: 'erro', msg: 'Escolha pelo menos um ficheiro.' }]); return; }
+    const ent = portalEst.entregas[id] = files.map((f) => ({ nome: f.name, estado: 'a enviar', msg: '' }));
+    form.querySelector('button[type=submit]').disabled = true; pintar(ent);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (!PORTAL_FORMATOS.test(f.name)) Object.assign(ent[i], { estado: 'erro', msg: 'Formato não aceite.' });
+      else if (f.size > PORTAL_MAX) Object.assign(ent[i], { estado: 'erro', msg: 'Ficheiro acima de 15 MB.' });
+      else {
+        try {
+          const r = await fetch('/api/portal/entregar', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Pedido': id, 'X-Nome': encodeURIComponent(f.name) }, body: f });
+          const dados = await r.json().catch(() => ({}));
+          if (r.status === 401) { portalLimpar('fora'); render(); return; }
+          if (!r.ok) throw Object.assign(new Error(dados.erro || 'Não foi possível entregar.'), { servidor: true });
+          ent[i].estado = 'recebido';
+        } catch (x) { Object.assign(ent[i], { estado: 'erro', msg: x.servidor ? x.message : 'Servidor indisponível.' }); }
+      }
+      pintar(ent);
+    }
+    try { portalEst.dados = await pedir('portal/resumo'); } catch (x) { if (x.status === 401) portalLimpar('fora'); }
+    render();
+  }
+
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-portal-acao]'); if (!b) return;
+    if (b.dataset.portalAcao === 'sair') { b.disabled = true; pedir('portal/sair', {}).catch(() => {}).finally(() => { portalLimpar('fora'); location.hash = '#/portal-entrar'; render(); }); }
+    if (b.dataset.portalAcao === 'recarregar') { portalEst.fase = 'inicial'; render(); }
+  });
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target; const tipo = form.dataset.portalForm; if (!tipo) return;
+    ev.preventDefault();
+    const erro = form.querySelector('.err'); const botao = form.querySelector('button[type=submit]');
+    const v = (n) => form.elements[n].value;
+    const mostrar = (m) => { erro.textContent = m; erro.hidden = false; };
+    if (tipo === 'entrar' && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email').trim()) || !v('palavra'))) return mostrar('Indique o email e a palavra-passe.');
+    if (tipo === 'palavra' && v('nova') !== v('repetir')) return mostrar('As duas palavras-passe novas não coincidem.');
+    if (tipo === 'palavra' && v('nova').length < 12) return mostrar('A nova palavra-passe deve ter 12 ou mais caracteres.');
+    botao.disabled = true; erro.hidden = true;
+    try {
+      if (tipo === 'entrar') await pedir('portal/entrar', { email: v('email').trim(), palavra: v('palavra') });
+      else await pedir('portal/palavra', { atual: v('atual'), nova: v('nova') });
+      portalEst.fase = 'a-verificar'; render(); await portalCarregar();
+    } catch (x) { mostrar(x.status ? x.message : 'Servidor indisponível. Tente novamente.'); botao.disabled = false; }
+  });
 
   (async () => {
     dCarregar();

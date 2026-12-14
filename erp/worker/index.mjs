@@ -8,6 +8,7 @@ import * as auditoria from './auditoria.mjs';
 import * as cofre from './cofre.mjs';
 import * as documentos from './documentos.mjs';
 import * as leads from './leads.mjs';
+import * as portal from './portal.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, criarUtilizador, exigirPerfil, publico, auditar } from './auth.mjs';
 
 const CABECALHOS = {
@@ -24,6 +25,8 @@ export async function tratar(req, env) {
   if (url.pathname === '/api/publico/lead') return leads.publico(req, env, url);
   // CSRF: pedidos que alteram dados só da própria origem (e cookie SameSite=Strict).
   if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Falha(403, 'Pedido de origem inválida.');
+  // Portal do cliente (C2): sessão própria (cookie rd_portal); nunca usa a sessão da equipa.
+  if (url.pathname.startsWith('/api/portal/')) return portal.tratar(req, env, url);
   const db = env.DB; const rota = req.method + ' ' + url.pathname;
   if (rota === 'POST /api/auth/entrar') {
     const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('user-agent'));
@@ -77,6 +80,7 @@ export async function tratar(req, env) {
   }
   if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'));
   if (rota === 'GET /api/cofre/registo') return json(200, await cofre.registo(db, sessao));
+  if (url.pathname === '/api/portal-contas' || url.pathname === '/api/portal-contas/desativar') return portal.contas(req, env, url, sessao); // C2: contas do portal geridas pela equipa
   throw new Falha(404, 'Endereço indisponível.');
 }
 

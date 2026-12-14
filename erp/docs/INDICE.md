@@ -8,4 +8,5 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [RD-UX-02: arquitectura, execução e evidências](RD-UX-02/10_FINAL_REPORT.md)
 - [Plano do MVP real (Cloudflare D1)](MVP-PLANO.md)
 - [PRODUCAO.md](PRODUCAO.md): passos e bloqueios para publicar o ERP na Cloudflare.
+- [PLANO-LANCAMENTO-MVP.md](PLANO-LANCAMENTO-MVP.md): agentes, decisões e cronograma do lançamento de 14/12.
 - [RGPD.md](RGPD.md): dados guardados e perguntas por responder antes de dados reais.

@@ -11,3 +11,5 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [PLANO-LANCAMENTO-MVP.md](PLANO-LANCAMENTO-MVP.md): agentes, decisões e cronograma do lançamento de 14/12.
 - [RGPD.md](RGPD.md): dados guardados e perguntas por responder antes de dados reais.
 - [RD-UX-03: entrada e navegação por perfil](RD-UX-03/README.md)
+- [MVP_SCOPE.md](MVP_SCOPE.md): RD-MVP-01, matriz funcional dos oito módulos e bloqueadores de segurança.
+- [MVP_BACKLOG.md](MVP_BACKLOG.md): RD-MVP-01, backlog priorizado e propriedade de ficheiros por agente.

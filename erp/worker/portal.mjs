@@ -98,7 +98,9 @@ async function rotaEntregar(db, env, s, req) {
   let nome; try { nome = decodeURIComponent(req.headers.get('x-nome') || ''); } catch { nome = ''; }
   nome = nome.replace(/[\\/\0]/g, '').trim();
   if (!nome || nome.length > 160) throw new Falha(422, 'Nome de ficheiro inválido.');
-  return receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
+  const resultado = await receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
+  await auditar(db, s.id, 'portal.documento.entregue', 'documento', resultado.documento, { cliente: s.cliente, pedido: pedido.id, autor_tecnico: pedido.criado_por });
+  return { documento: { id: resultado.documento, nome, em: Date.now() }, pedido: resultado.pedido };
 }
 
 // Rotas /api/portal/*: chamadas antes da sessão da equipa; o cookie da equipa não serve aqui.

@@ -33,9 +33,9 @@ const alterar = (env, ck, pedidos) => tratar(pedido('POST', '/api/obrigacoes/alt
 test('prazos legais: dia fixo e último dia do segundo mês seguinte', () => {
   const o = (id) => OBRIGACOES.find((x) => x.id === id);
   assert.equal(prazo(o('dmr'), 2026, 10), '2026-12-10');
-  assert.equal(prazo(o('ivad'), 2026, 9), '2026-12-20');
-  assert.equal(prazo(o('m30'), 2026, 10), '2027-01-31');
-  assert.equal(prazo(o('ivad'), 2026, 11), '2027-02-20');
+  assert.equal(prazo(o('ivad'), 2026, 9), '2026-12-21'); // dia 20 é domingo
+  assert.equal(prazo(o('m30'), 2026, 10), '2027-02-01'); // 31 jan 2027 é domingo
+  assert.equal(prazo(o('ivad'), 2026, 11), '2027-02-22'); // 20 fev 2027 é sábado
 });
 
 test('geração segue o enquadramento do cliente e é idempotente', async () => {
@@ -68,7 +68,7 @@ test('transições válidas, motivo obrigatório e permissões por perfil', asyn
   const { env, ck, mk } = await ambiente();
   const c = await mk(); const p = (st, ver, extra = {}) => ({ y: 2026, m: 10, c: c.id, o: 'efat', st, ver, ...extra });
   assert.equal(await falha(alterar(env, ck.tc1, [p('su', 0)])), 403);
-  assert.equal(await falha(alterar(env, ck.af, [p('ex', 0)])), 403);
+  assert.equal(await falha(alterar(env, ck.af, [p('na', 0)])), 422); // AF pode operar qualquer carteira; falta só o motivo
   assert.equal(await falha(alterar(env, ck.tc1, [p('rv', 0)])), 422);
   assert.equal(await falha(alterar(env, ck.tc1, [p('bl', 0)])), 422);
   let r = await (await alterar(env, ck.tc1, [p('ex', 0)])).json(); assert.equal(r.eventos[0].ver, 1);

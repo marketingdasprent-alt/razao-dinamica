@@ -686,7 +686,7 @@
       <div class="cl-head"><span class="cl-ico">${ic('i-users')}</span><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${carteiraVisivel().length} clientes registados</p></div>${podeEditarCliente() ? `<div class="cl-head-act">${link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus')}</div>` : ''}</div>
       <div class="cl-toolbar"><label class="cl-search">${ic('i-search')}<span class="sr-only">Pesquisar clientes</span><input class="input" type="search" data-cl="q" placeholder="Pesquisar nome ou NIF..." value="${esc(f.q)}" autocomplete="off"></label>
         <button type="button" class="btn cl-btn" data-action="cl-filtros" aria-expanded="${ativos}" aria-controls="cl-filtros">${ic('i-funnel')}Filtros</button>
-        <button type="button" class="btn cl-btn cl-export" data-action="toast" data-msg="Exportação simulada.">${ic('i-download')}Exportar</button></div>
+        <button type="button" class="btn cl-btn cl-export" data-b="cl-exportar" title="Descarrega um CSV com os clientes da lista e os filtros atuais">${ic('i-download')}Exportar</button></div>
       <div class="cl-filtros" id="cl-filtros" aria-label="Filtros da carteira" ${ativos ? '' : 'hidden'}>
         <div class="cl-filtros-grid">${filtro('status', 'Estado do cliente', 'Todos os estados', estadosCliente) +
           filtro('owner', 'Contabilista responsável', 'Todos os contabilistas', opcoesEquipa('CC')) +
@@ -697,14 +697,20 @@
         <div class="cl-filtros-foot"><span class="muted" id="cl-count" aria-live="polite"></span><span class="spacer"></span>${podeEditarCliente() ? btn('Prévia da importação', { icon: 'i-upload', action: 'import', cls: 'btn-sm' }) : ''}${btn('Limpar filtros', { action: 'limpar-carteira', cls: 'btn-sm' })}</div></div>
       <div id="cl-table"></div></div>`;
   };
-  function clientsTable() {
-    if (!$('#cl-table')) return;
+  // Lista com os filtros e a ordem atuais (tabela e exportação usam a mesma).
+  function clientesFiltrados() {
     const f = app.clients; const q = busca(f.q).replace(/\s/g, '');
-    history.replaceState(null, '', destinoCarteira());
     const key = f.sort || 'name'; const dir = f.dir || 1;
     const val = { name: (c) => c.name, regime: (c) => regimeCurto[c.regime] || '', owner: (c) => U(c.cc).name, status: (c) => c.status };
-    const list = carteiraVisivel().filter(c => (!q || busca(c.name).replace(/\s/g, '').includes(q) || soDigitos(c.nif).includes(q)) && (!f.status || c.status === f.status) && (!f.owner || c.cc === f.owner) && (!f.tc || c.tc === f.tc) && (!f.regime || c.regime === f.regime) && (!f.type || c.type === f.type) && (!f.servico || c.tags.includes(f.servico)))
+    return carteiraVisivel().filter(c => (!q || busca(c.name).replace(/\s/g, '').includes(q) || soDigitos(c.nif).includes(q)) && (!f.status || c.status === f.status) && (!f.owner || c.cc === f.owner) && (!f.tc || c.tc === f.tc) && (!f.regime || c.regime === f.regime) && (!f.type || c.type === f.type) && (!f.servico || c.tags.includes(f.servico)))
       .sort((a, b) => dir * String(val[key](a)).localeCompare(String(val[key](b)), 'pt-PT') || a.name.localeCompare(b.name, 'pt-PT'));
+  }
+  function clientsTable() {
+    if (!$('#cl-table')) return;
+    const f = app.clients;
+    history.replaceState(null, '', destinoCarteira());
+    const key = f.sort || 'name'; const dir = f.dir || 1;
+    const list = clientesFiltrados();
     const per = 15; const p = Math.min(f.page, Math.max(1, Math.ceil(list.length / per)));
     const rows = list.slice((p - 1) * per, p * per);
     $('#cl-count').textContent = `${list.length} resultados`;
@@ -746,21 +752,27 @@
   }
 
   /* ---------- Ficha 360 (S07) ---------- */
-  const fichaTabs = [
-    ['visao-geral', 'Visão geral', 'i-home', ['resumo']],
-    ['ficha-do-cliente', 'Ficha do cliente', 'i-building', ['dados-gerais', 'fiscal', 'contactos']],
-    ['operacao', 'Operação', 'i-cal', ['obrigacoes', 'tarefas']],
-    ['documentacao', 'Documentação', 'i-file', ['documentos']],
-    ['financeiro', 'Financeiro', 'i-euro', ['contratos', 'honorarios', 'horas']],
-    ['acessos', 'Acessos', 'i-key', ['acessos-e-comunicacao', 'comunicacoes']],
-    ['historico', 'Histórico', 'i-history', []]
+  // B23: a ficha é o núcleo do cliente. Ids antigos ficam como sinónimos para links já existentes.
+  const fichaTabsTodas = [
+    ['visao-geral', 'Resumo', 'i-home', ['resumo']],
+    ['ficha-do-cliente', 'Dados', 'i-building', ['dados-gerais', 'fiscal', 'contactos']],
+    ['obrigacoes', 'Obrigações', 'i-cal', ['operacao']],
+    ['tarefas', 'Tarefas e horas', 'i-tasks', ['horas']],
+    ['documentacao', 'Documentos e pedidos', 'i-file', ['documentos', 'pedidos']],
+    ['acessos', 'Acessos', 'i-key', ['acessos-e-comunicacao']],
+    ['comunicacao', 'Comunicação', 'i-msg', ['comunicacoes']],
+    ['historico', 'Histórico', 'i-history', []],
+    ['financeiro', 'Financeiro', 'i-euro', ['contratos', 'honorarios']]
   ];
+  // Financeiro só onde há honorários (protótipo e perfil com acesso); em modo real não há dados reais.
+  const fichaTabsVisiveis = () => fichaTabsTodas.filter((t) => t[0] !== 'financeiro' || (allowed('s16-honorarios') && disponivel('s16-honorarios')));
   const moeda = (v) => v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).replace(/ /g, ' ');
   const diasRel = (d) => { const n = Math.round((new Date(R.TODAY.getFullYear(), R.TODAY.getMonth(), R.TODAY.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return n <= 0 ? 'Hoje' : n === 1 ? 'Ontem' : 'Há ' + n + ' dias'; };
   S['s06-ficha-cliente'] = (q) => {
     const c = carteiraVisivel().find(cliente => cliente.id === (q.id || 'C002'));
     if (!c || !podeVer(c)) return page('Ficha indisponível', '', link(linkMapa(), 'Voltar ao mapa'), '');
     if (q.y !== undefined) lerMapa(q);
+    const fichaTabs = fichaTabsVisiveis();
     const tabId = (fichaTabs.find(t => t[0] === q.tab || t[3].includes(q.tab)) || fichaTabs[0])[0];
     const tabUrl = (id) => esc(url('s06-ficha-cliente', { ...q, id: c.id, tab: id }));
     const rows = periodo(app.map.y, app.map.m).find((r) => r.client.id === c.id);
@@ -791,10 +803,15 @@
       const alertas = [];
       if (allowed('s16-honorarios')) alertas.push(c.debt ? ['danger', 'i-euro', `Honorários vencidos: ${moeda(c.debt || 0)}`] : ['ok', 'i-check', 'Sem honorários vencidos.']);
       obsRows.forEach((o) => { const st = rows.cells[o.id].shown || rows.cells[o.id].st; if (st === 'ad') alertas.push(['warn', 'i-info', `Aguardar documentação da ${o.short}`]); else if (st === 'at') alertas.push(['danger', 'i-alert', `${o.short} em atraso`]); else if (st === 'bl') alertas.push(['danger', 'i-lock', `${o.short} bloqueada`]); });
-      const pedidosAbertos = R.requests.filter((r) => r.client === c.id && r.status !== 'Respondido').length;
-      if (pedidosAbertos) alertas.push(['warn', 'i-inbox', `${pedidosAbertos} pedido${pedidosAbertos > 1 ? 's' : ''} de documentos em aberto`]);
+      const pedidosAbertos = R.requests.filter((r) => r.client === c.id && r.status !== 'Respondido').sort((a, b) => a.due - b.due);
+      if (pedidosAbertos.length) alertas.push(['warn', 'i-inbox', `${pedidosAbertos.length} pedido${pedidosAbertos.length > 1 ? 's' : ''} de documentos em aberto`]);
+      // Pendências reais (B23): cada pedido aberto com prazo; atrasado a vermelho.
+      if (app.real) pedidosAbertos.slice(0, 3).forEach((r) => alertas.push([r.due < R.TODAY ? 'danger' : 'warn', 'i-clock', `${r.title}, prazo ${fmtD(r.due)}${r.due < R.TODAY ? ' (atrasado)' : ''}`]));
+      const solicitacoes = app.real ? bContactosDe(c.id).filter((k) => k.tipo === 'solicitacao' && k.estado !== 'resolvido').length : 0;
+      if (solicitacoes) alertas.push(['warn', 'i-msg', `${solicitacoes} solicitaç${solicitacoes > 1 ? 'ões' : 'ão'} do cliente por resolver`]);
       if (!alertas.length) alertas.push(['ok', 'i-check', 'Sem alertas nem pendências.']);
-      const alertCard = card('', 'i-msg', 'Alertas e pendências', '', '', `<ul class="fc-al">${alertas.map(([k, i, t]) => `<li class="${k}">${ic(i)}<span>${esc(t)}</span></li>`).join('')}</ul>`);
+      const alertCard = card('', 'i-msg', 'Alertas e pendências', '', '', `<ul class="fc-al">${alertas.map(([k, i, t]) => `<li class="${k}">${ic(i)}<span>${esc(t)}</span></li>`).join('')}</ul>`,
+        pedidosAbertos.length || solicitacoes ? `<a href="${tabUrl(pedidosAbertos.length ? 'documentacao' : 'comunicacao')}">Ver pendências →</a>` : '');
       const ativ = card('fc-ativ', 'i-history', 'Atividade recente', '', '', atividadeRecente(4),
         `<a href="${tabUrl('historico')}">Ver histórico completo →</a>`);
       const info = card('', 'i-info', 'Informações principais', '', '',
@@ -829,7 +846,7 @@
         `<div class="fc-g3">${dados}${fiscal}${contactos}${morada}${repres}${empresa}</div>`;
     };
 
-    const operacaoTab = () => {
+    const operacaoTab = (vista) => {
       const n = obsRows.length, st = (o) => rows.cells[o.id].st;
       const conc = obsRows.filter((o) => ['ok', 'su'].includes(st(o))).length, exec = obsRows.filter((o) => ['ex', 'rv', 'ps'].includes(st(o))).length, pend = n - conc - exec;
       const pct = n ? Math.round(conc / n * 100) : 0;
@@ -848,7 +865,18 @@
       const cal = card('fc-cal', 'i-cal', 'Calendário fiscal', 'Próximos prazos relevantes', `<a class="more" href="#/s10-calendario-fiscal">Ver agenda fiscal →</a>`,
         `<ul class="fc-cal-l">${prox.length ? prox.map((x) => `<li>${dateBlock(x.d)}<span><b>${esc(x.t)}</b><i>${x.s}</i></span></li>`).join('') : '<li class="muted">Sem prazos próximos.</li>'}</ul>`);
       const ult = card('', 'i-history', 'Última atividade', '', '', atividadeRecente(3));
-      return `${k}<div class="fc-g2"><div class="fc-g2a">${obrig}</div><div class="fc-g2b">${tks}</div></div><div class="fc-g2 fc-g2-b"><div class="fc-g2a">${cal}</div><div class="fc-g2b">${ult}</div></div>`;
+      if (vista === 'tarefas') return `<div class="fc-g2"><div class="fc-g2a">${tks}</div><div class="fc-g2b">${horasCard()}</div></div>`;
+      return `${k}<div class="fc-g2"><div class="fc-g2a">${obrig}</div><div class="fc-g2b">${cal}</div></div><div class="fc-g2 fc-g2-b"><div class="fc-g2a">${ult}</div></div>`;
+    };
+    // Horas do cliente. /* B: trocar por totais */ quando GET /api/horas/totais?cliente= (Agente A) existir.
+    const horasCard = () => {
+      const regs = R.hours.filter((h) => h.client === c.id).sort((a, b) => b.date - a.date);
+      const seg = regs.reduce((t, h) => t + (h.seconds ?? Math.round(h.h * 3600)), 0);
+      const desde = new Date(R.TODAY.getFullYear(), R.TODAY.getMonth() - 1, 1);
+      const sub = app.real ? `Registadas desde ${fmtD(desde)}` : 'Registadas em dezembro';
+      return card('', 'i-clock', 'Horas do cliente', sub, allowed('s19-registo-horas') ? `<a class="more" href="#/s19-registo-horas">Registo de horas →</a>` : '',
+        `<p class="fc-horas-total"><b>${fmtHM(seg)}</b> em ${regs.length} registo${regs.length === 1 ? '' : 's'}</p>` +
+        (regs.length ? `<ul class="fc-tk">${regs.slice(0, 5).map((h) => `<li><span>${esc(h.activity)}</span><span class="muted">${esc(U(h.user).name)}</span><span class="d">${fmtDs(h.date)} · ${fmtHM(h.seconds ?? Math.round(h.h * 3600))}</span></li>`).join('')}</ul>` : '<p class="muted">Sem horas registadas neste período.</p>'));
     };
 
     const documentacaoTab = () => {
@@ -863,11 +891,12 @@
       const recentes = card('', 'i-file', 'Documentos recentes', '', `<a class="more" href="#/s17-documentos?c=${c.id}">Ver todos →</a>`,
         `<div class="fc-tools"><label class="field"><span class="sr-only">Pesquisar documentos</span><input class="input" type="search" data-fc-doc="q" placeholder="Pesquisar documentos..."></label><label class="field"><span class="sr-only">Tipo</span><select class="select" data-fc-doc="p"><option value="">Todos os tipos</option>${nomes.map((nm) => `<option>${nm}</option>`).join('')}</select></label><a class="btn" href="#/s17-documentos?c=${c.id}">${ic('i-funnel')}Filtros</a></div>
         <div class="fc-tw"><table class="fc-tbl"><thead><tr><th>Documento</th><th>Tipo</th><th>Período</th><th>Estado</th></tr></thead><tbody>${ds.length ? ds.map((d) => `<tr data-fc-row data-q="${esc(busca(d.name))}" data-p="${d.pasta || pasta(d.kind)}"><td><span class="pdf" aria-hidden="true">${esc((d.name.match(/\.([a-z0-9]+)$/i) || [, 'PDF'])[1].toUpperCase())}</span>${app.real ? linkFicheiro(d) : `<a href="#/s17-documentos?c=${c.id}">${esc(d.kind)} – ${esc(d.period)}</a>`}</td><td>${d.pasta || pasta(d.kind)}</td><td>${esc(d.period)}</td><td>${estado(d)}</td></tr>`).join('') : ''}<tr class="fc-none" ${ds.length ? 'hidden' : ''}><td colspan="4" class="muted">${ds.length ? 'Nenhum documento corresponde à pesquisa.' : 'Sem documentos arquivados.'}</td></tr></tbody></table></div>`);
-      const pedCard = card('', 'i-inbox', 'Pedidos de documentos', '', pedidos.length ? `<span class="fc-pill">${pedidos.length} pendente${pedidos.length > 1 ? 's' : ''}</span>` : '',
+      const pedCard = app.real ? card('', 'i-inbox', 'Pedidos de documentos', 'Abertos e por validar', bPode() ? btn('Novo pedido', { cls: 'btn-primary btn-sm', icon: 'i-plus', attrs: `data-b="pedido-novo" data-c="${esc(c.id)}"` }) : '', bPedidosFicha(c.id),
+        `<a href="${esc(url('s18-pedidos-documentos', { c: c.id }))}">Ver todos os pedidos →</a>`) : card('', 'i-inbox', 'Pedidos de documentos', '', pedidos.length ? `<span class="fc-pill">${pedidos.length} pendente${pedidos.length > 1 ? 's' : ''}</span>` : '',
         `<ul class="fc-tk">${pedidos.length ? pedidos.slice(0, 3).map((r) => { const p = prio({ due: r.due }); return `<li><span class="box" aria-hidden="true"></span><a href="#/s18-pedidos-documentos?c=${c.id}&f=abertos">${esc(r.title)}</a><span class="prio ${p[0]}">${p[1]}</span><span class="d">${fmtDs(r.due)}</span></li>`; }).join('') : '<li class="muted">Sem pedidos pendentes.</li>'}</ul>`,
         `<a href="#/s18-pedidos-documentos?c=${c.id}&f=abertos">Ver todos os pedidos →</a>`);
       const up = card('', 'i-upload', 'Adicionar documentos', '', '', app.real ? `<div class="fc-drop">${ic('i-upload')}<p>Os ficheiros vão para a pasta certa pelo nome, ex.: <code>${esc(slugNome(c.name))}_iva_${String(R.TODAY.getMonth() + 1).padStart(2, '0')}_${String(R.TODAY.getFullYear()).slice(2)}.pdf</code></p>${link('#/s17-documentos?c=' + c.id, 'Enviar documentos', 'btn-primary btn-sm', 'i-upload')}</div>` : `<div class="fc-drop">${ic('i-upload')}<p><b>Arraste e largue ficheiros aqui</b></p><p>ou</p>${btn('Selecionar ficheiros', { cls: 'btn-sm', action: 'toast', attrs: 'data-msg="Carregamento simulado."' })}<small>Formatos: PDF, JPG, PNG, XLS, XLSX</small></div>`);
-      return `${sec('i-folder', 'Documentação', 'Gestão de documentos, pastas e pedidos do cliente.', '')}${k}<div class="fc-g2 fc-g2-docs"><div class="fc-g2a">${pastas}${recentes}</div><div class="fc-g2b">${pedCard}${up}</div></div>`;
+      return `${sec('i-folder', 'Documentos e pedidos', 'Documentos, pastas e pedidos de documentos do cliente.', '')}${k}<div class="fc-g2 fc-g2-docs"><div class="fc-g2a">${pastas}${recentes}</div><div class="fc-g2b">${pedCard}${up}</div></div>`;
     };
 
     const financeiroTab = () => {
@@ -903,13 +932,17 @@
         allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-sm', icon: 'i-plus', action: 'acesso-novo' }) : '') + `<div class="panel"><div class="panel-body">${corpo}</div></div>`;
     };
     const historicoTab = () => {
-      const ev = fluxo.eventos.filter((e) => e.c === c.id).reverse();
-      return sec('i-history', 'Histórico', 'Alterações de estado, comentários e comprovativos das obrigações deste cliente.', '') +
-        `<div class="panel"><div class="panel-body">${ev.length ? timeline(ev.map((e) => { const [texto, actor, data] = entradaHistorico(e); return [OB(e.o).short + ': ' + texto, actor, data]; })) : '<p class="muted">Sem alterações registadas.</p>'}</div></div>`;
+      // Obrigações, pedidos, documentos e comunicação do cliente, do mais recente para o mais antigo.
+      const ev = fluxo.eventos.filter((e) => e.c === c.id).map((e) => { const [texto, actor] = entradaHistorico(e); return { em: new Date(e.at), t: OB(e.o).short + ': ' + texto, a: actor }; });
+      const outrosEv = app.real ? bHistorico(c.id) : [];
+      const todos = [...ev, ...outrosEv].sort((a, b) => b.em - a.em);
+      return sec('i-history', 'Histórico', 'Obrigações, pedidos de documentos, documentos recebidos e comunicação com o cliente.', '') +
+        `<div class="panel"><div class="panel-body">${todos.length ? timeline(todos.map((x) => [x.t, x.a, dataEvento({ at: x.em })])) : '<p class="muted">Sem alterações registadas.</p>'}</div></div>`;
     };
-    const outros = { 'ficha-do-cliente': fichaTab, 'operacao': operacaoTab, 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos': acessosTab, 'historico': historicoTab };
+    const outros = { 'ficha-do-cliente': fichaTab, 'obrigacoes': () => operacaoTab('obrigacoes'), 'tarefas': () => operacaoTab('tarefas'), 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos': acessosTab, 'comunicacao': () => bComunicacaoTab(c), 'historico': historicoTab };
     const estado = `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(c.status)}</span>`;
-    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeOrganizar() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) + link('#/s18-pedidos-documentos?new=' + c.id, 'Pedir documentos', '', 'i-inbox') : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
+    const pedirDocs = app.real ? (bPode() ? btn('Pedir documentos', { icon: 'i-inbox', attrs: `data-b="pedido-novo" data-c="${esc(c.id)}"` }) : '') : link('#/s18-pedidos-documentos?new=' + c.id, 'Pedir documentos', '', 'i-inbox');
+    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeOrganizar() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) + pedirDocs : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
     return `<div class="fc">
       <nav class="fc-crumbs" aria-label="Localização"><a href="${esc(destinoCarteira())}">Clientes</a><span aria-hidden="true">${ic('i-right', 'i-sm')}</span><span aria-current="page">${esc(c.name)}</span></nav>
       <div class="fc-head"><span class="fc-ico">${ic('i-building')}</span><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta"><span>${esc(c.id)}</span><span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
@@ -1603,6 +1636,7 @@
     `<div class="grid" style="grid-template-columns:minmax(200px,240px) minmax(0,1fr)" id="doc-grid">${panel('Pastas', `<ul class="checklist">${['Todos os clientes', 'Padaria Lumivale, Lda', '2026', 'Novembro', 'Outubro', 'Documentos do gabinete'].map((f, i) => `<li style="padding-left:${[0, 0, 12, 24, 24, 0][i]}px">${ic('i-file', 'i-sm')}<a href="#/s17-documentos">${f}</a></li>`).join('')}</ul>`)}
     <div>${table([{ h: 'Documento', f: (d) => `${ic('i-file', 'i-sm')} ${esc(d.name)}` }, { h: 'Cliente', f: (d) => clientLink(C(d.client)) }, { h: 'Tipo', f: (d) => esc(d.kind) }, { h: 'Período', f: (d) => d.period }, { h: 'Origem', f: (d) => esc(d.by) }, { h: 'Tamanho', f: (d) => d.size, cls: 'num' }, { h: 'Retenção', f: (d) => d.retention }, { h: 'Estado', f: (d) => tone(d.status, d.status === 'Validado' ? 'success' : 'warning', d.status === 'Validado' ? 'i-check' : 'st-ad') }, { h: '<span class="sr-only">Ações</span>', f: (d) => btn('Versões', { cls: 'btn-sm', action: 'doc-versions', attrs: `data-name="${esc(d.name)}"` }) }], R.docs.filter(doc => filtroCarteira(doc) && (!q.c || doc.client === q.c) && (!q.doc || doc.id === q.doc)), { sticky: true, label: 'Documentos' })}</div></div>`);
   S['s18-pedidos-documentos'] = (q) => {
+    if (app.real) return bPedidosReal(q); // B10: pedidos reais (helpers no fim do ficheiro)
     const list = R.requests.filter(r => filtroCarteira(r) && (!q.c || r.client === q.c) && (q.f !== 'abertos' || r.status !== 'Respondido'));
     if (q.new) setTimeout(() => openNewRequest(q.new === '1' ? null : q.new), 0);
     const tones = { 'Enviado': ['neutral', 'st-pe'], 'Lembrete 1 enviado': ['warning', 'st-ad'], 'Lembrete 2 enviado': ['warning', 'st-ad'], 'Respondido': ['success', 'i-check'], 'Escalado ao responsável': ['danger', 'st-at'] };
@@ -2633,6 +2667,7 @@
     R.accesses.splice(0, R.accesses.length, ...(d.acessos || []).map(paraAcesso));
     R.docs.push(...(d.documentos || []));
     R.leads.push(...(d.leads || []));
+    bArranque(d); // B: pedidos e comunicação
     fluxo.clientes = d.clientes; fluxo.eventos = []; fluxo.tarefas = d.tarefas || []; fluxo.pronto = true;
     periodos.clear(); falhados.clear();
     // Períodos em falha ficam em `falhados` e cada ecrã mostra o seu erro; não bloqueiam a aplicação.
@@ -2810,6 +2845,240 @@
     } catch (x) { mostrar(x.status ? x.message : 'Servidor indisponível. Tente novamente.'); botao.disabled = false; }
   });
 
+  /* B: pedidos de documentos (S18), comunicação (D05) e histórico na ficha, exportação da carteira (S04). */
+  const bDados = { estado: 'carregando', aCarregar: false, contactos: [] };
+  const B_PEDIDO = { aberto: ['Aberto', 'warning', 'st-ad'], recebido: ['Recebido, por validar', 'info', 'i-inbox'], validado: ['Validado', 'success', 'i-check'], cancelado: ['Cancelado', 'neutral', 'st-na'] };
+  const B_PROXIMOS = { aberto: [['recebido', 'Marcar como recebido'], ['cancelado', 'Cancelar pedido']], recebido: [['validado', 'Validar documentos'], ['aberto', 'Reabrir'], ['cancelado', 'Cancelar pedido']], validado: [['aberto', 'Reabrir']], cancelado: [] };
+  const B_CANAIS = { telefone: 'Telefone', email: 'Email', presencial: 'Presencial', portal: 'Portal', outro: 'Outro' };
+  const B_TIPOS = { contacto: 'Contacto', solicitacao: 'Solicitação' };
+  const B_ESTADOS_K = { aberto: ['Aberto', 'warning'], 'em curso': ['Em curso', 'info'], resolvido: ['Resolvido', 'success'] };
+  // Mesma regra do Worker (documentos.ESCRITA): o auditor só consulta; a carteira já vem filtrada do servidor.
+  function bPode() { return app.real && ['SG', 'AD', 'AF', 'CC', 'TC'].includes(app.perfil); }
+  // Forma do protótipo (client, title, due, status) para o painel e a ficha contarem pendências sem mudar o código deles.
+  function bParaPedido(p) {
+    return { ...p, client: p.cliente, title: p.titulo, due: dia(p.prazo), sent: new Date(p.criadoEm), status: p.estado === 'aberto' ? 'Enviado' : 'Respondido', items: [p.documentos.length, p.documentos.length] };
+  }
+  function bArranque(d) {
+    R.requests.splice(0, R.requests.length, ...(d.pedidos || []).map(bParaPedido));
+    bDados.contactos = d.contactos || []; bDados.estado = 'pronto';
+  }
+  async function bRecarregar() {
+    if (bDados.aCarregar) return;
+    bDados.aCarregar = true;
+    try {
+      const d = await pedir('arranque');
+      R.docs.splice(0, R.docs.length, ...(d.documentos || []));
+      bArranque(d);
+    } catch { bDados.estado = 'erro'; } finally { bDados.aCarregar = false; }
+    render();
+  }
+  function bCarga() {
+    if (bDados.estado === 'erro') return stateBox('error', { text: 'Não foi possível carregar os pedidos e a comunicação. Verifique a ligação e tente novamente.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', attrs: 'data-b="recarregar"' }) });
+    if (!bDados.aCarregar) setTimeout(bRecarregar, 0);
+    return stateBox('loading');
+  }
+  function bAtrasado(p) { return p.estado === 'aberto' && p.due < R.TODAY; }
+  function bTomPedido(p) { return tone(...B_PEDIDO[p.estado]) + (bAtrasado(p) ? ' ' + tone('Atrasado', 'danger', 'st-at') : ''); }
+  function bContactosDe(cid) { return bDados.contactos.filter((k) => k.cliente === cid); }
+  function bGuardarPedido(p) {
+    const novo = bParaPedido(p); const i = R.requests.findIndex((x) => x.id === p.id);
+    if (i >= 0) R.requests[i] = novo; else R.requests.push(novo);
+    return novo;
+  }
+  function bDocLink(id) { const d = R.docs.find((x) => x.id === id); return d ? linkFicheiro(d) : '<span class="muted">Documento fora da sua carteira</span>'; }
+  // Mensagem depois de navegar ou redesenhar (render limpa as notificações).
+  function bAvisar(msg, destino) {
+    if (destino && location.hash !== destino) { window.addEventListener('hashchange', () => toast(msg), { once: true }); location.hash = destino; return; }
+    render(); toast(msg);
+  }
+
+  function bPedidosReal(q) {
+    const sub = 'Documentos pedidos aos clientes, com prazo e estado. O pedido recebido fica por validar até a equipa confirmar os documentos. Nada é enviado ao cliente a partir daqui.';
+    const novo = bPode() ? btn('Novo pedido', { cls: 'btn-primary', icon: 'i-plus', attrs: 'data-b="pedido-novo"' }) : '';
+    if (bDados.estado !== 'pronto') return page('Pedidos de documentos', sub, '', bCarga());
+    const est = q.f === 'abertos' ? 'aberto' : (B_PEDIDO[q.e] ? q.e : '');
+    const meus = R.requests.filter(filtroCarteira);
+    const lista = meus.filter((p) => (!q.c || p.client === q.c) && (!est || p.estado === est) && (q.at !== '1' || bAtrasado(p)))
+      .sort((a, b) => (bAtrasado(b) - bAtrasado(a)) || (a.due - b.due));
+    if (q.new && bPode()) setTimeout(() => bNovoPedido(q.new === '1' ? '' : q.new, q.ob || ''), 0);
+    const kpi = (cls, label, n, href) => `<a class="kpi ${cls}" href="${esc(href)}"><div class="k-label">${label}</div><div class="k-value">${n}</div></a>`;
+    const kpis = `<div class="kpis">${kpi('', 'Abertos', meus.filter((p) => p.estado === 'aberto').length, url('s18-pedidos-documentos', { e: 'aberto' }))}${kpi('alert', 'Atrasados', meus.filter(bAtrasado).length, url('s18-pedidos-documentos', { e: 'aberto', at: '1' }))}${kpi('missing', 'Por validar', meus.filter((p) => p.estado === 'recebido').length, url('s18-pedidos-documentos', { e: 'recebido' }))}${kpi('', 'Validados', meus.filter((p) => p.estado === 'validado').length, url('s18-pedidos-documentos', { e: 'validado' }))}</div>`;
+    const chip = q.f === 'abertos' ? `<div class="filter-chip mt-4" role="status">${ic('i-funnel', 'i-sm')}Filtro do painel: só pedidos abertos <a href="#/s18-pedidos-documentos">Remover filtro</a> <a href="#/s03-dashboard">Voltar ao painel</a></div>` : '';
+    const filtros = `<form class="doc-filtros mt-4" data-b-filtros aria-label="Filtros dos pedidos"><label class="field">Estado<select class="select" name="e"><option value="">Todos os estados</option>${opcoes(Object.entries(B_PEDIDO).map(([k, v]) => [k, v[0]]), est)}</select></label><label class="field">Cliente<select class="select" name="c"><option value="">Todos os clientes</option>${opcoes(carteiraVisivel().map((x) => [x.id, x.name]), q.c || '')}</select></label><label class="check" style="align-self:end"><input type="checkbox" name="at" value="1"${q.at === '1' ? ' checked' : ''}> Só atrasados</label></form>`;
+    const filtrado = !!(est || q.c || q.at === '1');
+    const tabela = table([
+      { h: 'Pedido', f: (p) => `${esc(p.title)}${p.descricao ? `<div class="sub">${esc(p.descricao.length > 120 ? p.descricao.slice(0, 120) + '…' : p.descricao)}</div>` : ''}` },
+      { h: 'Cliente', f: (p) => C(p.client) ? clientLink(C(p.client)) : '' },
+      { h: 'Prazo', f: (p) => fmtD(p.due) },
+      { h: 'Estado', f: bTomPedido },
+      { h: 'Documentos', f: (p) => String(p.documentos.length), cls: 'num' },
+      { h: '<span class="sr-only">Ações</span>', f: (p) => btn('Abrir', { cls: 'btn-sm', attrs: `data-b="pedido-ver" data-id="${esc(p.id)}" aria-label="Abrir pedido ${esc(p.title)}"` }) }
+    ], lista, { label: 'Pedidos de documentos', empty: meus.length ? 'Nenhum pedido com estes filtros.' : 'Ainda não há pedidos de documentos.', emptyTitle: meus.length ? 'Sem resultados' : 'Sem pedidos', emptyActions: filtrado ? link('#/s18-pedidos-documentos', 'Limpar filtros') : novo });
+    return page('Pedidos de documentos', sub, novo, kpis + chip + filtros + tabela);
+  }
+
+  function bNovoPedido(cid, ob) {
+    if (!bPode()) { toast('O seu perfil só consulta pedidos de documentos.', { error: true }); return; }
+    const clientes = carteiraVisivel();
+    if (!clientes.length) { toast('Não há clientes na sua carteira.', { error: true }); return; }
+    const prazo = new Date(R.TODAY); prazo.setDate(prazo.getDate() + 7);
+    openLayer('drawer', 'Novo pedido de documentos', `<form id="b-pedido-novo" data-b-form="pedido-novo" novalidate>
+      <input type="hidden" name="obrigacao" value="${esc(ob || '')}">
+      <div class="field"><label for="bp-c">Cliente</label><select class="select" id="bp-c" name="cliente" required>${opcoes(clientes.map((x) => [x.id, x.name]), cid || '')}</select></div>
+      <div class="field"><label for="bp-t">Título</label><input class="input" id="bp-t" name="titulo" maxlength="160" required></div>
+      <div class="field"><label for="bp-d">Descrição (opcional)</label><textarea class="input" id="bp-d" name="descricao" maxlength="2000" rows="4"></textarea></div>
+      <div class="field"><label for="bp-p">Prazo</label><input class="input" id="bp-p" name="prazo" type="date" value="${diaIso(prazo)}" required></div>
+      <div class="alert a-info">${ic('i-info')}<p>O pedido fica registado no ERP. Nenhuma mensagem é enviada ao cliente.</p></div>
+      <p role="alert" class="err" data-b-erro></p></form>`,
+      `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" form="b-pedido-novo" class="btn btn-primary">Criar pedido</button>`);
+  }
+
+  function bVerPedido(id) {
+    const p = R.requests.find((x) => x.id === id);
+    if (!p) { toast('Pedido indisponível.', { error: true }); return; }
+    const pode = bPode(), aceita = ['aberto', 'recebido'].includes(p.estado);
+    const ligados = new Set(p.documentos.map((d) => d.documento));
+    const livres = R.docs.filter((d) => d.client === p.client && !ligados.has(d.id));
+    const docs = p.documentos.length ? `<ul class="checklist">${p.documentos.map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${bDocLink(d.documento)}</span><span class="spacer"></span><span class="muted">${d.origem === 'portal' ? 'Portal' : 'Equipa'}, ${fmtD(new Date(d.em))}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda sem documentos.</p>';
+    const carregar = pode && aceita ? `<form data-b-form="pedido-carregar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-f">Carregar ficheiro para este pedido</label><input class="input" id="bp-f" type="file" name="ficheiro" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml"><span class="sub">Até 15 MB. Fica no cliente do pedido; um nome na convenção indica a pasta e o período.</span></div><button class="btn btn-sm" type="submit">${ic('i-upload')}Carregar e ligar</button></form>` : '';
+    const ligar = pode && aceita && livres.length ? `<form data-b-form="pedido-ligar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-l">Ligar documento já carregado</label><select class="select" id="bp-l" name="documento">${opcoes(livres.map((d) => [d.id, d.name]), '')}</select></div><button class="btn btn-sm" type="submit">Ligar documento</button></form>` : '';
+    const prox = pode ? B_PROXIMOS[p.estado] : [];
+    const estado = prox.length ? `<form data-b-form="pedido-estado" data-id="${esc(p.id)}" class="mt-4">${prox.some(([e]) => e === 'aberto') ? `<div class="field"><label for="bp-m">Motivo para reabrir</label><textarea class="input" id="bp-m" name="motivo" maxlength="500" rows="2"></textarea></div>` : ''}<div class="lead-acoes">${prox.map(([e, l]) => `<button class="btn btn-sm${['validado', 'recebido'].includes(e) ? ' btn-primary' : ''}" type="submit" name="estado" value="${e}">${esc(l)}</button>`).join('')}</div></form>` : '';
+    const c = C(p.client);
+    openLayer('drawer', p.title, `<dl class="dl"><dt>Cliente</dt><dd>${c ? clientLink(c) : ''}</dd><dt>Prazo</dt><dd>${fmtD(p.due)}</dd><dt>Estado</dt><dd>${bTomPedido(p)}</dd><dt>Pedido por</dt><dd>${esc(U(p.criadoPor).name)}, ${fmtD(new Date(p.criadoEm))}</dd>${p.descricao ? `<dt>Descrição</dt><dd style="white-space:pre-wrap">${esc(p.descricao)}</dd>` : ''}</dl>
+      <h3 class="mt-4">Documentos recebidos</h3>${docs}${carregar}${ligar}${estado}<p role="alert" class="err" data-b-erro></p>`, btn('Fechar', { action: 'close-layer' }));
+  }
+
+  function bPedidosFicha(cid) {
+    const lista = R.requests.filter((p) => p.client === cid && ['aberto', 'recebido'].includes(p.estado)).sort((a, b) => a.due - b.due);
+    if (bDados.estado !== 'pronto') return bCarga();
+    return `<ul class="fc-tk">${lista.length ? lista.map((p) => `<li><button type="button" class="btn btn-ghost btn-sm" data-b="pedido-ver" data-id="${esc(p.id)}">${esc(p.title)}</button>${bTomPedido(p)}<span class="d">${fmtDs(p.due)}</span></li>`).join('') : '<li class="muted">Sem pedidos em aberto.</li>'}</ul>`;
+  }
+
+  function bComunicacaoTab(c) {
+    const cab = `<div class="fc-sec-head"><span class="fc-ico">${ic('i-msg')}</span><div><h2>Comunicação</h2><p>Contactos e solicitações do cliente, do mais recente para o mais antigo. Registo interno: nada é enviado ao cliente.</p></div></div>`;
+    if (!app.real) return cab + '<div class="panel"><div class="panel-body"><p class="muted">O registo de comunicação está disponível na versão ligada ao servidor.</p></div></div>';
+    if (bDados.estado !== 'pronto') return cab + bCarga();
+    const lista = bContactosDe(c.id).slice().sort((a, b) => b.em - a.em);
+    const pedidos = R.requests.filter((p) => p.client === c.id);
+    const form = bPode() ? `<form data-b-form="contacto-novo" data-c="${esc(c.id)}" novalidate>
+      <div class="grid g-2"><div class="field"><label for="bk-canal">Canal</label><select class="select" id="bk-canal" name="canal">${opcoes(Object.entries(B_CANAIS), 'telefone')}</select></div>
+      <div class="field"><label for="bk-tipo">Tipo</label><select class="select" id="bk-tipo" name="tipo">${opcoes(Object.entries(B_TIPOS), 'contacto')}</select></div></div>
+      <div class="field"><label for="bk-ass">Assunto</label><input class="input" id="bk-ass" name="assunto" maxlength="160" required></div>
+      <div class="field"><label for="bk-nota">Nota (opcional)</label><textarea class="input" id="bk-nota" name="nota" maxlength="4000" rows="3"></textarea></div>
+      ${pedidos.length ? `<div class="field"><label for="bk-ped">Pedido de documentos relacionado (opcional)</label><select class="select" id="bk-ped" name="pedido"><option value="">Nenhum</option>${opcoes(pedidos.map((p) => [p.id, p.title]), '')}</select></div>` : ''}
+      <p class="sub">Um contacto fica resolvido; uma solicitação fica em aberto até ser tratada.</p>
+      <p role="alert" class="err" data-b-erro></p><button class="btn btn-primary" type="submit">Registar</button></form>` : '<p class="muted">O seu perfil só consulta a comunicação.</p>';
+    const item = (k) => {
+      const [rot, t] = B_ESTADOS_K[k.estado] || [k.estado, 'neutral'];
+      const ped = k.pedido ? R.requests.find((p) => p.id === k.pedido) : null;
+      const mudar = bPode() ? `<form data-b-form="contacto-estado" data-id="${esc(k.id)}" class="lead-acoes"><label class="sr-only" for="bk-e-${esc(k.id)}">Estado de ${esc(k.assunto)}</label><select class="select" id="bk-e-${esc(k.id)}" name="estado" style="width:auto">${opcoes(Object.entries(B_ESTADOS_K).map(([v, [l]]) => [v, l]), k.estado)}</select><button class="btn btn-sm" type="submit">Atualizar estado</button></form>` : '';
+      return `<li style="padding:12px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.tipo] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
+    };
+    const hist = lista.length ? `<ul style="list-style:none;margin:0;padding:0">${lista.map(item).join('')}</ul>` : '<p class="muted">Ainda sem contactos registados.</p>';
+    return cab + `<div class="fc-g2"><div class="fc-g2a">${panel('Histórico de comunicação', hist)}</div><div class="fc-g2b">${panel('Registo rápido', form)}</div></div>`;
+  }
+
+  // Entradas do histórico da ficha além das obrigações: pedidos, documentos e comunicação.
+  function bHistorico(cid) {
+    const out = [];
+    for (const p of R.requests.filter((x) => x.client === cid)) {
+      out.push({ em: new Date(p.criadoEm), t: 'Pedido de documentos criado: ' + p.title, a: U(p.criadoPor).name });
+      for (const d of p.documentos) out.push({ em: new Date(d.em), t: 'Documento recebido para o pedido: ' + p.title, a: d.origem === 'portal' ? 'Portal do cliente' : 'Equipa' });
+    }
+    for (const d of R.docs.filter((x) => x.client === cid)) out.push({ em: new Date(d.at), t: 'Documento carregado: ' + d.name, a: U(d.by).name });
+    for (const k of bContactosDe(cid)) out.push({ em: new Date(k.em), t: (B_TIPOS[k.tipo] || 'Contacto') + ' por ' + (B_CANAIS[k.canal] || k.canal).toLowerCase() + ': ' + k.assunto + ' (' + (B_ESTADOS_K[k.estado]?.[0] || k.estado).toLowerCase() + ')', a: U(k.autor).name });
+    return out;
+  }
+
+  // CSV gerado no navegador com as colunas do modelo de importação (pode voltar a ser importado).
+  function bExportarCarteira() {
+    const lista = clientesFiltrados();
+    if (!lista.length) { toast('Não há clientes na lista para exportar.', { error: true }); return; }
+    // Fórmulas em folhas de cálculo: prefixo ' em células que começam por = + - @ e não são só números (telefones mantêm-se).
+    const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+\d ().-]+$/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const quem = (id) => { const u = R.users.find((x) => x.id === id); return u ? (u.email || u.name) : ''; };
+    const linhas = [['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico', 'cae', 'email', 'telefone', 'servicos'],
+      ...lista.map((c) => [c.name, soDigitos(c.nif), c.type, c.status, c.regime, quem(c.cc), quem(c.tc), c.cae || '', c.email || '', c.phone || '', (c.tags || []).join('|')])];
+    const csv = '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'carteira-clientes-' + diaIso(R.TODAY) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`${lista.length} cliente${lista.length > 1 ? 's' : ''} exportado${lista.length > 1 ? 's' : ''} para CSV.`);
+  }
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-b]'); if (!a) return;
+    if (a.dataset.b === 'cl-exportar') bExportarCarteira();
+    else if (a.dataset.b === 'pedido-novo') bNovoPedido(a.dataset.c || parse().q.c || '', '');
+    else if (a.dataset.b === 'pedido-ver') bVerPedido(a.dataset.id);
+    else if (a.dataset.b === 'recarregar') { bDados.estado = 'carregando'; bRecarregar(); }
+  });
+  document.addEventListener('change', (e) => {
+    const f = e.target.closest && e.target.closest('[data-b-filtros]'); if (!f) return;
+    const d = Object.fromEntries([...new FormData(f)].filter(([, v]) => v));
+    location.hash = url('s18-pedidos-documentos', d);
+  });
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest && e.target.closest('[data-b-form]'); if (!form) return;
+    e.preventDefault();
+    const tipo = form.dataset.bForm;
+    const caixa = $('[data-b-erro]', form.closest('[role="dialog"]') || form);
+    const botoes = $$('button[type="submit"]', form).concat(form.id ? $$(`button[form="${form.id}"]`) : []);
+    const erro = (m) => { if (caixa) caixa.textContent = m; };
+    erro(''); botoes.forEach((b) => { b.disabled = true; });
+    try {
+      if (tipo === 'pedido-novo') {
+        const b = Object.fromEntries(new FormData(form));
+        if (!b.titulo.trim()) throw new Error('Indique o título do pedido.');
+        if (!b.prazo) throw new Error('Indique o prazo.');
+        const { pedido } = await pedir('pedidos', { acao: 'criar', cliente: b.cliente, titulo: b.titulo, descricao: b.descricao, prazo: b.prazo, ...(b.obrigacao ? { obrigacao: b.obrigacao } : {}) });
+        bGuardarPedido(pedido); closeLayer(true);
+        const { slug, q } = parse();
+        bAvisar('Pedido criado.', slug === 's18-pedidos-documentos' && q.new ? url('s18-pedidos-documentos', { c: pedido.cliente }) : '');
+      } else if (tipo === 'pedido-estado') {
+        const p = R.requests.find((x) => x.id === form.dataset.id);
+        const estado = e.submitter?.value;
+        const motivo = form.elements.motivo?.value || '';
+        if (estado === 'aberto' && !motivo.trim()) throw new Error('Indique o motivo para reabrir o pedido.');
+        const { pedido } = await pedir('pedidos', { acao: 'estado', id: p.id, estado, versao: p.versao, ...(estado === 'aberto' ? { motivo } : {}) });
+        bGuardarPedido(pedido);
+        bAvisar('Pedido ' + B_PEDIDO[pedido.estado][0].toLowerCase() + '.');
+      } else if (tipo === 'pedido-ligar') {
+        const p = R.requests.find((x) => x.id === form.dataset.id);
+        const { pedido } = await pedir('pedidos', { acao: 'ligar', id: p.id, documento: form.elements.documento.value, versao: p.versao });
+        bGuardarPedido(pedido); render(); bVerPedido(pedido.id); toast('Documento ligado ao pedido.');
+      } else if (tipo === 'pedido-carregar') {
+        const file = form.elements.ficheiro.files[0];
+        if (!file) throw new Error('Escolha um ficheiro.');
+        if (file.size > 15 * 1024 * 1024) throw new Error('Ficheiro acima de 15 MB.');
+        const res = await fetch('/api/documentos/carregar', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Nome': encodeURIComponent(file.name), 'X-Pedido': form.dataset.id }, body: file });
+        const d = await res.json();
+        if (!res.ok) throw Object.assign(new Error(d.erro), { status: res.status });
+        R.docs.unshift(d.documento); bGuardarPedido(d.pedido); render(); bVerPedido(d.pedido.id); toast('Documento carregado e ligado ao pedido.');
+      } else if (tipo === 'contacto-novo') {
+        const b = Object.fromEntries(new FormData(form));
+        if (!b.assunto.trim()) throw new Error('Indique o assunto.');
+        const { contacto } = await pedir('contactos', { acao: 'criar', cliente: form.dataset.c, canal: b.canal, tipo: b.tipo, assunto: b.assunto, nota: b.nota, ...(b.pedido ? { pedido: b.pedido } : {}) });
+        bDados.contactos.unshift(contacto);
+        bAvisar('Registo guardado.');
+      } else if (tipo === 'contacto-estado') {
+        const k = bDados.contactos.find((x) => x.id === form.dataset.id);
+        const { contacto } = await pedir('contactos', { acao: 'estado', id: k.id, estado: form.elements.estado.value, versao: k.versao });
+        bDados.contactos = bDados.contactos.map((x) => x.id === contacto.id ? contacto : x);
+        bAvisar('Estado atualizado.');
+      }
+    } catch (x) {
+      botoes.forEach((b) => { b.disabled = false; });
+      // Erros do servidor e da validação local têm mensagem própria; falhas de rede não.
+      const msg = x.status || x.constructor === Error ? x.message : 'Servidor indisponível. Tente novamente.';
+      // Versão antiga: recarrega os dados e explica.
+      if (x.status === 409) { await bRecarregar(); toast(msg, { error: true }); return; }
+      if (caixa && document.contains(caixa)) erro(msg); else toast(msg, { error: true });
+    }
+  });
   (async () => {
     dCarregar();
     let r; try { r = await fetch('/api/auth/eu'); } catch { r = null; }

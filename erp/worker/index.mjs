@@ -8,6 +8,8 @@ import * as auditoria from './auditoria.mjs';
 import * as cofre from './cofre.mjs';
 import * as documentos from './documentos.mjs';
 import * as leads from './leads.mjs';
+import * as pedidos from './pedidos.mjs';
+import * as contactos from './contactos.mjs';
 import * as portal from './portal.mjs';
 import * as utilizadores from './utilizadores.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, confirmar, publico } from './auth.mjs';
@@ -55,7 +57,7 @@ export async function tratar(req, env) {
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
+    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
   }
   if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
@@ -78,9 +80,15 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });
   if (rota === 'POST /api/documentos/carregar') {
     if (Number(req.headers.get('content-length') || 0) > documentos.MAXIMO) throw new Falha(413, 'Ficheiro acima de 15 MB.');
+    // B: com X-Pedido o documento liga-se ao pedido (mesmo cliente) e o pedido passa a 'recebido'.
+    const idPedido = req.headers.get('x-pedido');
+    if (idPedido) return json(200, await pedidos.carregarComPedido(db, env, sessao, idPedido, req.headers.get('x-nome'), await req.arrayBuffer()));
     return json(200, { documento: await documentos.carregar(db, env, sessao, req.headers.get('x-nome'), await req.arrayBuffer()) });
   }
   if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'));
+  /* B: pedidos de documentos e comunicação */
+  if (rota === 'POST /api/pedidos') return json(200, { pedido: await pedidos.operar(db, sessao, await corpo(req)) });
+  if (rota === 'POST /api/contactos') return json(200, { contacto: await contactos.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/cofre/registo') return json(200, await cofre.registo(db, sessao));
   if (url.pathname === '/api/portal-contas' || url.pathname === '/api/portal-contas/desativar') return portal.contas(req, env, url, sessao); // C2: contas do portal geridas pela equipa
   throw new Falha(404, 'Endereço indisponível.');

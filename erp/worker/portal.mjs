@@ -1,9 +1,9 @@
 // Portal do cliente: contas, sessão própria (cookie rd_portal) e rotas /api/portal/*.
 // Isolamento: todas as consultas usam o cliente da sessão do portal; nunca um id de cliente vindo do pedido.
-import { Falha, json, corpo, aleatorio, derivar, igual, sha256, hex, ITERACOES } from './util.mjs';
+import { Falha, json, corpo, aleatorio, derivar, igual, sha256, ITERACOES } from './util.mjs';
 import { auditar, validarPalavra } from './auth.mjs';
 import { MAXIMO } from './documentos.mjs';
-import { classificar } from './documentos-nome.mjs';
+import { receberDocumento } from './pedidos.mjs';
 import { OBRIGACOES } from './obrigacoes.mjs';
 
 const SESSAO_MS = 8 * 3600 * 1000;
@@ -88,44 +88,6 @@ async function resumo(db, s) {
 }
 
 // Mesmos formatos e limite dos documentos da equipa (worker/documentos.mjs).
-const FORMATOS = {
-  pdf: ['application/pdf', [0x25, 0x50, 0x44, 0x46]], png: ['image/png', [0x89, 0x50, 0x4e, 0x47]],
-  jpg: ['image/jpeg', [0xff, 0xd8, 0xff]], jpeg: ['image/jpeg', [0xff, 0xd8, 0xff]],
-  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', [0x50, 0x4b]],
-  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', [0x50, 0x4b]],
-  xls: ['application/vnd.ms-excel', [0xd0, 0xcf, 0x11, 0xe0]], csv: ['text/csv', null], xml: ['application/xml', null],
-};
-
-/* C2: trocar por pedidos.receberDocumento na integração */
-// Autor técnico do documento: criado_por do pedido (documentos.criado_por referencia utilizadores); o cliente fica na auditoria.
-async function entregar(db, env, { cliente: c, pedido, nome, corpo: bytesBrutos, autor }) {
-  if (!env.DOCS) throw new Falha(503, 'Armazenamento de documentos indisponível.');
-  const ext = (nome.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase();
-  const formato = FORMATOS[ext];
-  if (!formato) throw new Falha(415, 'Formato não aceite. Use PDF, imagem, Excel, Word, CSV ou XML.');
-  const bytes = new Uint8Array(bytesBrutos);
-  if (!bytes.length) throw new Falha(422, 'Ficheiro vazio.');
-  if (bytes.length > MAXIMO) throw new Falha(413, 'Ficheiro acima de 15 MB.');
-  if (formato[1] && !formato[1].every((b, i) => bytes[i] === b)) throw new Falha(415, 'O conteúdo não corresponde à extensão do ficheiro.');
-  const sha = hex(await crypto.subtle.digest('SHA-256', bytes));
-  if (await db.prepare('SELECT id FROM documentos WHERE cliente = ? AND sha256 = ?').bind(c.id, sha).first()) throw new Falha(409, 'Este ficheiro já foi entregue.');
-  // Se o nome seguir a convenção do gabinete, fica arquivado no período; senão vai para Outros.
-  const r = classificar(nome, [c]);
-  const ano = r.erro ? Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric' }).format(new Date())) : r.ano;
-  const id = 'd_' + aleatorio(10); const chave = `${c.id}/${ano}/${id}.${ext}`; const agora = Date.now();
-  await env.DOCS.put(chave, bytes, { httpMetadata: { contentType: formato[0] } });
-  try {
-    await db.batch([
-      db.prepare(`INSERT INTO documentos (id,cliente,nome,tipo,pasta,mes,trimestre,ano,tamanho,mime,sha256,chave,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(id, c.id, nome, r.erro ? 'Entregue no portal' : r.rotulo, r.erro ? 'Outros' : r.pasta, r.erro ? null : r.mes, r.erro ? null : r.trimestre, ano, bytes.length, formato[0], sha, chave, pedido.criado_por, agora),
-      db.prepare("INSERT INTO pedido_documentos (pedido, documento, origem, em) VALUES (?,?,'portal',?)").bind(pedido.id, id, agora),
-      db.prepare("UPDATE pedidos SET estado = 'recebido', ver = ver + 1, atualizado_em = ? WHERE id = ? AND cliente = ? AND estado IN ('aberto','recebido')").bind(agora, pedido.id, c.id),
-    ]);
-  } catch (e) { await env.DOCS.delete(chave); throw e; } // sem registo, o ficheiro não fica órfão
-  await auditar(db, autor, 'portal.documento.entregue', 'documento', id, { cliente: c.id, pedido: pedido.id, autor_tecnico: pedido.criado_por });
-  return { documento: { id, nome, em: agora }, pedido: { id: pedido.id, estado: 'recebido' } };
-}
-
 async function rotaEntregar(db, env, s, req) {
   if (Number(req.headers.get('content-length') || 0) > MAXIMO) throw new Falha(413, 'Ficheiro acima de 15 MB.');
   const id = String(req.headers.get('x-pedido') || '').slice(0, 64);
@@ -136,7 +98,7 @@ async function rotaEntregar(db, env, s, req) {
   let nome; try { nome = decodeURIComponent(req.headers.get('x-nome') || ''); } catch { nome = ''; }
   nome = nome.replace(/[\\/\0]/g, '').trim();
   if (!nome || nome.length > 160) throw new Falha(422, 'Nome de ficheiro inválido.');
-  return entregar(db, env, { cliente: await cliente(db, s.cliente), pedido, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
+  return receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
 }
 
 // Rotas /api/portal/*: chamadas antes da sessão da equipa; o cookie da equipa não serve aqui.

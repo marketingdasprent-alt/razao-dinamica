@@ -1,0 +1,138 @@
+// Pedidos de documentos ao cliente: criar, mudar estado (com versão), ligar documentos e receber ficheiros (equipa e portal).
+import { Falha, aleatorio } from './util.mjs';
+import { auditar } from './auth.mjs';
+import { podeLer } from './clientes.mjs';
+import { classificar } from './documentos-nome.mjs';
+import { ESCRITA, carteira, validarFicheiro, guardar, semArmazenamento, decodificarNome, paraFront as docFront } from './documentos.mjs';
+
+export const ESTADOS = ['aberto', 'recebido', 'validado', 'cancelado'];
+// Transições permitidas; voltar a 'aberto' exige motivo.
+const TRANSICOES = { aberto: ['recebido', 'cancelado'], recebido: ['validado', 'aberto', 'cancelado'], validado: ['aberto'], cancelado: [] };
+const ACEITA_DOCUMENTOS = ['aberto', 'recebido'];
+
+const diaOk = (s) => typeof s === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+
+export const paraFront = (p, docs = []) => ({
+  id: p.id, cliente: p.cliente, obrigacao: p.obrigacao, titulo: p.titulo, descricao: p.descricao, prazo: p.prazo, estado: p.estado,
+  criadoPor: p.criado_por, versao: p.ver, criadoEm: p.criado_em, atualizadoEm: p.atualizado_em,
+  documentos: docs.map((d) => ({ documento: d.documento, origem: d.origem, em: d.em })),
+});
+
+async function documentosDe(db, ids) {
+  const mapa = new Map(ids.map((id) => [id, []]));
+  if (!ids.length) return mapa;
+  const sql = 'SELECT pedido, documento, origem, em FROM pedido_documentos';
+  const { results } = ids.length === 1 ? await db.prepare(sql + ' WHERE pedido = ? ORDER BY em').bind(ids[0]).all() : await db.prepare(sql + ' ORDER BY em').all();
+  for (const d of results) mapa.get(d.pedido)?.push(d);
+  return mapa;
+}
+
+async function umPedido(db, id) {
+  const p = await db.prepare('SELECT * FROM pedidos WHERE id = ?').bind(id).first();
+  return paraFront(p, (await documentosDe(db, [id])).get(id));
+}
+
+export async function listar(db, sessao) {
+  const ids = new Set((await carteira(db, sessao)).map((c) => c.id));
+  const { results } = await db.prepare('SELECT * FROM pedidos ORDER BY prazo, criado_em LIMIT 2000').all();
+  const vis = results.filter((p) => ids.has(p.cliente));
+  const docs = await documentosDe(db, vis.map((p) => p.id));
+  return vis.map((p) => paraFront(p, docs.get(p.id)));
+}
+
+// Pedido visível e editável pela sessão (TC e CC só na carteira; AU só consulta).
+async function pedidoEditavel(db, sessao, id) {
+  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta pedidos de documentos.');
+  const p = typeof id === 'string' ? await db.prepare('SELECT p.*, c.cc, c.tc FROM pedidos p JOIN clientes c ON c.id = p.cliente WHERE p.id = ?').bind(id).first() : null;
+  if (!p || !podeLer(sessao.perfil, sessao.id, p)) throw new Falha(404, 'Pedido indisponível.');
+  return p;
+}
+
+export async function operar(db, sessao, b) {
+  if (!b || !['criar', 'estado', 'ligar'].includes(b.acao)) throw new Falha(400, 'Ação inválida.');
+  const agora = Date.now();
+  if (b.acao === 'criar') {
+    if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta pedidos de documentos.');
+    const c = typeof b.cliente === 'string' ? await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(b.cliente).first() : null;
+    if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+    const titulo = typeof b.titulo === 'string' ? b.titulo.trim() : '';
+    const descricao = typeof b.descricao === 'string' ? b.descricao.trim() : '';
+    if (!titulo || titulo.length > 160) throw new Falha(422, 'Indique um título até 160 caracteres.');
+    if (descricao.length > 2000) throw new Falha(422, 'A descrição tem no máximo 2000 caracteres.');
+    if (!diaOk(b.prazo)) throw new Falha(422, 'Indique um prazo válido.');
+    let obrigacao = null;
+    if (b.obrigacao) {
+      const o = await db.prepare('SELECT id, cliente FROM obrigacoes WHERE id = ?').bind(String(b.obrigacao)).first();
+      if (!o || o.cliente !== c.id) throw new Falha(422, 'A obrigação não pertence a este cliente.');
+      obrigacao = o.id;
+    }
+    const id = 'p_' + aleatorio(8);
+    await db.prepare('INSERT INTO pedidos (id,cliente,obrigacao,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
+      .bind(id, c.id, obrigacao, titulo, descricao, b.prazo, 'aberto', sessao.id, agora, agora).run();
+    await auditar(db, sessao.id, 'pedido.criado', 'pedido', id, { cliente: c.id, obrigacao });
+    return umPedido(db, id);
+  }
+  const p = await pedidoEditavel(db, sessao, b.id);
+  if (b.acao === 'estado') {
+    if (!ESTADOS.includes(b.estado) || !TRANSICOES[p.estado].includes(b.estado)) throw new Falha(422, 'Mudança de estado não permitida.');
+    const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
+    if (b.estado === 'aberto' && (!motivo || motivo.length > 500)) throw new Falha(422, 'Indique o motivo para reabrir o pedido.');
+    if (b.versao !== p.ver) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+    const r = await db.prepare('UPDATE pedidos SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver).run();
+    if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+    await auditar(db, sessao.id, 'pedido.estado', 'pedido', p.id, { cliente: p.cliente, de: p.estado, para: b.estado, ...(motivo ? { motivo } : {}) });
+    return umPedido(db, p.id);
+  }
+  // ligar: documento já carregado do mesmo cliente.
+  if (b.versao !== undefined && b.versao !== p.ver) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+  if (!ACEITA_DOCUMENTOS.includes(p.estado)) throw new Falha(409, 'O pedido já está fechado.');
+  const d = typeof b.documento === 'string' ? await db.prepare('SELECT id, cliente FROM documentos WHERE id = ?').bind(b.documento).first() : null;
+  if (!d) throw new Falha(404, 'Documento indisponível.');
+  if (d.cliente !== p.cliente) throw new Falha(422, 'O documento é de outro cliente.');
+  const ja = await db.prepare('SELECT 1 FROM pedido_documentos WHERE pedido = ? AND documento = ?').bind(p.id, d.id).first();
+  if (ja) throw new Falha(409, 'O documento já está ligado a este pedido.');
+  await db.batch(ligacao(db, p.id, d.id, 'equipa', agora));
+  await auditar(db, sessao.id, 'pedido.documento_ligado', 'pedido', p.id, { cliente: p.cliente, documento: d.id, origem: 'equipa' });
+  return umPedido(db, p.id);
+}
+
+// Liga o documento e passa o pedido de 'aberto' a 'recebido' (mantém 'recebido' se já estava).
+const ligacao = (db, pedido, documento, origem, agora) => [
+  db.prepare('INSERT INTO pedido_documentos (pedido, documento, origem, em) VALUES (?,?,?,?)').bind(pedido, documento, origem, agora),
+  db.prepare("UPDATE pedidos SET estado = 'recebido', ver = ver + 1, atualizado_em = ? WHERE id = ? AND estado IN ('aberto','recebido')").bind(agora, pedido),
+];
+
+/* Contrato com o portal (Agente C2): grava o ficheiro para o pedido e liga-o.
+   cliente vem da sessão (nunca do pedido recebido); origem 'equipa' ou 'portal'.
+   Com origem 'portal', `autor` é o id do utilizador do portal: documentos.criado_por fica com o criador do pedido
+   (a coluna exige um utilizador da equipa) e a auditoria regista 'portal:<autor>'. */
+export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, origem, autor }) {
+  semArmazenamento(env);
+  if (!['equipa', 'portal'].includes(origem) || typeof autor !== 'string' || !autor) throw new Falha(400, 'Origem inválida.');
+  const p = typeof pedido === 'string' ? await db.prepare('SELECT * FROM pedidos WHERE id = ?').bind(pedido).first() : null;
+  if (!p || p.cliente !== cliente) throw new Falha(404, 'Pedido indisponível.');
+  if (!ACEITA_DOCUMENTOS.includes(p.estado)) throw new Falha(409, 'O pedido já está fechado.');
+  const f = validarFicheiro(nome, corpo);
+  // Pasta e período pelo nome quando segue a convenção; caso contrário fica em Outros, no ano corrente.
+  const cli = await db.prepare('SELECT id, nome, nif FROM clientes WHERE id = ?').bind(cliente).first();
+  const c = classificar(f.nome, [cli]);
+  const r = c.erro ? { cliente, rotulo: 'Documento entregue', pasta: 'Outros', mes: null, trimestre: null, ano: new Date().getFullYear() } : c;
+  const agora = Date.now();
+  const id = await guardar(db, env, { f, r, criadoPor: origem === 'equipa' ? autor : p.criado_por, junto: (doc) => ligacao(db, p.id, doc, origem, agora) });
+  const quem = origem === 'equipa' ? autor : 'portal:' + autor;
+  await auditar(db, quem, 'documento.carregado', 'documento', id, { cliente, tipo: r.rotulo, pedido: p.id, origem });
+  await auditar(db, quem, 'pedido.documento_ligado', 'pedido', p.id, { cliente, documento: id, origem });
+  return { documento: id, pedido: await umPedido(db, p.id) };
+}
+
+// Carregamento da equipa com o cabeçalho X-Pedido.
+export async function carregarComPedido(db, env, sessao, pedidoId, nomeCodificado, corpo) {
+  semArmazenamento(env);
+  const p = await pedidoEditavel(db, sessao, pedidoId);
+  const nome = decodificarNome(nomeCodificado);
+  // Se o nome indica um cliente, tem de ser o do pedido.
+  const r = classificar(nome, await carteira(db, sessao));
+  if (r.cliente && r.cliente !== p.cliente) throw new Falha(422, 'O nome do ficheiro indica outro cliente.');
+  const res = await receberDocumento(db, env, { cliente: p.cliente, pedido: p.id, nome, corpo, origem: 'equipa', autor: sessao.id });
+  return { documento: docFront(await db.prepare('SELECT * FROM documentos WHERE id = ?').bind(res.documento).first()), pedido: res.pedido };
+}

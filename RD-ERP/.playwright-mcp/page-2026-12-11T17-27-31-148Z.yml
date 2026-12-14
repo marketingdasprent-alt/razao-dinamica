@@ -1,0 +1,341 @@
+- generic [active] [ref=f15e1]:
+  - link "Saltar para o conteúdo" [ref=f15e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=f15e3]:
+    - strong [ref=f15e5]: Ambiente local com dados fictícios.
+    - generic [ref=f15e6]: Alterações no mapa, estados e comentários ficam guardados neste computador. Utilize apenas dados fictícios.
+    - link "Mapa de navegação" [ref=f15e7] [cursor=pointer]:
+      - /url: "#/navegacao"
+  - generic [ref=f15e9]:
+    - complementary "Navegação principal" [ref=f15e10]:
+      - link [ref=f15e12] [cursor=pointer]:
+        - /url: "#/s03-dashboard"
+        - img "Razão Dinâmica, ir para o painel" [ref=f15e13]
+      - navigation "Áreas de trabalho" [ref=f15e14]:
+        - list "Painel" [ref=f15e15]:
+          - listitem [ref=f15e16]:
+            - link "Painel" [ref=f15e17] [cursor=pointer]:
+              - /url: "#/s03-dashboard"
+        - group [ref=f15e20]:
+          - generic "Clientes" [ref=f15e21] [cursor=pointer]
+        - group [ref=f15e24]:
+          - generic "Operação fiscal" [ref=f15e25] [cursor=pointer]
+        - group [ref=f15e28]:
+          - generic "Financeiro" [ref=f15e29] [cursor=pointer]
+        - group [ref=f15e32]:
+          - generic "Gestão do gabinete" [ref=f15e33] [cursor=pointer]
+      - generic [ref=f15e36]:
+        - heading "Acesso rápido" [level=2] [ref=f15e37]
+        - link "Novo cliente" [ref=f15e38] [cursor=pointer]:
+          - /url: "#/s05-novo-cliente"
+        - link "Registar documento" [ref=f15e41] [cursor=pointer]:
+          - /url: "#/s17-documentos"
+      - group [ref=f15e44]:
+        - generic "Protótipo" [ref=f15e45] [cursor=pointer]
+      - generic [ref=f15e46]: Protótipo RD-01 · dados sintéticos de 09/12/2026
+    - generic [ref=f15e47]:
+      - banner [ref=f15e48]:
+        - button "Recolher navegação lateral" [expanded] [ref=f15e49] [cursor=pointer]
+        - button "Procurar cliente, NIF, documento ou tarefa (Ctrl K)" [ref=f15e52] [cursor=pointer]:
+          - generic [ref=f15e55]: Procurar cliente, NIF, documento ou tarefa...
+          - generic [ref=f15e56]: Ctrl K
+        - button "Alternar entre tema claro e escuro" [ref=f15e57] [cursor=pointer]
+        - button "Notificações" [ref=f15e62] [cursor=pointer]
+        - generic "Utilizador fictício. Clique para mudar de perfil (simulação)." [ref=f15e66]:
+          - generic [aria-hidden] [ref=f15e67]: NT
+          - generic [ref=f15e68]:
+            - generic [ref=f15e69]: Nuno Teixeira
+            - generic [ref=f15e70]: Administrador
+          - combobox "Simular papel (ver como)" [ref=f15e74] [cursor=pointer]:
+            - option "Administrador" [selected]
+            - option "Administrativo"
+      - main [ref=f15e75]:
+        - generic [ref=f15e76]:
+          - generic [ref=f15e77]:
+            - generic [ref=f15e79]:
+              - heading [level=1] [ref=f15e80]:
+                - text: Boa tarde,
+                - strong [ref=f15e81]: Nuno
+                - text: 👋
+              - paragraph [ref=f15e82]: Aqui está um resumo da operação do gabinete.
+            - region "Cronómetro de atividade" [ref=f15e84]:
+              - generic [ref=f15e85]:
+                - timer [ref=f15e89]: 00:00:00
+                - generic [ref=f15e90]:
+                  - button "Iniciar" [ref=f15e91] [cursor=pointer]
+                  - button "Guardar" [disabled] [ref=f15e95]
+                  - button "Repor" [disabled] [ref=f15e96]
+              - generic [ref=f15e97]:
+                - generic [ref=f15e98]: Cliente
+                - combobox "Cliente" [ref=f15e99]:
+                  - 'option "Cliente (opcional: interno)" [selected]'
+                  - option "Padaria Lumivale, Lda"
+                  - option "Brisamar Têxteis, SA"
+                  - option "Oficina Quintarelo, Lda"
+                  - option "Clínica Serravento, Lda"
+                  - option "Atelier Nortemar, Unip. Lda"
+                  - option "Vinhos Altocampo, Lda"
+                  - option "Transportes Ribaluz, Lda"
+                  - option "Ourivesaria Castanhel, Lda"
+                  - option "Café Pedrafina, Lda"
+                  - option "Gráfica Monteverde, Lda"
+                  - option "Construções Valdossel, SA"
+                  - option "Farmácia Rosaltina, Lda"
+                  - option "Hostel Marévoa, Lda"
+                  - option "Ginásio Fortelume, Lda"
+                  - option "Consultório Ameixial, Lda"
+                  - option "Software Trevinho, Lda"
+                  - option "Talho Serrinha Nova, Lda"
+                  - option "Papelaria Bonsvento, Lda"
+                  - option "Imobiliária Pontelar, Lda"
+                  - option "Cerâmica Barroalva, SA"
+                  - option "Escola de Línguas Idiomar, Lda"
+                  - option "Mercearia Fonteleira, Lda"
+                  - option "Restaurante Salgadeira, Lda"
+                  - option "Agência Vialonga Digital, Lda"
+                  - option "Lavandaria Brancal, Lda"
+                  - option "Associação Cultural Aldeia Viva"
+                  - option "Floricultura Pétalo, Lda"
+                  - option "Mobiliário Carvalhal Novo, Lda"
+                  - option "Laboratório Quimialva, Lda"
+                  - option "Eventos Lumenarte, Lda"
+                  - option "Ana Rita Sequeira (ENI)"
+                  - option "Bruno Faria Tomé (ENI)"
+                  - option "Catarina Leal Mendes (cat. B)"
+                  - option "Duarte Moniz Pacheco (cat. B)"
+                  - option "Eduarda Vilar Simões (ENI)"
+                  - option "Filipe Rocha Amaral (cat. B)"
+                  - option "Gabriela Costa Pinheiro (ENI)"
+                  - option "Henrique Lobo Sarmento (cat. B)"
+                  - option "Isabel Prates Coelho (cat. F)"
+                  - option "João Teles Brandão (ENI)"
+                - generic [ref=f15e100]: Atividade
+                - combobox "Atividade" [ref=f15e101]:
+                  - option "Lançamentos" [selected]
+                  - option "Reconciliação"
+                  - option "Salários"
+                  - option "IVA"
+                  - option "Atendimento"
+                  - option "Fecho"
+                  - option "Outra"
+          - generic [ref=f15e103]:
+            - link "Obrigações em atraso 10 4 bloqueadas ›" [ref=f15e104] [cursor=pointer]:
+              - /url: "#/s08-mapa-mensal?st=at"
+              - generic [ref=f15e108]:
+                - generic [ref=f15e109]: Obrigações em atraso
+                - generic [ref=f15e110]:
+                  - text: "10"
+                  - generic [ref=f15e111]: 4 bloqueadas
+              - text: ›
+            - link "Prontas para submissão 22 25 em revisão ›" [ref=f15e112] [cursor=pointer]:
+              - /url: "#/s08-mapa-mensal?st=ps"
+              - generic [ref=f15e116]:
+                - generic [ref=f15e117]: Prontas para submissão
+                - generic [ref=f15e118]:
+                  - text: "22"
+                  - generic [ref=f15e119]: 25 em revisão
+              - text: ›
+            - link "Pedidos de documentos 15 7 sem resposta ›" [ref=f15e120] [cursor=pointer]:
+              - /url: "#/s18-pedidos-documentos?f=abertos"
+              - generic [ref=f15e124]:
+                - generic [ref=f15e125]: Pedidos de documentos
+                - generic [ref=f15e126]:
+                  - text: "15"
+                  - generic [ref=f15e127]: 7 sem resposta
+              - text: ›
+            - link "Honorários em dívida 9 845,00 € ›" [ref=f15e128] [cursor=pointer]:
+              - /url: "#/s16-honorarios?f=vencidos"
+              - generic [ref=f15e129]:
+                - generic [ref=f15e130]: Honorários em dívida
+                - generic [ref=f15e131]: 9 845,00 €
+              - text: ›
+          - generic [ref=f15e132]:
+            - region "Mapa mensal de obrigações" [ref=f15e133]:
+              - generic [ref=f15e134]:
+                - generic [ref=f15e138]:
+                  - heading "Mapa mensal de obrigações" [level=2] [ref=f15e139]
+                  - generic [ref=f15e140]: Novembro 2026 · 40 clientes
+                - generic [ref=f15e141]:
+                  - generic [ref=f15e142]: 29% concluídas
+                  - img "29% das obrigações aplicáveis submetidas ou concluídas"
+              - generic [ref=f15e143]:
+                - link "44 Submetidas" [ref=f15e144] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=su&cols="
+                  - generic [ref=f15e145]:
+                    - generic [ref=f15e146]: "44"
+                    - generic [ref=f15e147]: Submetidas
+                - link "49 Em execução" [ref=f15e148] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=ex&cols="
+                  - generic [ref=f15e149]:
+                    - generic [ref=f15e150]: "49"
+                    - generic [ref=f15e151]: Em execução
+                - link "23 Aguardar docs" [ref=f15e152] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=ad&cols="
+                  - generic [ref=f15e153]:
+                    - generic [ref=f15e154]: "23"
+                    - generic [ref=f15e155]: Aguardar docs
+                - link "25 Em revisão" [ref=f15e156] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=rv&cols="
+                  - generic [ref=f15e157]:
+                    - generic [ref=f15e158]: "25"
+                    - generic [ref=f15e159]: Em revisão
+                - link "4 Bloqueadas" [ref=f15e160] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=bl&cols="
+                  - generic [ref=f15e161]:
+                    - generic [ref=f15e162]: "4"
+                    - generic [ref=f15e163]: Bloqueadas
+              - table [ref=f15e165]:
+                - rowgroup [ref=f15e166]:
+                  - row [ref=f15e167]:
+                    - columnheader "Cliente" [ref=f15e168]
+                    - columnheader "Obrigação" [ref=f15e169]
+                    - columnheader "Estado" [ref=f15e170]
+                    - columnheader "Prazo" [ref=f15e171]
+                - rowgroup [ref=f15e172]:
+                  - row [ref=f15e173]:
+                    - cell [ref=f15e174]:
+                      - link "Brisamar Têxteis, SA" [ref=f15e175] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C002"
+                    - cell "SS decl." [ref=f15e177]
+                    - cell "Bloqueada" [ref=f15e178]
+                    - cell "10/12" [ref=f15e182]
+                  - row [ref=f15e183]:
+                    - cell [ref=f15e184]:
+                      - link "Mercearia Fonteleira, Lda" [ref=f15e185] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C022"
+                    - cell "DMR" [ref=f15e187]
+                    - cell "Bloqueada" [ref=f15e188]
+                    - cell "10/12" [ref=f15e192]
+                  - row [ref=f15e193]:
+                    - cell [ref=f15e194]:
+                      - link "Padaria Lumivale, Lda" [ref=f15e195] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C001"
+                    - cell "Retenções" [ref=f15e197]
+                    - cell "Bloqueada" [ref=f15e198]
+                    - cell "20/12" [ref=f15e202]
+                  - row [ref=f15e203]:
+                    - cell [ref=f15e204]:
+                      - link "Mobiliário Carvalhal Novo, Lda" [ref=f15e205] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C028"
+                    - cell "Recapitulativa" [ref=f15e207]
+                    - cell "Bloqueada" [ref=f15e208]
+                    - cell "20/12" [ref=f15e212]
+                  - row [ref=f15e213]:
+                    - cell [ref=f15e214]:
+                      - link "Farmácia Rosaltina, Lda" [ref=f15e215] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C012"
+                    - cell "e-fatura" [ref=f15e217]
+                    - cell "Em atraso" [ref=f15e218]
+                    - cell "05/12" [ref=f15e222]
+              - link "Ver mapa completo →" [ref=f15e224] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal"
+            - region "Agenda fiscal" [ref=f15e225]:
+              - generic [ref=f15e230]:
+                - heading "Agenda fiscal" [level=2] [ref=f15e231]
+                - generic "Datas por validar. Dados fictícios." [ref=f15e232]: Próximos prazos legais
+              - list [ref=f15e233]:
+                - listitem [ref=f15e234]:
+                  - generic [ref=f15e236]: 10 dez
+                  - generic [ref=f15e237]: DMR (26 clientes)
+                - listitem [ref=f15e238]:
+                  - generic [ref=f15e240]: 10 dez
+                  - generic [ref=f15e241]: SS decl. (26 clientes)
+                - listitem [ref=f15e242]:
+                  - generic [ref=f15e244]: 15 dez
+                  - generic [ref=f15e245]: Fecho (34 clientes)
+                - listitem [ref=f15e246]:
+                  - generic [ref=f15e248]: 20 dez
+                  - generic [ref=f15e249]: IVA decl. (15 clientes)
+                - listitem [ref=f15e250]:
+                  - generic [ref=f15e252]: 20 dez
+                  - generic [ref=f15e253]: Retenções (26 clientes)
+              - link "Ver calendário →" [ref=f15e255] [cursor=pointer]:
+                - /url: "#/s10-calendario-fiscal"
+            - region "Tarefas" [ref=f15e256]:
+              - generic [ref=f15e257]:
+                - heading "Tarefas" [level=2] [ref=f15e262]
+                - group "Âmbito das tarefas" [ref=f15e263]:
+                  - button "Minhas 0" [ref=f15e264] [cursor=pointer]
+                  - button "Equipa 37" [pressed] [ref=f15e265] [cursor=pointer]:
+                    - text: Equipa
+                    - generic [ref=f15e266]: "37"
+              - list [ref=f15e267]:
+                - listitem [ref=f15e268]:
+                  - link "Lançar faturas de fornecedores" [ref=f15e270] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1026"
+                  - generic [ref=f15e271]: Alta
+                - listitem [ref=f15e272]:
+                  - link "Arquivar comprovativos" [ref=f15e274] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1032"
+                  - generic [ref=f15e275]: Alta
+                - listitem [ref=f15e276]:
+                  - link "Reconciliação bancária" [ref=f15e278] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1001"
+                  - generic [ref=f15e279]: Alta
+                - listitem [ref=f15e280]:
+                  - link "Processar salários" [ref=f15e282] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1046"
+                  - generic [ref=f15e283]: Alta
+                - listitem [ref=f15e284]:
+                  - link "Rever apuramento de IVA" [ref=f15e286] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1033"
+                  - generic [ref=f15e287]: Alta
+              - link "Ver todas as tarefas →" [ref=f15e289] [cursor=pointer]:
+                - /url: "#/s11-tarefas-lista"
+          - generic [ref=f15e290]:
+            - region "Consulta de acessos" [ref=f15e291]:
+              - generic [ref=f15e292]:
+                - generic [ref=f15e296]:
+                  - heading "Consulta de acessos" [level=2] [ref=f15e297]
+                  - generic [ref=f15e298]: Últimos acessos de clientes à plataforma
+                - link "Ver todos →" [ref=f15e299] [cursor=pointer]:
+                  - /url: "#/s07-cofre-acessos"
+              - list "Últimos acessos" [ref=f15e300]:
+                - listitem [ref=f15e301]:
+                  - link "Agência Vialonga Digital, Lda" [ref=f15e305] [cursor=pointer]:
+                    - /url: "#/s06-ficha-cliente?id=C024"
+                  - generic [ref=f15e306]: Portal das Finanças
+                  - generic [ref=f15e307]: Hoje, 18:59
+                - listitem [ref=f15e308]:
+                  - link "Atelier Nortemar, Unip. Lda" [ref=f15e312] [cursor=pointer]:
+                    - /url: "#/s06-ficha-cliente?id=C005"
+                  - generic [ref=f15e313]: Portal das Finanças
+                  - generic [ref=f15e314]: Hoje, 16:49
+                - listitem [ref=f15e315]:
+                  - link "Talho Serrinha Nova, Lda" [ref=f15e319] [cursor=pointer]:
+                    - /url: "#/s06-ficha-cliente?id=C017"
+                  - generic [ref=f15e320]: Portal das Finanças
+                  - generic [ref=f15e321]: Hoje, 14:41
+                - listitem [ref=f15e322]:
+                  - link "Restaurante Salgadeira, Lda" [ref=f15e326] [cursor=pointer]:
+                    - /url: "#/s06-ficha-cliente?id=C023"
+                  - generic [ref=f15e327]: Portal das Finanças
+                  - generic [ref=f15e328]: Hoje, 13:39
+            - region "Visão financeira do gabinete" [ref=f15e329]:
+              - generic [ref=f15e334]:
+                - heading "Visão financeira do gabinete" [level=2] [ref=f15e335]
+                - generic "Dados fictícios" [ref=f15e336]: Últimos 6 meses
+              - generic [ref=f15e337]:
+                - generic [ref=f15e338]:
+                  - img "Honorários faturados e recebidos, de junho a novembro. Junho a outubro são valores ilustrativos." [ref=f15e340]:
+                    - generic [ref=f15e343]: Jun
+                    - generic [ref=f15e346]: Jul
+                    - generic [ref=f15e349]: Ago
+                    - generic [ref=f15e352]: Set
+                    - generic [ref=f15e355]: Out
+                    - generic [ref=f15e358]: Nov
+                  - generic [ref=f15e359]:
+                    - generic [ref=f15e360]: Faturado
+                    - generic [ref=f15e362]: Recebido
+                    - generic [ref=f15e364]: "Jun a Out: ilustrativo"
+                - generic [ref=f15e365]:
+                  - generic [ref=f15e370]:
+                    - generic [ref=f15e371]: Honorários faturados
+                    - generic [ref=f15e372]: 12 110,00 €
+                  - generic [ref=f15e377]:
+                    - generic [ref=f15e378]: Recebimentos
+                    - generic [ref=f15e379]: 2 265,00 €
+                  - generic [ref=f15e384]:
+                    - generic [ref=f15e385]: Pendente
+                    - generic [ref=f15e386]: 9 845,00 €
+  - status

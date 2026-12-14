@@ -1,0 +1,514 @@
+[
+  {
+    "width": 1280,
+    "rota": "s01-login",
+    "nome": "Iniciar sessão",
+    "overflow": 0,
+    "erros": [],
+    "ms": 691
+  },
+  {
+    "width": 1280,
+    "rota": "s02-recuperacao-acesso",
+    "nome": "Recuperar acesso",
+    "overflow": 0,
+    "erros": [],
+    "ms": 110
+  },
+  {
+    "width": 1280,
+    "rota": "s03-dashboard",
+    "nome": "Boa tarde, Helena",
+    "overflow": 0,
+    "erros": [],
+    "ms": 290
+  },
+  {
+    "width": 1280,
+    "rota": "s04-clientes",
+    "nome": "Clientes",
+    "overflow": 0,
+    "erros": [],
+    "ms": 128
+  },
+  {
+    "width": 1280,
+    "rota": "s05-novo-cliente",
+    "nome": "Novo cliente",
+    "overflow": 0,
+    "erros": [],
+    "ms": 74
+  },
+  {
+    "width": 1280,
+    "rota": "s06-ficha-cliente",
+    "nome": "Brisamar Têxteis, SA",
+    "overflow": 0,
+    "erros": [],
+    "ms": 338
+  },
+  {
+    "width": 1280,
+    "rota": "s07-cofre-acessos",
+    "nome": "Cofre de acessos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 104
+  },
+  {
+    "width": 1280,
+    "rota": "s08-mapa-mensal",
+    "nome": "Mapa mensal de obrigações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 418
+  },
+  {
+    "width": 1280,
+    "rota": "s09-detalhe-obrigacao",
+    "nome": "IVA declaração periódica",
+    "overflow": 0,
+    "erros": [],
+    "ms": 66
+  },
+  {
+    "width": 1280,
+    "rota": "s10-calendario-fiscal",
+    "nome": "Calendário fiscal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 204
+  },
+  {
+    "width": 1280,
+    "rota": "s11-tarefas-lista",
+    "nome": "Tarefas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 96
+  },
+  {
+    "width": 1280,
+    "rota": "s12-tarefas-kanban",
+    "nome": "Tarefas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 97
+  },
+  {
+    "width": 1280,
+    "rota": "s13-detalhe-tarefa",
+    "nome": "Tarefa T1000",
+    "overflow": 0,
+    "erros": [],
+    "ms": 85
+  },
+  {
+    "width": 1280,
+    "rota": "s14-fecho-mensal",
+    "nome": "Fecho mensal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 72
+  },
+  {
+    "width": 1280,
+    "rota": "s15-contratos",
+    "nome": "Contratos e avenças",
+    "overflow": 0,
+    "erros": [],
+    "ms": 148
+  },
+  {
+    "width": 1280,
+    "rota": "s16-honorarios",
+    "nome": "Honorários e cobranças",
+    "overflow": 0,
+    "erros": [],
+    "ms": 171
+  },
+  {
+    "width": 1280,
+    "rota": "s17-documentos",
+    "nome": "Documentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 73
+  },
+  {
+    "width": 1280,
+    "rota": "s18-pedidos-documentos",
+    "nome": "Pedidos de documentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 91
+  },
+  {
+    "width": 1280,
+    "rota": "s19-registo-horas",
+    "nome": "Registo de horas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 91
+  },
+  {
+    "width": 1280,
+    "rota": "s20-rentabilidade",
+    "nome": "Rentabilidade",
+    "overflow": 0,
+    "erros": [],
+    "ms": 101
+  },
+  {
+    "width": 1280,
+    "rota": "s21-leads",
+    "nome": "Leads e onboarding",
+    "overflow": 0,
+    "erros": [],
+    "ms": 54
+  },
+  {
+    "width": 1280,
+    "rota": "s22-equipa",
+    "nome": "Carga da equipa",
+    "overflow": 0,
+    "erros": [],
+    "ms": 53
+  },
+  {
+    "width": 1280,
+    "rota": "s23-permissoes",
+    "nome": "Equipa e permissões",
+    "overflow": 0,
+    "erros": [],
+    "ms": 61
+  },
+  {
+    "width": 1280,
+    "rota": "s24-relatorios",
+    "nome": "Relatórios",
+    "overflow": 0,
+    "erros": [],
+    "ms": 123
+  },
+  {
+    "width": 1280,
+    "rota": "s25-auditoria",
+    "nome": "Auditoria",
+    "overflow": 0,
+    "erros": [],
+    "ms": 106
+  },
+  {
+    "width": 1280,
+    "rota": "s26-integracoes",
+    "nome": "Integrações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 75
+  },
+  {
+    "width": 1280,
+    "rota": "s27-configuracoes",
+    "nome": "Configurações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 53
+  },
+  {
+    "width": 1280,
+    "rota": "s28-portal-dashboard",
+    "nome": "Olá, bem-vindo ao seu portal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 64
+  },
+  {
+    "width": 1280,
+    "rota": "s29-portal-documentos",
+    "nome": "Documentos e pedidos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 66
+  },
+  {
+    "width": 1280,
+    "rota": "s30-portal-obrigacoes",
+    "nome": "Obrigações e pagamentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 116
+  },
+  {
+    "width": 1280,
+    "rota": "s31-portal-honorarios",
+    "nome": "Honorários",
+    "overflow": 0,
+    "erros": [],
+    "ms": 84
+  },
+  {
+    "width": 1280,
+    "rota": "s32-portal-comunicacoes",
+    "nome": "Mensagens",
+    "overflow": 0,
+    "erros": [],
+    "ms": 71
+  },
+  {
+    "width": 375,
+    "rota": "s01-login",
+    "nome": "Iniciar sessão",
+    "overflow": 0,
+    "erros": [],
+    "ms": 452
+  },
+  {
+    "width": 375,
+    "rota": "s02-recuperacao-acesso",
+    "nome": "Recuperar acesso",
+    "overflow": 0,
+    "erros": [],
+    "ms": 99
+  },
+  {
+    "width": 375,
+    "rota": "s03-dashboard",
+    "nome": "Boa tarde, Helena",
+    "overflow": 0,
+    "erros": [],
+    "ms": 292
+  },
+  {
+    "width": 375,
+    "rota": "s04-clientes",
+    "nome": "Clientes",
+    "overflow": 0,
+    "erros": [],
+    "ms": 133
+  },
+  {
+    "width": 375,
+    "rota": "s05-novo-cliente",
+    "nome": "Novo cliente",
+    "overflow": 0,
+    "erros": [],
+    "ms": 56
+  },
+  {
+    "width": 375,
+    "rota": "s06-ficha-cliente",
+    "nome": "Brisamar Têxteis, SA",
+    "overflow": 0,
+    "erros": [],
+    "ms": 80
+  },
+  {
+    "width": 375,
+    "rota": "s07-cofre-acessos",
+    "nome": "Cofre de acessos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 105
+  },
+  {
+    "width": 375,
+    "rota": "s08-mapa-mensal",
+    "nome": "Mapa mensal de obrigações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 385
+  },
+  {
+    "width": 375,
+    "rota": "s09-detalhe-obrigacao",
+    "nome": "IVA declaração periódica",
+    "overflow": 0,
+    "erros": [],
+    "ms": 85
+  },
+  {
+    "width": 375,
+    "rota": "s10-calendario-fiscal",
+    "nome": "Calendário fiscal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 64
+  },
+  {
+    "width": 375,
+    "rota": "s11-tarefas-lista",
+    "nome": "Tarefas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 100
+  },
+  {
+    "width": 375,
+    "rota": "s12-tarefas-kanban",
+    "nome": "Tarefas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 101
+  },
+  {
+    "width": 375,
+    "rota": "s13-detalhe-tarefa",
+    "nome": "Tarefa T1000",
+    "overflow": 0,
+    "erros": [],
+    "ms": 43
+  },
+  {
+    "width": 375,
+    "rota": "s14-fecho-mensal",
+    "nome": "Fecho mensal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 41
+  },
+  {
+    "width": 375,
+    "rota": "s15-contratos",
+    "nome": "Contratos e avenças",
+    "overflow": 0,
+    "erros": [],
+    "ms": 73
+  },
+  {
+    "width": 375,
+    "rota": "s16-honorarios",
+    "nome": "Honorários e cobranças",
+    "overflow": 0,
+    "erros": [],
+    "ms": 130
+  },
+  {
+    "width": 375,
+    "rota": "s17-documentos",
+    "nome": "Documentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 74
+  },
+  {
+    "width": 375,
+    "rota": "s18-pedidos-documentos",
+    "nome": "Pedidos de documentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 57
+  },
+  {
+    "width": 375,
+    "rota": "s19-registo-horas",
+    "nome": "Registo de horas",
+    "overflow": 0,
+    "erros": [],
+    "ms": 57
+  },
+  {
+    "width": 375,
+    "rota": "s20-rentabilidade",
+    "nome": "Rentabilidade",
+    "overflow": 0,
+    "erros": [],
+    "ms": 74
+  },
+  {
+    "width": 375,
+    "rota": "s21-leads",
+    "nome": "Leads e onboarding",
+    "overflow": 0,
+    "erros": [],
+    "ms": 106
+  },
+  {
+    "width": 375,
+    "rota": "s22-equipa",
+    "nome": "Carga da equipa",
+    "overflow": 0,
+    "erros": [],
+    "ms": 111
+  },
+  {
+    "width": 375,
+    "rota": "s23-permissoes",
+    "nome": "Equipa e permissões",
+    "overflow": 0,
+    "erros": [],
+    "ms": 58
+  },
+  {
+    "width": 375,
+    "rota": "s24-relatorios",
+    "nome": "Relatórios",
+    "overflow": 0,
+    "erros": [],
+    "ms": 64
+  },
+  {
+    "width": 375,
+    "rota": "s25-auditoria",
+    "nome": "Auditoria",
+    "overflow": 0,
+    "erros": [],
+    "ms": 76
+  },
+  {
+    "width": 375,
+    "rota": "s26-integracoes",
+    "nome": "Integrações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 64
+  },
+  {
+    "width": 375,
+    "rota": "s27-configuracoes",
+    "nome": "Configurações",
+    "overflow": 0,
+    "erros": [],
+    "ms": 64
+  },
+  {
+    "width": 375,
+    "rota": "s28-portal-dashboard",
+    "nome": "Olá, bem-vindo ao seu portal",
+    "overflow": 0,
+    "erros": [],
+    "ms": 39
+  },
+  {
+    "width": 375,
+    "rota": "s29-portal-documentos",
+    "nome": "Documentos e pedidos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 48
+  },
+  {
+    "width": 375,
+    "rota": "s30-portal-obrigacoes",
+    "nome": "Obrigações e pagamentos",
+    "overflow": 0,
+    "erros": [],
+    "ms": 40
+  },
+  {
+    "width": 375,
+    "rota": "s31-portal-honorarios",
+    "nome": "Honorários",
+    "overflow": 0,
+    "erros": [],
+    "ms": 72
+  },
+  {
+    "width": 375,
+    "rota": "s32-portal-comunicacoes",
+    "nome": "Mensagens",
+    "overflow": 0,
+    "erros": [],
+    "ms": 37
+  }
+]

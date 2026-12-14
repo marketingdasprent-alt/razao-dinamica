@@ -1,0 +1,403 @@
+- generic [active] [ref=f2e1]:
+  - link "Saltar para o conteúdo" [ref=f2e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=f2e3]:
+    - strong [ref=f2e5]: Ambiente local com dados fictícios.
+    - generic [ref=f2e6]: Alterações no mapa, estados e comentários ficam guardados neste computador. Utilize apenas dados fictícios.
+    - link "Mapa de navegação" [ref=f2e7] [cursor=pointer]:
+      - /url: "#/navegacao"
+  - generic [ref=f2e9]:
+    - complementary "Navegação principal" [ref=f2e10]:
+      - link [ref=f2e12] [cursor=pointer]:
+        - /url: "#/s03-dashboard"
+        - img "Razão Dinâmica, ir para o painel" [ref=f2e13]
+      - navigation "Áreas de trabalho" [ref=f2e14]:
+        - group [ref=f2e15]:
+          - generic "Espaço de trabalho" [ref=f2e16] [cursor=pointer]
+          - list "Espaço de trabalho" [ref=f2e17]:
+            - listitem [ref=f2e18]:
+              - link "Painel" [ref=f2e19] [cursor=pointer]:
+                - /url: "#/s03-dashboard"
+            - listitem [ref=f2e22]:
+              - link "O meu trabalho" [ref=f2e23] [cursor=pointer]:
+                - /url: "#/meu-trabalho"
+            - listitem [ref=f2e26]:
+              - link "Agenda fiscal" [ref=f2e27] [cursor=pointer]:
+                - /url: "#/s10-calendario-fiscal"
+            - listitem [ref=f2e30]:
+              - link "Tarefas" [ref=f2e31] [cursor=pointer]:
+                - /url: "#/s11-tarefas-lista"
+        - group [ref=f2e34]:
+          - generic "Operação fiscal" [ref=f2e35] [cursor=pointer]
+        - group [ref=f2e36]:
+          - generic "Clientes" [ref=f2e37] [cursor=pointer]
+        - group [ref=f2e38]:
+          - generic "Financeiro" [ref=f2e39] [cursor=pointer]
+        - group [ref=f2e40]:
+          - generic "Gestão do gabinete" [ref=f2e41] [cursor=pointer]
+        - generic [ref=f2e42]:
+          - link "Portal do cliente" [ref=f2e43] [cursor=pointer]:
+            - /url: "#/s28-portal-dashboard"
+          - link "Mapa de navegação" [ref=f2e46] [cursor=pointer]:
+            - /url: "#/navegacao"
+          - link "Componentes" [ref=f2e49] [cursor=pointer]:
+            - /url: "#/guia-estilo"
+      - generic [ref=f2e52]:
+        - heading "Acesso rápido" [level=2] [ref=f2e53]
+        - link "Novo cliente" [ref=f2e54] [cursor=pointer]:
+          - /url: "#/s05-novo-cliente"
+        - link "Nova tarefa" [ref=f2e57] [cursor=pointer]:
+          - /url: "#/s11-tarefas-lista?acao=nova"
+        - link "Pedir documentos" [ref=f2e60] [cursor=pointer]:
+          - /url: "#/s18-pedidos-documentos?new=1"
+        - link "Registar documento" [ref=f2e63] [cursor=pointer]:
+          - /url: "#/s17-documentos"
+      - generic [ref=f2e66]: Protótipo RD-01 · dados sintéticos de 09/12/2026
+    - generic [ref=f2e67]:
+      - banner [ref=f2e68]:
+        - button "Recolher navegação lateral" [expanded] [ref=f2e69] [cursor=pointer]
+        - navigation "Localização" [ref=f2e72]:
+          - link "Razão Dinâmica" [ref=f2e73] [cursor=pointer]:
+            - /url: "#/s03-dashboard"
+          - generic [aria-hidden] [ref=f2e74]: /
+          - generic [ref=f2e75]: Painel
+        - button "Procurar cliente, NIF, documento ou tarefa (Ctrl K)" [ref=f2e76] [cursor=pointer]:
+          - generic [ref=f2e79]: Procurar cliente, NIF, documento ou tarefa...
+          - generic [ref=f2e80]: Ctrl K
+        - button "Alternar entre tema claro e escuro" [ref=f2e81] [cursor=pointer]
+        - generic [ref=f2e86]:
+          - generic [ref=f2e87]: Ver como
+          - combobox "Simular papel" [ref=f2e88]:
+            - option "Administrador" [selected]
+            - option "Administrativo"
+        - generic "Utilizador fictício" [ref=f2e89]:
+          - generic [aria-hidden] [ref=f2e90]: NT
+          - generic [ref=f2e91]:
+            - generic [ref=f2e92]: Nuno Teixeira
+            - generic [ref=f2e93]: Administrador
+      - main [ref=f2e94]:
+        - generic [ref=f2e95]:
+          - generic [ref=f2e96]:
+            - generic [ref=f2e98]:
+              - heading [level=1] [ref=f2e99]:
+                - text: Boa tarde,
+                - strong [ref=f2e100]: Nuno
+                - text: 👋
+              - paragraph [ref=f2e101]: Aqui está um resumo da operação do gabinete.
+            - generic [ref=f2e102]: Quarta-feira, 9 de dezembro de 2026
+          - generic [ref=f2e107]:
+            - link "Obrigações em atraso 10 4 bloqueadas ›" [ref=f2e108] [cursor=pointer]:
+              - /url: "#/s08-mapa-mensal?st=at"
+              - generic [ref=f2e112]:
+                - generic [ref=f2e113]: Obrigações em atraso
+                - generic [ref=f2e114]:
+                  - text: "10"
+                  - generic [ref=f2e115]: 4 bloqueadas
+              - text: ›
+            - link "Prontas para submissão 22 25 em revisão ›" [ref=f2e116] [cursor=pointer]:
+              - /url: "#/s08-mapa-mensal?st=ps"
+              - generic [ref=f2e120]:
+                - generic [ref=f2e121]: Prontas para submissão
+                - generic [ref=f2e122]:
+                  - text: "22"
+                  - generic [ref=f2e123]: 25 em revisão
+              - text: ›
+            - link "Pedidos de documentos 15 7 sem resposta ›" [ref=f2e124] [cursor=pointer]:
+              - /url: "#/s18-pedidos-documentos?f=abertos"
+              - generic [ref=f2e128]:
+                - generic [ref=f2e129]: Pedidos de documentos
+                - generic [ref=f2e130]:
+                  - text: "15"
+                  - generic [ref=f2e131]: 7 sem resposta
+              - text: ›
+            - link "Honorários em dívida 9845,00 € ›" [ref=f2e132] [cursor=pointer]:
+              - /url: "#/s16-honorarios?f=vencidos"
+              - generic [ref=f2e133]:
+                - generic [ref=f2e134]: Honorários em dívida
+                - generic [ref=f2e135]: 9845,00 €
+              - text: ›
+          - generic [ref=f2e136]:
+            - region "Mapa mensal de obrigações" [ref=f2e137]:
+              - generic [ref=f2e138]:
+                - generic [ref=f2e142]:
+                  - heading "Mapa mensal de obrigações" [level=2] [ref=f2e143]
+                  - generic [ref=f2e144]: Novembro 2026 · 40 clientes
+                - generic [ref=f2e145]:
+                  - generic [ref=f2e146]: 29% concluídas
+                  - img "29% das obrigações aplicáveis submetidas ou concluídas" [ref=f2e147]
+              - generic [ref=f2e149]:
+                - link "44 Submetidas" [ref=f2e150] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=su&cols="
+                  - generic [ref=f2e151]:
+                    - generic [ref=f2e152]: "44"
+                    - generic [ref=f2e153]: Submetidas
+                - link "49 Em execução" [ref=f2e154] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=ex&cols="
+                  - generic [ref=f2e155]:
+                    - generic [ref=f2e156]: "49"
+                    - generic [ref=f2e157]: Em execução
+                - link "23 A aguardar docs" [ref=f2e158] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=ad&cols="
+                  - generic [ref=f2e159]:
+                    - generic [ref=f2e160]: "23"
+                    - generic [ref=f2e161]: A aguardar docs
+                - link "25 Em revisão" [ref=f2e162] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=rv&cols="
+                  - generic [ref=f2e163]:
+                    - generic [ref=f2e164]: "25"
+                    - generic [ref=f2e165]: Em revisão
+                - link "4 Bloqueadas" [ref=f2e166] [cursor=pointer]:
+                  - /url: "#/s08-mapa-mensal?st=bl&cols="
+                  - generic [ref=f2e167]:
+                    - generic [ref=f2e168]: "4"
+                    - generic [ref=f2e169]: Bloqueadas
+              - table [ref=f2e171]:
+                - rowgroup [ref=f2e172]:
+                  - row [ref=f2e173]:
+                    - columnheader "Cliente" [ref=f2e174]
+                    - columnheader "Principais obrigações" [ref=f2e175]
+                    - columnheader "Estado" [ref=f2e176]
+                    - columnheader "Prazo" [ref=f2e177]
+                - rowgroup [ref=f2e178]:
+                  - row [ref=f2e179]:
+                    - cell [ref=f2e180]:
+                      - link "Brisamar Têxteis, SA" [ref=f2e181] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C002"
+                    - cell "SS decl." [ref=f2e183]
+                    - cell "Bloqueada" [ref=f2e184]
+                    - cell "10/12" [ref=f2e188]
+                  - row [ref=f2e189]:
+                    - cell [ref=f2e190]:
+                      - link "Mercearia Fonteleira, Lda" [ref=f2e191] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C022"
+                    - cell "DMR" [ref=f2e193]
+                    - cell "Bloqueada" [ref=f2e194]
+                    - cell "10/12" [ref=f2e198]
+                  - row [ref=f2e199]:
+                    - cell [ref=f2e200]:
+                      - link "Padaria Lumivale, Lda" [ref=f2e201] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C001"
+                    - cell "Retenções" [ref=f2e203]
+                    - cell "Bloqueada" [ref=f2e204]
+                    - cell "20/12" [ref=f2e208]
+                  - row [ref=f2e209]:
+                    - cell [ref=f2e210]:
+                      - link "Mobiliário Carvalhal Novo, Lda" [ref=f2e211] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C028"
+                    - cell "Recapitulativa" [ref=f2e213]
+                    - cell "Bloqueada" [ref=f2e214]
+                    - cell "20/12" [ref=f2e218]
+                  - row [ref=f2e219]:
+                    - cell [ref=f2e220]:
+                      - link "Farmácia Rosaltina, Lda" [ref=f2e221] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C012"
+                    - cell "e-fatura" [ref=f2e223]
+                    - cell "Em atraso" [ref=f2e224]
+                    - cell "05/12" [ref=f2e228]
+              - link "Ver mapa completo →" [ref=f2e230] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal"
+            - region "Agenda fiscal" [ref=f2e231]:
+              - generic [ref=f2e232]:
+                - generic [ref=f2e236]:
+                  - heading "Agenda fiscal" [level=2] [ref=f2e237]
+                  - generic [ref=f2e238]: Próximos prazos legais · por validarfictício
+                - link "Ver calendário →" [ref=f2e239] [cursor=pointer]:
+                  - /url: "#/s10-calendario-fiscal"
+              - list [ref=f2e240]:
+                - listitem [ref=f2e241]:
+                  - generic [ref=f2e243]: 10 dez
+                  - generic [ref=f2e244]:
+                    - text: DMR (26 clientes)
+                    - generic [ref=f2e245]: "Ref.: Novembro"
+                - listitem [ref=f2e246]:
+                  - generic [ref=f2e248]: 10 dez
+                  - generic [ref=f2e249]:
+                    - text: SS decl. (26 clientes)
+                    - generic [ref=f2e250]: "Ref.: Novembro"
+                - listitem [ref=f2e251]:
+                  - generic [ref=f2e253]: 15 dez
+                  - generic [ref=f2e254]:
+                    - text: Fecho (34 clientes)
+                    - generic [ref=f2e255]: "Ref.: Novembro"
+                - listitem [ref=f2e256]:
+                  - generic [ref=f2e258]: 20 dez
+                  - generic [ref=f2e259]:
+                    - text: IVA decl. (15 clientes)
+                    - generic [ref=f2e260]: "Ref.: Outubro"
+                - listitem [ref=f2e261]:
+                  - generic [ref=f2e263]: 20 dez
+                  - generic [ref=f2e264]:
+                    - text: Retenções (26 clientes)
+                    - generic [ref=f2e265]: "Ref.: Novembro"
+            - region "Tarefas" [ref=f2e266]:
+              - generic [ref=f2e267]:
+                - heading "Tarefas" [level=2] [ref=f2e272]
+                - group "Âmbito das tarefas" [ref=f2e273]:
+                  - button "Minhas 0" [ref=f2e274] [cursor=pointer]
+                  - button "Equipa 37" [pressed] [ref=f2e275] [cursor=pointer]
+              - list [ref=f2e276]:
+                - listitem [ref=f2e277]:
+                  - link "Lançar faturas de fornecedores – Filipe Rocha Amaral (cat. B)" [ref=f2e279] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1026"
+                  - generic [ref=f2e280]: 02/12
+                  - generic [ref=f2e281]: Alta
+                - listitem [ref=f2e282]:
+                  - link "Arquivar comprovativos – Gráfica Monteverde" [ref=f2e284] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1032"
+                  - generic [ref=f2e285]: 02/12
+                  - generic [ref=f2e286]: Alta
+                - listitem [ref=f2e287]:
+                  - link "Reconciliação bancária – Transportes Ribaluz" [ref=f2e289] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1001"
+                  - generic [ref=f2e290]: 03/12
+                  - generic [ref=f2e291]: Alta
+                - listitem [ref=f2e292]:
+                  - link "Processar salários – Ginásio Fortelume" [ref=f2e294] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1046"
+                  - generic [ref=f2e295]: 03/12
+                  - generic [ref=f2e296]: Alta
+                - listitem [ref=f2e297]:
+                  - link "Rever apuramento de IVA – Cerâmica Barroalva" [ref=f2e299] [cursor=pointer]:
+                    - /url: "#/s13-detalhe-tarefa?id=T1033"
+                  - generic [ref=f2e300]: 04/12
+                  - generic [ref=f2e301]: Alta
+              - link "Ver todas →" [ref=f2e303] [cursor=pointer]:
+                - /url: "#/s11-tarefas-lista"
+          - generic [ref=f2e304]:
+            - region "Consulta de acessos" [ref=f2e305]:
+              - generic [ref=f2e306]:
+                - generic [ref=f2e310]:
+                  - heading "Consulta de acessos" [level=2] [ref=f2e311]
+                  - generic [ref=f2e312]: Plataforma, titular e validade. Sem palavras-passe.
+                - generic [ref=f2e313]: Cliente ou NIF
+                - searchbox "Cliente ou NIF" [ref=f2e315]
+                - link "Abrir cofre →" [ref=f2e316] [cursor=pointer]:
+                  - /url: "#/s07-cofre-acessos"
+              - generic [ref=f2e317]:
+                - paragraph [ref=f2e318]: A mostrar as próximas validades. Escreva um nome ou NIF para ver todos os acessos do cliente.
+                - table [ref=f2e319]:
+                  - rowgroup [ref=f2e320]:
+                    - row [ref=f2e321]:
+                      - columnheader "Cliente" [ref=f2e322]
+                      - columnheader "Plataforma" [ref=f2e323]
+                      - columnheader "Tipo de acesso" [ref=f2e324]
+                      - columnheader "Titular" [ref=f2e325]
+                      - columnheader "Validade" [ref=f2e326]
+                  - rowgroup [ref=f2e327]:
+                    - row [ref=f2e328]:
+                      - cell [ref=f2e329]:
+                        - link "Padaria Lumivale" [ref=f2e330] [cursor=pointer]:
+                          - /url: "#/s06-ficha-cliente?id=C001"
+                      - cell "Portal das Finanças" [ref=f2e331]
+                      - cell "Nomeação de CC (AT)" [ref=f2e332]
+                      - cell "Rui Carvalho" [ref=f2e333]
+                      - cell "01/01/2027 Em vigor" [ref=f2e334]
+                    - row [ref=f2e335]:
+                      - cell [ref=f2e336]:
+                        - link "Café Pedrafina" [ref=f2e337] [cursor=pointer]:
+                          - /url: "#/s06-ficha-cliente?id=C009"
+                      - cell "Segurança Social Direta" [ref=f2e338]
+                      - cell "Segredo no gestor externo" [ref=f2e339]
+                      - cell "Tiago Freitas" [ref=f2e340]
+                      - cell "01/01/2027 Em vigor" [ref=f2e341]
+                    - row [ref=f2e342]:
+                      - cell [ref=f2e343]:
+                        - link "Hostel Marévoa" [ref=f2e344] [cursor=pointer]:
+                          - /url: "#/s06-ficha-cliente?id=C013"
+                      - cell "Portal das Finanças" [ref=f2e345]
+                      - cell "Nomeação de CC (AT)" [ref=f2e346]
+                      - cell "Rui Carvalho" [ref=f2e347]
+                      - cell "01/01/2027 Em vigor" [ref=f2e348]
+                    - row [ref=f2e349]:
+                      - cell [ref=f2e350]:
+                        - link "Escola de Línguas Idiomar" [ref=f2e351] [cursor=pointer]:
+                          - /url: "#/s06-ficha-cliente?id=C021"
+                      - cell "Segurança Social Direta" [ref=f2e352]
+                      - cell "Representação SS Direta" [ref=f2e353]
+                      - cell "Tiago Freitas" [ref=f2e354]
+                      - cell "01/01/2027 Em vigor" [ref=f2e355]
+            - region "Visão financeira do gabinete" [ref=f2e356]:
+              - generic [ref=f2e357]:
+                - generic [ref=f2e361]:
+                  - heading "Visão financeira do gabinete" [level=2] [ref=f2e362]
+                  - generic [ref=f2e363]: Honorários, recebimentos e pendentesfictício
+                - generic [ref=f2e364]: Últimos 6 meses
+              - generic [ref=f2e365]:
+                - generic [ref=f2e366]:
+                  - generic [ref=f2e367]:
+                    - generic [ref=f2e368]: Honorários faturados
+                    - generic [ref=f2e369]: 12 110,00 €
+                  - generic [ref=f2e370]:
+                    - generic [ref=f2e371]: Recebimentos
+                    - generic [ref=f2e372]: 2265,00 €
+                  - generic [ref=f2e373]:
+                    - generic [ref=f2e374]: Em aberto
+                    - generic [ref=f2e375]: 9845,00 €
+                - generic [ref=f2e376]:
+                  - img "Honorários faturados e recebidos, de junho a novembro. Junho a outubro são valores ilustrativos." [ref=f2e378]:
+                    - generic [ref=f2e379]: 0 €
+                    - generic [ref=f2e380]: 5000 €
+                    - generic [ref=f2e381]: 10 000 €
+                    - generic [ref=f2e382]: 15 000 €
+                    - generic [ref=f2e383]: 20 000 €
+                    - generic [ref=f2e386]: Jun
+                    - generic [ref=f2e389]: Jul
+                    - generic [ref=f2e392]: Ago
+                    - generic [ref=f2e395]: Set
+                    - generic [ref=f2e398]: Out
+                    - generic [ref=f2e401]: Nov
+                  - generic [ref=f2e402]:
+                    - generic [ref=f2e403]: Faturado
+                    - generic [ref=f2e405]: Recebido
+                    - generic [ref=f2e407]: "Jun a Out: ilustrativo"
+          - group [ref=f2e408]:
+            - generic "Cronómetro de atividade" [ref=f2e409] [cursor=pointer]
+            - 'option "Cliente (opcional: interno)" [selected]'
+            - option "Padaria Lumivale, Lda"
+            - option "Brisamar Têxteis, SA"
+            - option "Oficina Quintarelo, Lda"
+            - option "Clínica Serravento, Lda"
+            - option "Atelier Nortemar, Unip. Lda"
+            - option "Vinhos Altocampo, Lda"
+            - option "Transportes Ribaluz, Lda"
+            - option "Ourivesaria Castanhel, Lda"
+            - option "Café Pedrafina, Lda"
+            - option "Gráfica Monteverde, Lda"
+            - option "Construções Valdossel, SA"
+            - option "Farmácia Rosaltina, Lda"
+            - option "Hostel Marévoa, Lda"
+            - option "Ginásio Fortelume, Lda"
+            - option "Consultório Ameixial, Lda"
+            - option "Software Trevinho, Lda"
+            - option "Talho Serrinha Nova, Lda"
+            - option "Papelaria Bonsvento, Lda"
+            - option "Imobiliária Pontelar, Lda"
+            - option "Cerâmica Barroalva, SA"
+            - option "Escola de Línguas Idiomar, Lda"
+            - option "Mercearia Fonteleira, Lda"
+            - option "Restaurante Salgadeira, Lda"
+            - option "Agência Vialonga Digital, Lda"
+            - option "Lavandaria Brancal, Lda"
+            - option "Associação Cultural Aldeia Viva"
+            - option "Floricultura Pétalo, Lda"
+            - option "Mobiliário Carvalhal Novo, Lda"
+            - option "Laboratório Quimialva, Lda"
+            - option "Eventos Lumenarte, Lda"
+            - option "Ana Rita Sequeira (ENI)"
+            - option "Bruno Faria Tomé (ENI)"
+            - option "Catarina Leal Mendes (cat. B)"
+            - option "Duarte Moniz Pacheco (cat. B)"
+            - option "Eduarda Vilar Simões (ENI)"
+            - option "Filipe Rocha Amaral (cat. B)"
+            - option "Gabriela Costa Pinheiro (ENI)"
+            - option "Henrique Lobo Sarmento (cat. B)"
+            - option "Isabel Prates Coelho (cat. F)"
+            - option "João Teles Brandão (ENI)"
+            - option "Lançamentos" [selected]
+            - option "Reconciliação"
+            - option "Salários"
+            - option "IVA"
+            - option "Atendimento"
+            - option "Fecho"
+            - option "Outra"
+  - status

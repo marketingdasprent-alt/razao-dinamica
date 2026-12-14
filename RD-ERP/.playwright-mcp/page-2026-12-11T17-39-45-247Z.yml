@@ -1,0 +1,336 @@
+- generic [active] [ref=f18e1]:
+  - link "Saltar para o conteúdo" [ref=f18e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=f18e3]:
+    - strong [ref=f18e5]: Ambiente local com dados fictícios.
+    - generic [ref=f18e6]: Alterações no mapa, estados e comentários ficam guardados neste computador. Utilize apenas dados fictícios.
+    - link "Mapa de navegação" [ref=f18e7] [cursor=pointer]:
+      - /url: "#/navegacao"
+  - generic [ref=f18e9]:
+    - complementary "Navegação principal" [ref=f18e10]:
+      - link [ref=f18e12] [cursor=pointer]:
+        - /url: "#/s03-dashboard"
+        - img "Razão Dinâmica, ir para o painel" [ref=f18e13]
+      - navigation "Áreas de trabalho" [ref=f18e14]:
+        - list "Painel" [ref=f18e15]:
+          - listitem [ref=f18e16]:
+            - link "Painel" [ref=f18e17] [cursor=pointer]:
+              - /url: "#/s03-dashboard"
+          - listitem [ref=f18e20]:
+            - link "Tarefas 12 urgentes" [ref=f18e21] [cursor=pointer]:
+              - /url: "#/s11-tarefas-lista"
+              - text: Tarefas
+              - generic "12 urgentes" [ref=f18e24]: "12"
+          - listitem [ref=f18e25]:
+            - link "Agenda fiscal" [ref=f18e26] [cursor=pointer]:
+              - /url: "#/s10-calendario-fiscal"
+        - group [ref=f18e29]:
+          - generic "Clientes" [ref=f18e30] [cursor=pointer]
+          - list "Clientes" [ref=f18e33]:
+            - listitem [ref=f18e34]:
+              - link "Carteira de clientes" [ref=f18e35] [cursor=pointer]:
+                - /url: "#/s04-clientes"
+            - listitem [ref=f18e38]:
+              - link "Pedidos de documentos 15" [ref=f18e39] [cursor=pointer]:
+                - /url: "#/s18-pedidos-documentos"
+                - text: Pedidos de documentos
+                - generic [ref=f18e42]: "15"
+            - listitem [ref=f18e43]:
+              - link "Gestão documental" [ref=f18e44] [cursor=pointer]:
+                - /url: "#/s17-documentos"
+            - listitem [ref=f18e47]:
+              - link "Cofre de acessos" [ref=f18e48] [cursor=pointer]:
+                - /url: "#/s07-cofre-acessos"
+            - listitem [ref=f18e51]:
+              - link "Leads" [ref=f18e52] [cursor=pointer]:
+                - /url: "#/s21-leads"
+        - group [ref=f18e55]:
+          - generic "Operação fiscal" [ref=f18e56] [cursor=pointer]
+        - group [ref=f18e59]:
+          - generic "Financeiro" [ref=f18e60] [cursor=pointer]
+        - group [ref=f18e63]:
+          - generic "Gestão do gabinete" [ref=f18e64] [cursor=pointer]
+      - generic [ref=f18e67]:
+        - heading "Acesso rápido" [level=2] [ref=f18e68]
+        - link "Novo cliente" [ref=f18e69] [cursor=pointer]:
+          - /url: "#/s05-novo-cliente"
+        - link "Pedir documentos" [ref=f18e72] [cursor=pointer]:
+          - /url: "#/s18-pedidos-documentos?new=1"
+        - link "Registar documento" [ref=f18e75] [cursor=pointer]:
+          - /url: "#/s17-documentos"
+      - group [ref=f18e78]:
+        - generic "Protótipo" [ref=f18e79] [cursor=pointer]
+      - generic [ref=f18e80]: Protótipo RD-01 · dados sintéticos de 09/12/2026
+    - generic [ref=f18e81]:
+      - banner [ref=f18e82]:
+        - button "Recolher navegação lateral" [expanded] [ref=f18e83] [cursor=pointer]
+        - button "Procurar cliente, NIF, documento ou tarefa (Ctrl K)" [ref=f18e86] [cursor=pointer]:
+          - generic [ref=f18e89]: Procurar cliente, NIF, documento ou tarefa...
+          - generic [ref=f18e90]: Ctrl K
+        - button "Alternar entre tema claro e escuro" [ref=f18e91] [cursor=pointer]
+        - button "Notificações" [ref=f18e96] [cursor=pointer]
+        - generic "Utilizador fictício. Clique para mudar de perfil (simulação)." [ref=f18e100]:
+          - generic [aria-hidden] [ref=f18e101]: NT
+          - generic [ref=f18e102]:
+            - generic [ref=f18e103]: Nuno Teixeira
+            - generic [ref=f18e104]: Administrador
+          - combobox "Simular papel (ver como)" [ref=f18e108] [cursor=pointer]:
+            - option "Administrador" [selected]
+            - option "Administrativo"
+      - main [ref=f18e109]:
+        - generic [ref=f18e110]:
+          - generic [ref=f18e115]:
+            - heading "Carteira de clientes" [level=1] [ref=f18e116]
+            - paragraph [ref=f18e117]: 40 clientes registados
+          - generic [ref=f18e118]:
+            - generic [ref=f18e119]:
+              - generic [ref=f18e120]: Pesquisar clientes
+              - searchbox "Pesquisar clientes" [ref=f18e121]
+            - button "Filtros" [ref=f18e122] [cursor=pointer]
+            - button "Exportar" [ref=f18e125] [cursor=pointer]
+          - region "Lista de clientes" [ref=f18e129]:
+            - table [ref=f18e130]:
+              - rowgroup [ref=f18e131]:
+                - row [ref=f18e132]:
+                  - columnheader "Cliente" [ref=f18e133]:
+                    - button "Cliente" [ref=f18e134] [cursor=pointer]
+                  - columnheader "Regime IVA" [ref=f18e137]:
+                    - button "Regime IVA" [ref=f18e138] [cursor=pointer]
+                  - columnheader "Responsável" [ref=f18e141]:
+                    - button "Responsável" [ref=f18e142] [cursor=pointer]
+                  - columnheader "Estado" [ref=f18e145]:
+                    - button "Estado" [ref=f18e146] [cursor=pointer]
+                  - columnheader "Ações" [ref=f18e149]
+              - rowgroup [ref=f18e151]:
+                - row [ref=f18e152]:
+                  - cell "Agência Vialonga Digital, Lda 999 261 499" [ref=f18e153]:
+                    - link [aria-hidden] [ref=f18e154] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C024"
+                      - text: AV
+                    - generic [ref=f18e155]:
+                      - link "Agência Vialonga Digital, Lda" [ref=f18e156] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C024"
+                      - generic [ref=f18e157]: 999 261 499
+                  - cell "Trimestral" [ref=f18e158]
+                  - cell "Inês Barros" [ref=f18e159]
+                  - cell "Ativo" [ref=f18e160]
+                  - cell [ref=f18e163]:
+                    - group [ref=f18e164]:
+                      - generic "Ações para Agência Vialonga Digital, Lda" [ref=f18e165] [cursor=pointer]
+                - row [ref=f18e168]:
+                  - cell "Ana Rita Sequeira (ENI) 999 310 590" [ref=f18e169]:
+                    - link [aria-hidden] [ref=f18e170] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C031"
+                      - text: AR
+                    - generic [ref=f18e171]:
+                      - link "Ana Rita Sequeira (ENI)" [ref=f18e172] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C031"
+                      - generic [ref=f18e173]: 999 310 590
+                  - cell "Trimestral" [ref=f18e174]
+                  - cell "Rui Carvalho" [ref=f18e175]
+                  - cell "Ativo" [ref=f18e176]
+                  - cell [ref=f18e179]:
+                    - group [ref=f18e180]:
+                      - generic "Ações para Ana Rita Sequeira (ENI)" [ref=f18e181] [cursor=pointer]
+                - row [ref=f18e184]:
+                  - cell "Associação Cultural Aldeia Viva 999 275 525" [ref=f18e185]:
+                    - link [aria-hidden] [ref=f18e186] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C026"
+                      - text: AC
+                    - generic [ref=f18e187]:
+                      - link "Associação Cultural Aldeia Viva" [ref=f18e188] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C026"
+                      - generic [ref=f18e189]: 999 275 525
+                  - cell "Trimestral" [ref=f18e190]
+                  - cell "Rui Carvalho" [ref=f18e191]
+                  - cell "Ativo" [ref=f18e192]
+                  - cell [ref=f18e195]:
+                    - group [ref=f18e196]:
+                      - generic "Ações para Associação Cultural Aldeia Viva" [ref=f18e197] [cursor=pointer]
+                - row [ref=f18e200]:
+                  - cell "Atelier Nortemar, Unip. Lda 999 128 252" [ref=f18e201]:
+                    - link [aria-hidden] [ref=f18e202] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C005"
+                      - text: AN
+                    - generic [ref=f18e203]:
+                      - link "Atelier Nortemar, Unip. Lda" [ref=f18e204] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C005"
+                      - generic [ref=f18e205]: 999 128 252
+                  - cell "Mensal" [ref=f18e206]
+                  - cell "Inês Barros" [ref=f18e207]
+                  - cell "Ativo" [ref=f18e208]
+                  - cell [ref=f18e211]:
+                    - group [ref=f18e212]:
+                      - generic "Ações para Atelier Nortemar, Unip. Lda" [ref=f18e213] [cursor=pointer]
+                - row [ref=f18e216]:
+                  - cell "Brisamar Têxteis, SA 999 107 213" [ref=f18e217]:
+                    - link [aria-hidden] [ref=f18e218] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C002"
+                      - text: BT
+                    - generic [ref=f18e219]:
+                      - link "Brisamar Têxteis, SA" [ref=f18e220] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C002"
+                      - generic [ref=f18e221]: 999 107 213
+                  - cell "Mensal" [ref=f18e222]
+                  - cell "Inês Barros" [ref=f18e223]
+                  - cell "Ativo" [ref=f18e224]
+                  - cell [ref=f18e227]:
+                    - group [ref=f18e228]:
+                      - generic "Ações para Brisamar Têxteis, SA" [ref=f18e229] [cursor=pointer]
+                - row [ref=f18e232]:
+                  - cell "Bruno Faria Tomé (ENI) 999 317 603" [ref=f18e233]:
+                    - link [aria-hidden] [ref=f18e234] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C032"
+                      - text: BF
+                    - generic [ref=f18e235]:
+                      - link "Bruno Faria Tomé (ENI)" [ref=f18e236] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C032"
+                      - generic [ref=f18e237]: 999 317 603
+                  - cell "Trimestral" [ref=f18e238]
+                  - cell "Inês Barros" [ref=f18e239]
+                  - cell "Ativo" [ref=f18e240]
+                  - cell [ref=f18e243]:
+                    - group [ref=f18e244]:
+                      - generic "Ações para Bruno Faria Tomé (ENI)" [ref=f18e245] [cursor=pointer]
+                - row [ref=f18e248]:
+                  - cell "Café Pedrafina, Lda 999 156 304" [ref=f18e249]:
+                    - link [aria-hidden] [ref=f18e250] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C009"
+                      - text: CP
+                    - generic [ref=f18e251]:
+                      - link "Café Pedrafina, Lda" [ref=f18e252] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C009"
+                      - generic [ref=f18e253]: 999 156 304
+                  - cell "Mensal" [ref=f18e254]
+                  - cell "Inês Barros" [ref=f18e255]
+                  - cell "Ativo" [ref=f18e256]
+                  - cell [ref=f18e259]:
+                    - group [ref=f18e260]:
+                      - generic "Ações para Café Pedrafina, Lda" [ref=f18e261] [cursor=pointer]
+                - row [ref=f18e264]:
+                  - cell "Catarina Leal Mendes (cat. B) 999 324 616" [ref=f18e265]:
+                    - link [aria-hidden] [ref=f18e266] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C033"
+                      - text: CL
+                    - generic [ref=f18e267]:
+                      - link "Catarina Leal Mendes (cat. B)" [ref=f18e268] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C033"
+                      - generic [ref=f18e269]: 999 324 616
+                  - cell "Isento" [ref=f18e270]
+                  - cell "Inês Barros" [ref=f18e271]
+                  - cell "Ativo" [ref=f18e272]
+                  - cell [ref=f18e275]:
+                    - group [ref=f18e276]:
+                      - generic "Ações para Catarina Leal Mendes (cat. B)" [ref=f18e277] [cursor=pointer]
+                - row [ref=f18e280]:
+                  - cell "Cerâmica Barroalva, SA 999 233 447" [ref=f18e281]:
+                    - link [aria-hidden] [ref=f18e282] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C020"
+                      - text: CB
+                    - generic [ref=f18e283]:
+                      - link "Cerâmica Barroalva, SA" [ref=f18e284] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C020"
+                      - generic [ref=f18e285]: 999 233 447
+                  - cell "Trimestral" [ref=f18e286]
+                  - cell "Rui Carvalho" [ref=f18e287]
+                  - cell "Ativo" [ref=f18e288]
+                  - cell [ref=f18e291]:
+                    - group [ref=f18e292]:
+                      - generic "Ações para Cerâmica Barroalva, SA" [ref=f18e293] [cursor=pointer]
+                - row [ref=f18e296]:
+                  - cell "Clínica Serravento, Lda 999 121 239" [ref=f18e297]:
+                    - link [aria-hidden] [ref=f18e298] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C004"
+                      - text: CS
+                    - generic [ref=f18e299]:
+                      - link "Clínica Serravento, Lda" [ref=f18e300] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C004"
+                      - generic [ref=f18e301]: 999 121 239
+                  - cell "Mensal" [ref=f18e302]
+                  - cell "Rui Carvalho" [ref=f18e303]
+                  - cell "Ativo" [ref=f18e304]
+                  - cell [ref=f18e307]:
+                    - group [ref=f18e308]:
+                      - generic "Ações para Clínica Serravento, Lda" [ref=f18e309] [cursor=pointer]
+                - row [ref=f18e312]:
+                  - cell "Construções Valdossel, SA 999 170 330" [ref=f18e313]:
+                    - link [aria-hidden] [ref=f18e314] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C011"
+                      - text: CV
+                    - generic [ref=f18e315]:
+                      - link "Construções Valdossel, SA" [ref=f18e316] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C011"
+                      - generic [ref=f18e317]: 999 170 330
+                  - cell "Mensal" [ref=f18e318]
+                  - cell "Inês Barros" [ref=f18e319]
+                  - cell "Ativo" [ref=f18e320]
+                  - cell [ref=f18e323]:
+                    - group [ref=f18e324]:
+                      - generic "Ações para Construções Valdossel, SA" [ref=f18e325] [cursor=pointer]
+                - row [ref=f18e328]:
+                  - cell "Consultório Ameixial, Lda 999 198 382" [ref=f18e329]:
+                    - link [aria-hidden] [ref=f18e330] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C015"
+                      - text: CA
+                    - generic [ref=f18e331]:
+                      - link "Consultório Ameixial, Lda" [ref=f18e332] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C015"
+                      - generic [ref=f18e333]: 999 198 382
+                  - cell "Mensal" [ref=f18e334]
+                  - cell "Rui Carvalho" [ref=f18e335]
+                  - cell "Ativo" [ref=f18e336]
+                  - cell [ref=f18e339]:
+                    - group [ref=f18e340]:
+                      - generic "Ações para Consultório Ameixial, Lda" [ref=f18e341] [cursor=pointer]
+                - row [ref=f18e344]:
+                  - cell "Duarte Moniz Pacheco (cat. B) 999 331 629" [ref=f18e345]:
+                    - link [aria-hidden] [ref=f18e346] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C034"
+                      - text: DM
+                    - generic [ref=f18e347]:
+                      - link "Duarte Moniz Pacheco (cat. B)" [ref=f18e348] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C034"
+                      - generic [ref=f18e349]: 999 331 629
+                  - cell "Trimestral" [ref=f18e350]
+                  - cell "Inês Barros" [ref=f18e351]
+                  - cell "Ativo" [ref=f18e352]
+                  - cell [ref=f18e355]:
+                    - group [ref=f18e356]:
+                      - generic "Ações para Duarte Moniz Pacheco (cat. B)" [ref=f18e357] [cursor=pointer]
+                - row [ref=f18e360]:
+                  - cell "Eduarda Vilar Simões (ENI) 999 338 642" [ref=f18e361]:
+                    - link [aria-hidden] [ref=f18e362] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C035"
+                      - text: EV
+                    - generic [ref=f18e363]:
+                      - link "Eduarda Vilar Simões (ENI)" [ref=f18e364] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C035"
+                      - generic [ref=f18e365]: 999 338 642
+                  - cell "Trimestral" [ref=f18e366]
+                  - cell "Rui Carvalho" [ref=f18e367]
+                  - cell "Ativo" [ref=f18e368]
+                  - cell [ref=f18e371]:
+                    - group [ref=f18e372]:
+                      - generic "Ações para Eduarda Vilar Simões (ENI)" [ref=f18e373] [cursor=pointer]
+                - row [ref=f18e376]:
+                  - cell "Escola de Línguas Idiomar, Lda 999 240 460" [ref=f18e377]:
+                    - link [aria-hidden] [ref=f18e378] [cursor=pointer]:
+                      - /url: "#/s06-ficha-cliente?id=C021"
+                      - text: ED
+                    - generic [ref=f18e379]:
+                      - link "Escola de Línguas Idiomar, Lda" [ref=f18e380] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C021"
+                      - generic [ref=f18e381]: 999 240 460
+                  - cell "Trimestral" [ref=f18e382]
+                  - cell "Inês Barros" [ref=f18e383]
+                  - cell "Ativo" [ref=f18e384]
+                  - cell [ref=f18e387]:
+                    - group [ref=f18e388]:
+                      - generic "Ações para Escola de Línguas Idiomar, Lda" [ref=f18e389] [cursor=pointer]
+            - navigation "Paginação" [ref=f18e392]:
+              - generic [ref=f18e393]: 1 a 15 de 40
+              - generic [ref=f18e394]:
+                - button "Página 1" [ref=f18e395] [cursor=pointer]: "1"
+                - button "Página 2" [ref=f18e396] [cursor=pointer]: "2"
+                - button "Página 3" [ref=f18e397] [cursor=pointer]: "3"
+  - status

@@ -1,0 +1,11 @@
+Estado: Confirmado
+# Índice do ERP
+Pontos de entrada para desenvolver e retomar a aplicação local.
+
+- [Execução local](../README.md)
+- [Decisões](../DECISIONS.md)
+- [Contexto](CONTEXTO.md)
+- [RD-UX-02: arquitectura, execução e evidências](RD-UX-02/10_FINAL_REPORT.md)
+- [Plano do MVP real (Cloudflare D1)](MVP-PLANO.md)
+- [PRODUCAO.md](PRODUCAO.md): passos e bloqueios para publicar o ERP na Cloudflare.
+- [RGPD.md](RGPD.md): dados guardados e perguntas por responder antes de dados reais.

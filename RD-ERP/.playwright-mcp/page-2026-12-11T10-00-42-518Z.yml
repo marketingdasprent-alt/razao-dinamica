@@ -1,0 +1,337 @@
+- generic [ref=e1]:
+  - link "Saltar para o conteúdo" [ref=e2] [cursor=pointer]:
+    - /url: "#conteudo"
+  - note [ref=e3]:
+    - strong [ref=e5]: Protótipo com dados sintéticos.
+    - link "Índice de ecrãs" [ref=e7] [cursor=pointer]:
+      - /url: "#/"
+  - generic [ref=e819]:
+    - complementary "Navegação principal" [ref=e820]:
+      - generic [ref=e821]:
+        - link [ref=e822] [cursor=pointer]:
+          - /url: "#/s03-dashboard"
+          - img "Razão Dinâmica, ir para o painel" [ref=e823]
+        - button "Fechar menu" [ref=e824] [cursor=pointer]
+      - button "Procurar ou ir para Ctrl K" [ref=e827] [cursor=pointer]:
+        - text: Procurar ou ir para
+        - generic [ref=e830]: Ctrl K
+      - navigation [ref=e831]:
+        - generic [ref=e832]:
+          - generic [ref=e833]: Operação fiscal
+          - list "Operação fiscal" [ref=e834]:
+            - listitem [ref=e835]:
+              - link "Painel" [ref=e836] [cursor=pointer]:
+                - /url: "#/s03-dashboard"
+            - listitem [ref=e839]:
+              - link "Mapa mensal 10 em atraso" [ref=e840] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal"
+                - text: Mapa mensal
+                - generic "10 em atraso" [ref=e843]: "10"
+            - listitem [ref=e844]:
+              - link "Calendário fiscal" [ref=e845] [cursor=pointer]:
+                - /url: "#/s10-calendario-fiscal"
+            - listitem [ref=e848]:
+              - link "Tarefas" [ref=e849] [cursor=pointer]:
+                - /url: "#/s11-tarefas-lista"
+            - listitem [ref=e852]:
+              - link "Fecho mensal" [ref=e853] [cursor=pointer]:
+                - /url: "#/s14-fecho-mensal"
+        - generic [ref=e856]:
+          - generic [ref=e857]: Clientes e documentos
+          - list "Clientes e documentos" [ref=e858]:
+            - listitem [ref=e859]:
+              - link "Clientes" [ref=e860] [cursor=pointer]:
+                - /url: "#/s04-clientes"
+            - listitem [ref=e863]:
+              - link "Cofre de acessos" [ref=e864] [cursor=pointer]:
+                - /url: "#/s07-cofre-acessos"
+            - listitem [ref=e867]:
+              - link "Gestão documental" [ref=e868] [cursor=pointer]:
+                - /url: "#/s17-documentos"
+            - listitem [ref=e871]:
+              - link "Pedidos de documentos 15" [ref=e872] [cursor=pointer]:
+                - /url: "#/s18-pedidos-documentos"
+                - text: Pedidos de documentos
+                - generic [ref=e875]: "15"
+            - listitem [ref=e876]:
+              - link "Leads" [ref=e877] [cursor=pointer]:
+                - /url: "#/s21-leads"
+        - generic [ref=e880]:
+          - generic [ref=e881]: Financeiro
+          - list "Financeiro" [ref=e882]:
+            - listitem [ref=e883]:
+              - link "Contratos e avenças" [ref=e884] [cursor=pointer]:
+                - /url: "#/s15-contratos"
+            - listitem [ref=e887]:
+              - link "Honorários e cobranças" [ref=e888] [cursor=pointer]:
+                - /url: "#/s16-honorarios"
+            - listitem [ref=e891]:
+              - link "Registo de horas" [ref=e892] [cursor=pointer]:
+                - /url: "#/s19-registo-horas"
+            - listitem [ref=e895]:
+              - link "Rentabilidade" [ref=e896] [cursor=pointer]:
+                - /url: "#/s20-rentabilidade"
+        - generic [ref=e899]:
+          - generic [ref=e900]: Equipa e administração
+          - list "Equipa e administração" [ref=e901]:
+            - listitem [ref=e902]:
+              - link "Equipa" [ref=e903] [cursor=pointer]:
+                - /url: "#/s22-equipa"
+            - listitem [ref=e906]:
+              - link "Permissões" [ref=e907] [cursor=pointer]:
+                - /url: "#/s23-permissoes"
+            - listitem [ref=e910]:
+              - link "Relatórios" [ref=e911] [cursor=pointer]:
+                - /url: "#/s24-relatorios"
+            - listitem [ref=e914]:
+              - link "Auditoria" [ref=e915] [cursor=pointer]:
+                - /url: "#/s25-auditoria"
+            - listitem [ref=e918]:
+              - link "Integrações" [ref=e919] [cursor=pointer]:
+                - /url: "#/s26-integracoes"
+            - listitem [ref=e922]:
+              - link "Configurações" [ref=e923] [cursor=pointer]:
+                - /url: "#/s27-configuracoes"
+      - generic [ref=e926]: Protótipo RD-01, dados de 09/12/2026 (sintéticos)
+    - generic [ref=e927]:
+      - banner [ref=e928]:
+        - button "Abrir menu" [ref=e929] [cursor=pointer]
+        - navigation "Localização" [ref=e932]:
+          - link "Razão Dinâmica" [ref=e933] [cursor=pointer]:
+            - /url: "#/s03-dashboard"
+          - generic [aria-hidden] [ref=e934]: /
+          - generic [ref=e935]: Painel
+        - combobox "Simular papel" [ref=e937]:
+          - option "Sócio/Gestor" [selected]
+          - option "Contabilista certificado"
+          - option "Técnico de contabilidade"
+          - option "Administrativo/Financeiro"
+          - option "Administrador"
+          - option "Auditor só leitura"
+        - generic "Sessão de Helena Matos, utilizador fictício" [ref=e938]: HM
+      - main [ref=e939]:
+        - generic [ref=e940]:
+          - generic [ref=e941]:
+            - heading "Painel" [active] [level=1] [ref=e942]
+            - generic [ref=e943]: Estado do mês de referência novembro de 2026, visto a 09/12/2026
+          - link "Abrir mapa mensal" [ref=e945] [cursor=pointer]:
+            - /url: "#/s08-mapa-mensal"
+        - generic [ref=e948]:
+          - link "Obrigações em atraso 10 mais 4 bloqueadas" [ref=e949] [cursor=pointer]:
+            - /url: "#/s08-mapa-mensal?st=at"
+            - generic [ref=e950]: Obrigações em atraso
+            - generic [ref=e951]: "10"
+            - generic [ref=e952]: mais 4 bloqueadas
+          - link "Prontas para submissão 22 aguardam submissão pelo CC" [ref=e955] [cursor=pointer]:
+            - /url: "#/s08-mapa-mensal?st=ps"
+            - generic [ref=e956]: Prontas para submissão
+            - generic [ref=e957]: "22"
+            - generic [ref=e958]: aguardam submissão pelo CC
+          - link "Documentos em falta (pedidos abertos) 15 23 células a aguardar documentação" [ref=e959] [cursor=pointer]:
+            - /url: "#/s18-pedidos-documentos?f=abertos"
+            - generic [ref=e960]: Documentos em falta (pedidos abertos)
+            - generic [ref=e961]: "15"
+            - generic [ref=e962]: 23 células a aguardar documentação
+          - link "Honorários vencidos 9845,00 € 6 clientes, valores fictícios" [ref=e965] [cursor=pointer]:
+            - /url: "#/s16-honorarios?f=vencidos"
+            - generic [ref=e966]: Honorários vencidos
+            - generic [ref=e967]: 9845,00 €
+            - generic [ref=e968]: 6 clientes, valores fictícios
+        - navigation "Rotinas frequentes" [ref=e969]:
+          - 'link "Mapa: só atrasos e bloqueios" [ref=e971] [cursor=pointer]':
+            - /url: "#/s08-mapa-mensal?risk=1"
+          - 'link "Mapa: a aguardar documentação" [ref=e974] [cursor=pointer]':
+            - /url: "#/s08-mapa-mensal?st=ad"
+          - link "Encontrar cliente" [ref=e977] [cursor=pointer]:
+            - /url: "#/s04-clientes"
+          - link "As minhas tarefas" [ref=e980] [cursor=pointer]:
+            - /url: "#/s12-tarefas-kanban"
+          - link "Novo pedido de documentos" [ref=e983] [cursor=pointer]:
+            - /url: "#/s18-pedidos-documentos?new=C002"
+        - generic [ref=e986]:
+          - generic [ref=e988]:
+            - generic [ref=e989]:
+              - heading "Riscos de incumprimento" [level=2] [ref=e990]
+              - link "Ver todos no mapa (14)" [ref=e991] [cursor=pointer]:
+                - /url: "#/s08-mapa-mensal?risk=1"
+            - region "Riscos de incumprimento" [ref=e992]:
+              - table [ref=e993]:
+                - rowgroup [ref=e994]:
+                  - row [ref=e995]:
+                    - columnheader "Cliente" [ref=e996]
+                    - columnheader "Obrigação" [ref=e997]
+                    - columnheader "Estado" [ref=e998]
+                    - columnheader "Prazo legal" [ref=e999]
+                    - columnheader "Responsável" [ref=e1000]
+                    - columnheader "Ações" [ref=e1001]
+                - rowgroup [ref=e1003]:
+                  - row [ref=e1004]:
+                    - cell [ref=e1005]:
+                      - link "Padaria Lumivale, Lda" [ref=e1006] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C001"
+                    - cell "Retenções" [ref=e1007]
+                    - cell "Bloqueada" [ref=e1008]
+                    - cell "20/12/2026" [ref=e1012]
+                    - cell [ref=e1013]:
+                      - generic [ref=e1014]:
+                        - generic [aria-hidden] [ref=e1015]: PA
+                        - text: Pedro Antunes
+                    - cell [ref=e1016]:
+                      - link "Abrir" [ref=e1017] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C001&o=ret"
+                  - row [ref=e1018]:
+                    - cell [ref=e1019]:
+                      - link "Brisamar Têxteis, SA" [ref=e1020] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C002"
+                    - cell "SS decl." [ref=e1021]
+                    - cell [ref=e1022]:
+                      - generic [ref=e1023]: Bloqueada
+                      - generic [ref=e1026]: Fora do prazo interno
+                    - cell "10/12/2026" [ref=e1029]
+                    - cell [ref=e1030]:
+                      - generic [ref=e1031]:
+                        - generic [aria-hidden] [ref=e1032]: TF
+                        - text: Tiago Freitas
+                    - cell [ref=e1033]:
+                      - link "Abrir" [ref=e1034] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C002&o=ssdr"
+                  - row [ref=e1035]:
+                    - cell [ref=e1036]:
+                      - link "Farmácia Rosaltina, Lda" [ref=e1037] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C012"
+                    - cell "e-fatura" [ref=e1038]
+                    - cell [ref=e1039]:
+                      - generic [ref=e1040]: Em atraso
+                      - text: "trabalho: Em execução"
+                    - cell "05/12/2026" [ref=e1043]
+                    - cell [ref=e1044]:
+                      - generic [ref=e1045]:
+                        - generic [aria-hidden] [ref=e1046]: TF
+                        - text: Tiago Freitas
+                    - cell [ref=e1047]:
+                      - link "Abrir" [ref=e1048] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C012&o=efat"
+                  - row [ref=e1049]:
+                    - cell [ref=e1050]:
+                      - link "Software Trevinho, Lda" [ref=e1051] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C016"
+                    - cell "e-fatura" [ref=e1052]
+                    - cell [ref=e1053]:
+                      - generic [ref=e1054]: Em atraso
+                      - text: "trabalho: A aguardar documentação"
+                    - cell "05/12/2026" [ref=e1057]
+                    - cell [ref=e1058]:
+                      - generic [ref=e1059]:
+                        - generic [aria-hidden] [ref=e1060]: TF
+                        - text: Tiago Freitas
+                    - cell [ref=e1061]:
+                      - link "Abrir" [ref=e1062] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C016&o=efat"
+                  - row [ref=e1063]:
+                    - cell [ref=e1064]:
+                      - link "Mercearia Fonteleira, Lda" [ref=e1065] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C022"
+                    - cell "DMR" [ref=e1066]
+                    - cell [ref=e1067]:
+                      - generic [ref=e1068]: Bloqueada
+                      - generic [ref=e1071]: Fora do prazo interno
+                    - cell "10/12/2026" [ref=e1074]
+                    - cell [ref=e1075]:
+                      - generic [ref=e1076]:
+                        - generic [aria-hidden] [ref=e1077]: PA
+                        - text: Pedro Antunes
+                    - cell [ref=e1078]:
+                      - link "Abrir" [ref=e1079] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C022&o=dmr"
+                  - row [ref=e1080]:
+                    - cell [ref=e1081]:
+                      - link "Restaurante Salgadeira, Lda" [ref=e1082] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C023"
+                    - cell "e-fatura" [ref=e1083]
+                    - cell [ref=e1084]:
+                      - generic [ref=e1085]: Em atraso
+                      - text: "trabalho: Bloqueada"
+                    - cell "05/12/2026" [ref=e1088]
+                    - cell [ref=e1089]:
+                      - generic [ref=e1090]:
+                        - generic [aria-hidden] [ref=e1091]: PA
+                        - text: Pedro Antunes
+                    - cell [ref=e1092]:
+                      - link "Abrir" [ref=e1093] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C023&o=efat"
+                  - row [ref=e1094]:
+                    - cell [ref=e1095]:
+                      - link "Lavandaria Brancal, Lda" [ref=e1096] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C025"
+                    - cell "e-fatura" [ref=e1097]
+                    - cell [ref=e1098]:
+                      - generic [ref=e1099]: Em atraso
+                      - text: "trabalho: Em revisão"
+                    - cell "05/12/2026" [ref=e1102]
+                    - cell [ref=e1103]:
+                      - generic [ref=e1104]:
+                        - generic [aria-hidden] [ref=e1105]: TF
+                        - text: Tiago Freitas
+                    - cell [ref=e1106]:
+                      - link "Abrir" [ref=e1107] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C025&o=efat"
+                  - row [ref=e1108]:
+                    - cell [ref=e1109]:
+                      - link "Mobiliário Carvalhal Novo, Lda" [ref=e1110] [cursor=pointer]:
+                        - /url: "#/s06-ficha-cliente?id=C028"
+                    - cell "Recapitulativa" [ref=e1111]
+                    - cell "Bloqueada" [ref=e1112]
+                    - cell "20/12/2026" [ref=e1116]
+                    - cell [ref=e1117]:
+                      - generic [ref=e1118]:
+                        - generic [aria-hidden] [ref=e1119]: SN
+                        - text: Sofia Neves
+                    - cell [ref=e1120]:
+                      - link "Abrir" [ref=e1121] [cursor=pointer]:
+                        - /url: "#/s09-detalhe-obrigacao?c=C028&o=recap"
+          - generic [ref=e1122]:
+            - generic [ref=e1123]:
+              - heading "Próximos prazos legais" [level=2] [ref=e1125]
+              - generic [ref=e1126]:
+                - list [ref=e1127]:
+                  - listitem [ref=e1128]:
+                    - strong [ref=e1129]: 10/12
+                    - generic [ref=e1130]: "DMR e SS declaração de remuneraçõesReferência: Novembro"
+                  - listitem [ref=e1131]:
+                    - strong [ref=e1132]: 15/12
+                    - generic [ref=e1133]: "Fecho mensal (prazo interno)Referência: Novembro"
+                  - listitem [ref=e1134]:
+                    - strong [ref=e1135]: 20/12
+                    - generic [ref=e1136]: "Retenções, SS contribuições, DMIS, recapitulativaReferência: Novembro"
+                  - listitem [ref=e1137]:
+                    - strong [ref=e1138]: 25/12
+                    - generic [ref=e1139]: "Pagamento IVAReferência: Outubro (regime mensal)"
+                - paragraph [ref=e1140]: Datas de FISCAL_OBLIGATIONS_RESEARCH.md, sem ajuste de fins de semana neste protótipo.
+            - generic [ref=e1141]:
+              - generic [ref=e1142]:
+                - heading "Carga da equipa esta semana" [level=2] [ref=e1143]
+                - link "Detalhe" [ref=e1144] [cursor=pointer]:
+                  - /url: "#/s22-equipa"
+              - generic [ref=e1145]:
+                - generic [ref=e1146]:
+                  - generic [ref=e1147]: Rui Carvalho
+                  - img "41 de 34 horas, acima da capacidade" [ref=e1148]
+                  - generic [ref=e1151]: 41 h
+                - generic [ref=e1154]:
+                  - generic [ref=e1155]: Inês Barros
+                  - img "29 de 34 horas" [ref=e1156]
+                  - generic [ref=e1159]: 29 h
+                - generic [ref=e1160]:
+                  - generic [ref=e1161]: Tiago Freitas
+                  - img "36 de 38 horas" [ref=e1162]
+                  - generic [ref=e1165]: 36 h
+                - generic [ref=e1166]:
+                  - generic [ref=e1167]: Sofia Neves
+                  - img "44 de 38 horas, acima da capacidade" [ref=e1168]
+                  - generic [ref=e1171]: 44 h
+                - generic [ref=e1174]:
+                  - generic [ref=e1175]: Pedro Antunes
+                  - img "31 de 38 horas" [ref=e1176]
+                  - generic [ref=e1179]: 31 h
+                - paragraph [ref=e1180]: "Barra: horas planeadas. Traço: capacidade semanal."
+  - status

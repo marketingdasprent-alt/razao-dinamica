@@ -1,0 +1,226 @@
+[
+  {
+    "id": "UX-01",
+    "largura": 1280,
+    "interacoes": 1,
+    "mudancas": 1,
+    "tempoMs": 396,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-01-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Atalho no painel para trabalho próprio. Tabelas de trabalho visíveis: 1."
+  },
+  {
+    "id": "UX-02",
+    "largura": 1280,
+    "interacoes": 5,
+    "mudancas": 1,
+    "tempoMs": 600,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-02-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Consulta fiscal aberta por NIF; resultados por NIF: 1."
+  },
+  {
+    "id": "UX-03",
+    "largura": 1280,
+    "interacoes": 3,
+    "mudancas": 0,
+    "tempoMs": 555,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-03-1280.png",
+    "erros": [],
+    "estado": "Simulado",
+    "detalhe": "Pedido contextual com cliente correcto e assunto «Segurança Social: declaração de remunerações · Novembro 2026». Envio simulado confirmado."
+  },
+  {
+    "id": "UX-04",
+    "largura": 1280,
+    "interacoes": 1,
+    "mudancas": 0,
+    "tempoMs": 104,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-04-1280.png",
+    "erros": [],
+    "estado": "Simulado",
+    "detalhe": "Abriu arquivo contextual. Carregamento observado: mensagem simulada."
+  },
+  {
+    "id": "UX-05",
+    "largura": 1280,
+    "interacoes": 4,
+    "mudancas": 1,
+    "tempoMs": 686,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-05-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "CC gravou revisão para pronta para submissão no mapa."
+  },
+  {
+    "id": "UX-06",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 2,
+    "tempoMs": 427,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-06-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Prazo abriu o mapa. Obrigação efat e data 2026-12-05 mantidas no destino."
+  },
+  {
+    "id": "UX-07",
+    "largura": 1280,
+    "interacoes": 1,
+    "mudancas": 0,
+    "tempoMs": 281,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-07-1280.png",
+    "erros": [],
+    "estado": "Passou na consulta",
+    "detalhe": "11 de 14 clientes visíveis ficaram no filtro Por fechar. Persistência do fecho fora do ensaio."
+  },
+  {
+    "id": "UX-08",
+    "largura": 1280,
+    "interacoes": 0,
+    "mudancas": 0,
+    "tempoMs": 14,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-08-1280.png",
+    "erros": [],
+    "estado": "Parcial",
+    "detalhe": "Carga da equipa. Acções de distribuição visíveis: 0."
+  },
+  {
+    "id": "UX-09",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 2,
+    "tempoMs": 457,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-09-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Filtro de vencidos apresentou 6 linhas; ligação abriu a ficha do cliente."
+  },
+  {
+    "id": "UX-10",
+    "largura": 1280,
+    "interacoes": 3,
+    "mudancas": 0,
+    "tempoMs": 249,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-10-1280.png",
+    "erros": [],
+    "estado": "Simulado",
+    "detalhe": "Ficheiro sintético seleccionado e enviado na interface; marcadores de simulação visíveis: 2."
+  },
+  {
+    "id": "UX-11",
+    "largura": 1280,
+    "interacoes": 5,
+    "mudancas": 2,
+    "tempoMs": 1241,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-11-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Filtros iguais antes e depois; posição horizontal 118 → 118 px."
+  },
+  {
+    "id": "UX-11",
+    "largura": 375,
+    "interacoes": 5,
+    "mudancas": 2,
+    "tempoMs": 1024,
+    "medidas": {
+      "largura": 375,
+      "documento": 375,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-11-375.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Filtros iguais antes e depois; posição horizontal 465 → 465 px."
+  },
+  {
+    "id": "UX-12",
+    "largura": 1280,
+    "interacoes": 2,
+    "mudancas": 0,
+    "tempoMs": 86,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-12-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Sugestões de ficha fora da carteira: 0."
+  },
+  {
+    "id": "UX-12-AU",
+    "largura": 1280,
+    "interacoes": 0,
+    "mudancas": 0,
+    "tempoMs": 18,
+    "medidas": {
+      "largura": 1280,
+      "documento": 1280,
+      "overflow": 0
+    },
+    "imagem": "depois-ux-12-au-1280.png",
+    "erros": [],
+    "estado": "Passou",
+    "detalhe": "Ficha acessível ao auditor; ausência de acções de tarefa e pedido documental."
+  }
+]

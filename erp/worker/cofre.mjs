@@ -1,0 +1,59 @@
+import { Falha } from './util.mjs';
+import { auditar } from './auth.mjs';
+import { podeLer } from './clientes.mjs';
+
+const enc = new TextEncoder(); const dec = new TextDecoder();
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const LER = ['SG', 'CC', 'TC'];
+const ESCREVER = ['SG', 'CC'];
+
+async function chave(env) {
+  const hex = env.CHAVE_COFRE;
+  if (typeof hex !== 'string' || !/^[0-9a-f]{64}$/i.test(hex)) throw new Error('CHAVE_COFRE em falta ou inválida');
+  return crypto.subtle.importKey('raw', Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+// O id do acesso entra como dados autenticados: um segredo copiado para outro acesso deixa de decifrar.
+export async function cifrar(env, acessoId, valores) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(acessoId) }, await chave(env), enc.encode(JSON.stringify(valores)));
+  return { iv: b64(iv), cifra: b64(new Uint8Array(c)) };
+}
+export async function decifrar(env, acessoId, { iv, cifra }) {
+  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(iv), additionalData: enc.encode(acessoId) }, await chave(env), deB64(cifra));
+  return JSON.parse(dec.decode(p));
+}
+
+const limpar = (v, n) => (typeof v === 'string' ? v.trim() : '').slice(0, n);
+
+async function acessoVisivel(db, sessao, id) {
+  const a = typeof id === 'string' ? await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(id).first() : null;
+  const c = a ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(a.cliente).first() : null;
+  if (!a || !c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Acesso indisponível.');
+  return a;
+}
+
+export async function guardar(db, env, sessao, p) {
+  if (!ESCREVER.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para guardar credenciais.');
+  const a = await acessoVisivel(db, sessao, p?.id);
+  const valores = { u: limpar(p.utilizador, 200), p: limpar(p.senha, 200), c: limpar(p.codigo, 200) };
+  if (!valores.u && !valores.p && !valores.c) throw new Falha(422, 'Indique pelo menos um valor.');
+  const { iv, cifra } = await cifrar(env, a.id, valores);
+  await db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em')
+    .bind(a.id, iv, cifra, Date.now()).run();
+  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma });
+  return { ok: true };
+}
+
+// Revelar exige justificação e fica sempre auditado, mesmo que o pedido falhe a decifrar.
+export async function revelar(db, env, sessao, p) {
+  if (!LER.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para revelar credenciais.');
+  const a = await acessoVisivel(db, sessao, p?.id);
+  const just = limpar(p.justificacao, 300);
+  if (just.length < 10) throw new Falha(422, 'Indique uma justificação entre 10 e 300 caracteres.');
+  const s = await db.prepare('SELECT iv,cifra FROM segredos WHERE acesso = ?').bind(a.id).first();
+  if (!s) throw new Falha(404, 'Este acesso não tem credenciais guardadas.');
+  await auditar(db, sessao.id, 'acesso.revelado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, justificacao: just });
+  try { return await decifrar(env, a.id, s); } catch { throw new Falha(500, 'Não foi possível decifrar as credenciais.'); }
+}

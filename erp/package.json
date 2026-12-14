@@ -1,0 +1,31 @@
+{
+  "name": "razao-dinamica-erp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:backoffice": "node server/local.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "build": "vite build",
+    "check": "npm run typecheck && npm test && npm run build",
+    "dev:worker": "wrangler dev --local --port 8787",
+    "db:migrar": "wrangler d1 migrations apply rd-erp --local"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.18",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "tailwindcss": "4.1.18",
+    "typescript": "5.9.3",
+    "vite": "^7.3.0",
+    "wrangler": "^4.173.1"
+  }
+}

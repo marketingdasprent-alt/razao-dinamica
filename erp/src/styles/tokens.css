@@ -1,0 +1,14 @@
+:root {
+  --navy: #0b1b2b;
+  --gold: #cba968;
+  --petrol: #2c5f64;
+  --petrol-dark: #23504f;
+  --canvas: #f4f6f6;
+  --surface: #fff;
+  --muted: #3d4b57;
+  --line: #dde3e5;
+  --control: #7a878e;
+  --error: #9c2525;
+  --space: 1rem;
+  --layout-width: 72rem;
+}

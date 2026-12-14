@@ -4,27 +4,67 @@ import { podeLer } from './clientes.mjs';
 
 const PERFIS = ['SG', 'CC', 'TC', 'AF'];
 const PRIORIDADES = ['Baixa', 'Normal', 'Alta'];
+export const ESTADOS = ['A fazer', 'Em curso', 'Concluída'];
 const ID = /^A-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const CONFLITO = 'A tarefa foi alterada. Atualize a página e tente novamente.';
 
-// Forma esperada pelo front-end.
-const paraFront = (r) => ({ id: r.id, client: r.cliente, title: r.titulo, owner: r.responsavel, due: r.prazo, priority: r.prioridade, col: r.estado, author: r.autor, versao: r.ver, persisted: true });
+// Forma esperada pelo front-end. "obr" decompõe a obrigação ligada (ano, mês 0-11, cliente, regra) para abrir o detalhe.
+const paraFront = (r, segundos = 0) => ({ id: r.id, client: r.cliente, title: r.titulo, owner: r.responsavel, due: r.prazo, priority: r.prioridade, col: r.estado, author: r.autor, versao: r.ver,
+  obrigacao: r.obrigacao || null, obr: r.obrigacao && r.def ? { y: r.ano, m: r.mes, c: r.cliente, o: r.def } : null, seconds: segundos, persisted: true });
 
 async function clientesVisiveis(db, sessao) {
   const { results } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
   return new Map(results.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map((c) => [c.id, c]));
 }
 
+const COM_OBRIGACAO = 'SELECT t.*, o.ano, o.mes, o.def FROM tarefas t LEFT JOIN obrigacoes o ON o.id = t.obrigacao';
+const ler = (db, id) => db.prepare(COM_OBRIGACAO + ' WHERE t.id = ?').bind(id).first();
+const segundosDe = async (db, id) => (await db.prepare('SELECT COALESCE(SUM(segundos),0) AS s FROM horas WHERE tarefa = ?').bind(id).first()).s;
+
 export async function listar(db, sessao) {
   const vis = await clientesVisiveis(db, sessao);
-  const { results } = await db.prepare('SELECT * FROM tarefas ORDER BY prazo, titulo, id').all();
-  return results.filter((t) => vis.has(t.cliente)).map(paraFront);
+  const { results } = await db.prepare(COM_OBRIGACAO + ' ORDER BY t.prazo, t.titulo, t.id').all();
+  // Tempo acumulado numa só consulta, para a lista não pedir totais tarefa a tarefa.
+  const { results: tot } = await db.prepare('SELECT tarefa, SUM(segundos) AS s FROM horas WHERE tarefa IS NOT NULL GROUP BY tarefa').all();
+  const seg = new Map(tot.map((x) => [x.tarefa, x.s]));
+  return results.filter((t) => vis.has(t.cliente)).map((t) => paraFront(t, seg.get(t.id) || 0));
+}
+
+// Tarefa visível ao perfil (para horas e cronómetro). 404 em vez de 403 para não revelar que existe.
+export async function visivel(db, sessao, id) {
+  const t = typeof id === 'string' ? await db.prepare('SELECT t.*, c.cc, c.tc FROM tarefas t JOIN clientes c ON c.id = t.cliente WHERE t.id = ?').bind(id).first() : null;
+  if (!t || !podeLer(sessao.perfil, sessao.id, t)) throw new Falha(404, 'Tarefa indisponível.');
+  return t;
 }
 
 const prazoOk = (s) => typeof s === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
+// Responsável: Sócio, Administrativo ou a equipa do cliente (utilizadores ativos).
+async function responsavelOk(db, c, uid) {
+  const resp = await db.prepare('SELECT id,perfil FROM utilizadores WHERE id = ? AND ativo = 1').bind(uid ?? '').first();
+  return !!resp && (['SG', 'AF'].includes(resp.perfil) || resp.id === c.cc || resp.id === c.tc);
+}
+// Obrigação opcional: tem de existir e ser do mesmo cliente da tarefa.
+async function obrigacaoOk(db, cliente, id) {
+  if (id == null || id === '') return null;
+  const o = typeof id === 'string' ? await db.prepare('SELECT id FROM obrigacoes WHERE id = ? AND cliente = ?').bind(id, cliente).first() : null;
+  if (!o) throw new Falha(400, 'A obrigação indicada não pertence a este cliente.');
+  return o.id;
+}
+const evento = (db, sessao, tarefa, verLida, verNova, tipo, antes, depois, agora) =>
+  // A subconsulta devolve NULL se a versão mudou entretanto: viola o NOT NULL e o lote inteiro é desfeito.
+  db.prepare('INSERT INTO tarefas_eventos (tarefa,ver,em,utilizador,tipo,antes,depois) VALUES ((SELECT id FROM tarefas WHERE id = ? AND ver = ?),?,?,?,?,?,?)')
+    .bind(tarefa, verLida, verNova, agora, sessao.id, tipo, JSON.stringify(antes), JSON.stringify(depois));
+async function emLote(db, stmts) {
+  try { await db.batch(stmts); } catch (e) {
+    if (/NOT NULL/i.test(String(e.message))) throw new Falha(409, CONFLITO);
+    throw e;
+  }
+}
+
 export async function operar(db, sessao, p) {
   if (!PERFIS.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para alterar tarefas.');
-  if (!p || !['criar', 'concluir', 'reabrir'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  if (!p || !['criar', 'editar', 'estado', 'concluir', 'reabrir'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
   const vis = await clientesVisiveis(db, sessao);
   const atual = typeof p.id === 'string' ? await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(p.id).first() : null;
   const agora = Date.now();
@@ -33,29 +73,69 @@ export async function operar(db, sessao, p) {
     if (typeof p.id !== 'string' || !ID.test(p.id)) throw new Falha(400, 'Identificador inválido.');
     const c = vis.get(p.client);
     if (!c) throw new Falha(404, 'Cliente indisponível.');
-    // Responsável: Sócio, Administrativo ou a equipa do cliente (utilizadores ativos).
-    const resp = await db.prepare("SELECT id,perfil FROM utilizadores WHERE id = ? AND ativo = 1").bind(p.owner).first();
-    if (!titulo || titulo.length > 120 || !PRIORIDADES.includes(p.priority) || !resp || !(['SG', 'AF'].includes(resp.perfil) || resp.id === c.cc || resp.id === c.tc)) {
+    if (!titulo || titulo.length > 120 || !PRIORIDADES.includes(p.priority) || !(await responsavelOk(db, c, p.owner))) {
       throw new Falha(400, 'Indique um título, um responsável da carteira e uma prioridade válidos.');
     }
     if (!prazoOk(p.due)) throw new Falha(400, 'Indique um prazo válido.');
+    const obrigacao = await obrigacaoOk(db, c.id, p.obrigacao);
     if (atual) {
-      const igual = atual.cliente === p.client && atual.titulo === titulo && atual.responsavel === p.owner && atual.prazo === p.due && atual.prioridade === p.priority;
+      const igual = atual.cliente === p.client && atual.titulo === titulo && atual.responsavel === p.owner && atual.prazo === p.due && atual.prioridade === p.priority && (atual.obrigacao || null) === obrigacao;
       if (atual.autor !== sessao.id || !igual) throw new Falha(409, 'Já existe uma tarefa com este identificador.');
-      return paraFront(atual); // repetição do mesmo pedido: idempotente
+      return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id)); // repetição do mesmo pedido: idempotente
     }
-    await db.prepare('INSERT INTO tarefas (id,cliente,titulo,responsavel,prazo,prioridade,estado,autor,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .bind(p.id, p.client, titulo, p.owner, p.due, p.priority, 'A fazer', sessao.id, agora, agora).run();
-    await auditar(db, sessao.id, 'tarefa.criada', 'tarefa', p.id);
-    return paraFront(await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(p.id).first());
+    const depois = { titulo, prazo: p.due, responsavel: p.owner, prioridade: p.priority, obrigacao, estado: 'A fazer' };
+    await db.batch([
+      db.prepare('INSERT INTO tarefas (id,cliente,obrigacao,titulo,responsavel,prazo,prioridade,estado,autor,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(p.id, p.client, obrigacao, titulo, p.owner, p.due, p.priority, 'A fazer', sessao.id, agora, agora),
+      evento(db, sessao, p.id, 1, 1, 'criada', {}, depois, agora),
+    ]);
+    await auditar(db, sessao.id, 'tarefa.criada', 'tarefa', p.id, obrigacao ? { obrigacao } : null);
+    return paraFront(await ler(db, p.id));
   }
   if (!atual || !vis.has(atual.cliente)) throw new Falha(404, 'Tarefa indisponível.');
   if (!['SG', 'AF'].includes(sessao.perfil) && sessao.id !== atual.responsavel && sessao.id !== atual.autor) throw new Falha(403, 'Só o responsável ou o autor pode alterar esta tarefa.');
-  const estado = p.acao === 'concluir' ? 'Concluída' : 'A fazer';
-  if (atual.estado === estado) return paraFront(atual);
-  if (!Number.isSafeInteger(p.versao)) throw new Falha(409, 'A tarefa foi alterada. Atualize a página e tente novamente.');
-  const r = await db.prepare('UPDATE tarefas SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(estado, agora, atual.id, p.versao).run();
-  if ((r.meta?.changes ?? r.changes) !== 1) throw new Falha(409, 'A tarefa foi alterada. Atualize a página e tente novamente.');
-  await auditar(db, sessao.id, p.acao === 'concluir' ? 'tarefa.concluida' : 'tarefa.reaberta', 'tarefa', atual.id);
-  return paraFront(await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(atual.id).first());
+
+  if (p.acao === 'editar') {
+    const c = vis.get(atual.cliente);
+    const titulo = p.title === undefined ? atual.titulo : typeof p.title === 'string' ? p.title.trim() : '';
+    const prazo = p.due === undefined ? atual.prazo : p.due;
+    const responsavel = p.owner === undefined ? atual.responsavel : p.owner;
+    const prioridade = p.priority === undefined ? atual.prioridade : p.priority;
+    if (!titulo || titulo.length > 120 || !PRIORIDADES.includes(prioridade)) throw new Falha(400, 'Indique um título e uma prioridade válidos.');
+    if (!prazoOk(prazo)) throw new Falha(400, 'Indique um prazo válido.');
+    if (responsavel !== atual.responsavel && !(await responsavelOk(db, c, responsavel))) throw new Falha(400, 'O responsável tem de pertencer à equipa da carteira do cliente.');
+    const obrigacao = p.obrigacao === undefined ? (atual.obrigacao || null) : await obrigacaoOk(db, atual.cliente, p.obrigacao);
+    const novo = { titulo, prazo, responsavel, prioridade, obrigacao };
+    const antes = {}, depois = {};
+    for (const k of Object.keys(novo)) if ((atual[k] ?? null) !== novo[k]) { antes[k] = atual[k] ?? null; depois[k] = novo[k]; }
+    if (!Object.keys(depois).length) return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
+    if (!Number.isSafeInteger(p.versao) || p.versao !== atual.ver) throw new Falha(409, CONFLITO);
+    await emLote(db, [
+      evento(db, sessao, atual.id, atual.ver, atual.ver + 1, 'editada', antes, depois, agora),
+      db.prepare('UPDATE tarefas SET titulo=?, prazo=?, responsavel=?, prioridade=?, obrigacao=?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?')
+        .bind(titulo, prazo, responsavel, prioridade, obrigacao, agora, atual.id, atual.ver),
+    ]);
+    await auditar(db, sessao.id, 'tarefa.editada', 'tarefa', atual.id, { campos: Object.keys(depois) });
+    return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
+  }
+
+  // concluir e reabrir mantêm-se por compatibilidade; equivalem a "estado".
+  const estado = p.acao === 'concluir' ? 'Concluída' : p.acao === 'reabrir' ? 'A fazer' : p.para;
+  if (!ESTADOS.includes(estado)) throw new Falha(400, 'Estado inválido.');
+  if (atual.estado === estado) return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
+  if (!Number.isSafeInteger(p.versao) || p.versao !== atual.ver) throw new Falha(409, CONFLITO);
+  await emLote(db, [
+    evento(db, sessao, atual.id, atual.ver, atual.ver + 1, 'estado', { estado: atual.estado }, { estado }, agora),
+    db.prepare('UPDATE tarefas SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(estado, agora, atual.id, atual.ver),
+  ]);
+  const acao = estado === 'Concluída' ? 'tarefa.concluida' : atual.estado === 'Concluída' ? 'tarefa.reaberta' : 'tarefa.estado';
+  await auditar(db, sessao.id, acao, 'tarefa', atual.id, { de: atual.estado, para: estado });
+  return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
+}
+
+// Histórico de uma tarefa visível, do mais antigo para o mais recente.
+export async function eventos(db, sessao, id) {
+  const t = await visivel(db, sessao, id);
+  const { results } = await db.prepare('SELECT e.*, u.nome FROM tarefas_eventos e JOIN utilizadores u ON u.id = e.utilizador WHERE e.tarefa = ? ORDER BY e.id').bind(t.id).all();
+  return results.map((e) => ({ tipo: e.tipo, ver: e.ver, at: new Date(e.em).toISOString(), actor: e.nome, antes: JSON.parse(e.antes), depois: JSON.parse(e.depois) }));
 }

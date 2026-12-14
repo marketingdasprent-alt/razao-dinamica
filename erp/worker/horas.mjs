@@ -1,25 +1,65 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { visivel as tarefaVisivel } from './tarefas.mjs';
 
 export const ATIVIDADES = ['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Formação', 'Outra'];
 const ID = /^H-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const DIA = /^20\d{2}-\d{2}-\d{2}$/;
 const REGISTA = ['SG', 'CC', 'TC', 'AF', 'AD'];
 const VE_TUDO = ['SG', 'AD', 'AU', 'AF'];
+const CORRIGE_TUDO = ['SG', 'AD', 'AF'];
 const JANELA_DIAS = 62;
+const MIN_S = 60, MAX_S = 43200;
+const FUSO = 'Europe/Lisbon';
 
 const diaValido = (s) => DIA.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
-const paraFront = (h) => ({ id: h.id, user: h.utilizador, client: h.cliente, activity: h.atividade, date: h.dia, h: Math.round(h.segundos / 36) / 100, seconds: h.segundos, billable: !!h.faturavel, note: h.nota, origin: h.origem });
+// Dia civil no fuso do gabinete (a sessão das 23:30 UTC de inverno é desse dia, a de verão já é do seguinte).
+const diaEm = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const paraFront = (h) => ({ id: h.id, user: h.utilizador, client: h.cliente, task: h.tarefa ?? null, activity: h.atividade, date: h.dia, h: Math.round(h.segundos / 36) / 100, seconds: h.segundos, billable: !!h.faturavel, note: h.nota, origin: h.origem, versao: h.ver ?? 1 });
 
-export async function listar(db, sessao, de, ate) {
-  if (!diaValido(de) || !diaValido(ate) || de > ate || (Date.parse(ate) - Date.parse(de)) / 86400000 > 400) throw new Falha(400, 'Indique um intervalo de datas válido.');
-  const { results } = await db.prepare('SELECT * FROM horas WHERE dia BETWEEN ? AND ? ORDER BY dia DESC, criado_em DESC').bind(de, ate).all();
-  if (VE_TUDO.includes(sessao.perfil)) return results.map(paraFront);
+// Clientes cujas horas o perfil vê além das suas (CC: carteira; TC: nenhum). null = todos.
+async function carteiraDe(db, sessao) {
+  if (VE_TUDO.includes(sessao.perfil)) return null;
+  if (sessao.perfil !== 'CC') return new Set();
   const { results: cl } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
+  return new Set(cl.filter((c) => podeLer('CC', sessao.id, c)).map((c) => c.id));
+}
+
+export async function listar(db, sessao, de, ate, utilizador = '') {
+  if (!diaValido(de) || !diaValido(ate) || de > ate || (Date.parse(ate) - Date.parse(de)) / 86400000 > 400) throw new Falha(400, 'Indique um intervalo de datas válido.');
+  if (typeof utilizador !== 'string' || utilizador.length > 64) throw new Falha(400, 'Utilizador inválido.');
+  const { results } = utilizador
+    ? await db.prepare('SELECT * FROM horas WHERE dia BETWEEN ? AND ? AND utilizador = ? ORDER BY dia DESC, criado_em DESC').bind(de, ate, utilizador).all()
+    : await db.prepare('SELECT * FROM horas WHERE dia BETWEEN ? AND ? ORDER BY dia DESC, criado_em DESC').bind(de, ate).all();
+  const carteira = await carteiraDe(db, sessao);
+  if (!carteira) return results.map(paraFront);
   // CC vê o seu tempo e o da sua carteira; TC só o próprio.
-  const carteira = new Set(sessao.perfil === 'CC' ? cl.filter((c) => podeLer('CC', sessao.id, c)).map((c) => c.id) : []);
   return results.filter((h) => h.utilizador === sessao.id || (h.cliente && carteira.has(h.cliente))).map(paraFront);
+}
+
+// Totais agregados de um cliente ou de uma tarefa visíveis ao perfil (todas as pessoas).
+export async function totais(db, sessao, { cliente, tarefa }) {
+  if (tarefa) {
+    const t = await tarefaVisivel(db, sessao, tarefa);
+    return { tarefa: t.id, segundos: (await db.prepare('SELECT COALESCE(SUM(segundos),0) AS s FROM horas WHERE tarefa = ?').bind(t.id).first()).s };
+  }
+  const c = cliente ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(cliente).first() : null;
+  if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+  return { cliente: c.id, segundos: (await db.prepare('SELECT COALESCE(SUM(segundos),0) AS s FROM horas WHERE cliente = ?').bind(c.id).first()).s };
+}
+
+// Cliente e tarefa do registo: a tarefa manda no cliente (não se aceita um cliente diferente do da tarefa).
+async function destino(db, sessao, client, task) {
+  if (task) {
+    const t = await tarefaVisivel(db, sessao, task);
+    if (client && client !== t.cliente) throw new Falha(422, 'O cliente não corresponde ao da tarefa.');
+    return { cliente: t.cliente, tarefa: t.id };
+  }
+  if (!client) return { cliente: null, tarefa: null };
+  const c = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(String(client)).first();
+  if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+  return { cliente: c.id, tarefa: null };
 }
 
 export async function registar(db, sessao, p, hoje = new Date()) {
@@ -27,37 +67,132 @@ export async function registar(db, sessao, p, hoje = new Date()) {
   if (!p || typeof p.id !== 'string' || !ID.test(p.id)) throw new Falha(400, 'Identificador inválido.');
   if (!ATIVIDADES.includes(p.activity)) throw new Falha(422, 'Escolha uma atividade válida.');
   const segundos = Math.round(Number(p.seconds));
-  if (!Number.isFinite(segundos) || segundos < 60 || segundos > 43200) throw new Falha(422, 'O tempo deve estar entre 1 minuto e 12 horas.');
+  if (!Number.isFinite(segundos) || segundos < MIN_S || segundos > MAX_S) throw new Falha(422, 'O tempo deve estar entre 1 minuto e 12 horas.');
   if (!diaValido(p.date)) throw new Falha(422, 'Indique uma data válida.');
   const hojeIso = hoje.toISOString().slice(0, 10);
   if (p.date > new Date(hoje.getTime() + 86400000).toISOString().slice(0, 10)) throw new Falha(422, 'Não é possível registar horas no futuro.');
   if ((Date.parse(hojeIso) - Date.parse(p.date)) / 86400000 > JANELA_DIAS) throw new Falha(422, 'Só é possível registar horas dos últimos ' + JANELA_DIAS + ' dias.');
   const nota = typeof p.note === 'string' ? p.note.trim() : '';
   if (nota.length > 300) throw new Falha(422, 'A nota é demasiado longa.');
-  let cliente = null;
-  if (p.client) {
-    const c = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(String(p.client)).first();
-    if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
-    cliente = c.id;
-  }
+  const { cliente, tarefa } = await destino(db, sessao, p.client, p.task);
   const faturavel = cliente && p.billable !== false ? 1 : 0;
   const atual = await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first();
   if (atual) {
-    const igual = atual.utilizador === sessao.id && atual.cliente === cliente && atual.atividade === p.activity && atual.dia === p.date && atual.segundos === segundos;
+    const igual = atual.utilizador === sessao.id && atual.cliente === cliente && (atual.tarefa ?? null) === tarefa && atual.atividade === p.activity && atual.dia === p.date && atual.segundos === segundos;
     if (!igual) throw new Falha(409, 'Já existe um registo com este identificador.');
     return paraFront(atual); // repetição do mesmo envio
   }
   const origem = p.origin === 'manual' ? 'manual' : 'cronometro';
-  await db.prepare('INSERT INTO horas (id,utilizador,cliente,atividade,dia,segundos,faturavel,nota,origem,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(p.id, sessao.id, cliente, p.activity, p.date, segundos, faturavel, nota, origem, Date.now()).run();
-  await auditar(db, sessao.id, 'horas.registadas', 'horas', p.id, { cliente, segundos, dia: p.date });
+  await db.prepare('INSERT INTO horas (id,utilizador,cliente,tarefa,atividade,dia,segundos,faturavel,nota,origem,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(p.id, sessao.id, cliente, tarefa, p.activity, p.date, segundos, faturavel, nota, origem, Date.now()).run();
+  await auditar(db, sessao.id, 'horas.registadas', 'horas', p.id, { cliente, tarefa, segundos, dia: p.date });
   return paraFront(await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first());
+}
+
+// Correção de duração e nota: só o próprio ou SG/AD/AF; auditada com antes e depois.
+export async function corrigir(db, sessao, p) {
+  const h = typeof p?.id === 'string' ? await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first() : null;
+  if (!h) throw new Falha(404, 'Registo indisponível.');
+  if (h.utilizador !== sessao.id && !CORRIGE_TUDO.includes(sessao.perfil)) throw new Falha(403, 'Só pode corrigir os seus registos.');
+  const segundos = p.seconds === undefined ? h.segundos : Math.round(Number(p.seconds));
+  if (!Number.isFinite(segundos) || segundos < MIN_S || segundos > MAX_S) throw new Falha(422, 'O tempo deve estar entre 1 minuto e 12 horas.');
+  const nota = p.note === undefined ? h.nota : typeof p.note === 'string' ? p.note.trim() : null;
+  if (nota === null || nota.length > 300) throw new Falha(422, 'A nota é demasiado longa.');
+  if (segundos === h.segundos && nota === h.nota) return paraFront(h);
+  if (p.versao !== h.ver) throw new Falha(409, 'O registo foi alterado. Atualize a página e tente novamente.');
+  const r = await db.prepare('UPDATE horas SET segundos = ?, nota = ?, ver = ver + 1 WHERE id = ? AND ver = ?').bind(segundos, nota, h.id, h.ver).run();
+  if ((r.meta?.changes ?? r.changes) !== 1) throw new Falha(409, 'O registo foi alterado. Atualize a página e tente novamente.');
+  await auditar(db, sessao.id, 'horas.corrigidas', 'horas', h.id, { de: h.utilizador, antes: { segundos: h.segundos, nota: h.nota }, depois: { segundos, nota } });
+  return paraFront(await db.prepare('SELECT * FROM horas WHERE id = ?').bind(h.id).first());
 }
 
 export async function apagar(db, sessao, id) {
   const h = typeof id === 'string' ? await db.prepare('SELECT * FROM horas WHERE id = ?').bind(id).first() : null;
   if (!h) throw new Falha(404, 'Registo indisponível.');
-  if (h.utilizador !== sessao.id && !['SG', 'AD', 'AF'].includes(sessao.perfil)) throw new Falha(403, 'Só pode apagar os seus registos.');
+  if (h.utilizador !== sessao.id && !CORRIGE_TUDO.includes(sessao.perfil)) throw new Falha(403, 'Só pode apagar os seus registos.');
   await db.prepare('DELETE FROM horas WHERE id = ?').bind(id).run();
   await auditar(db, sessao.id, 'horas.apagadas', 'horas', id, { de: h.utilizador, segundos: h.segundos, dia: h.dia });
+}
+
+/* ---------- Cronómetro no servidor (um por utilizador) ---------- */
+// Duração sempre com o relógio do servidor; o navegador só mostra.
+const decorrido = (c, agora) => c.acumulado_s + (c.iniciado_em != null ? Math.max(0, Math.floor((agora - c.iniciado_em) / 1000)) : 0);
+const cronoFront = (c, agora) => c && ({ task: c.tarefa, client: c.cliente, activity: c.atividade, running: c.iniciado_em != null, seconds: decorrido(c, agora),
+  startedAt: new Date(c.criado_em).toISOString(), registo: c.registo, versao: c.ver });
+
+export async function cronometro(db, sessao, agora = Date.now()) {
+  return cronoFront(await db.prepare('SELECT * FROM cronometros WHERE utilizador = ?').bind(sessao.id).first(), agora) || null;
+}
+
+export async function cronometrar(db, sessao, p, agora = Date.now()) {
+  if (!REGISTA.includes(sessao.perfil)) throw new Falha(403, 'O perfil não regista horas.');
+  if (!p || !['iniciar', 'pausar', 'retomar', 'finalizar', 'descartar'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  const c = await db.prepare('SELECT * FROM cronometros WHERE utilizador = ?').bind(sessao.id).first();
+  const mudar = async (sql, ...a) => {
+    const r = await db.prepare(sql + ' WHERE utilizador = ? AND ver = ?').bind(...a, sessao.id, c.ver).run();
+    if ((r.meta?.changes ?? r.changes) !== 1) throw new Falha(409, 'O cronómetro foi alterado noutra janela. Atualize a página.');
+  };
+  if (p.acao === 'iniciar') {
+    const atividade = p.activity === undefined ? 'Outra' : p.activity;
+    if (!ATIVIDADES.includes(atividade)) throw new Falha(422, 'Escolha uma atividade válida.');
+    const { cliente, tarefa } = await destino(db, sessao, p.client || null, p.task || null);
+    if (c) {
+      // Repetir o mesmo início devolve o que já corre; outro início é recusado.
+      if (c.iniciado_em != null && c.tarefa === tarefa && c.cliente === cliente) return { cronometro: cronoFront(c, agora) };
+      throw new Falha(409, 'Já tem um cronómetro ativo. Finalize-o antes de começar outro.');
+    }
+    try {
+      await db.prepare('INSERT INTO cronometros (utilizador,tarefa,cliente,atividade,criado_em,iniciado_em,acumulado_s,pausado_em,registo) VALUES (?,?,?,?,?,?,0,NULL,?)')
+        .bind(sessao.id, tarefa, cliente, atividade, agora, agora, 'H-' + crypto.randomUUID()).run();
+    } catch (e) {
+      if (/UNIQUE|PRIMARY/i.test(String(e.message))) throw new Falha(409, 'Já tem um cronómetro ativo. Finalize-o antes de começar outro.');
+      throw e;
+    }
+    await auditar(db, sessao.id, 'cronometro.iniciado', 'tarefa', tarefa, { cliente });
+    return { cronometro: await cronometro(db, sessao, agora) };
+  }
+  if (!c) {
+    // Finalizar repetido depois de gravar: devolve o registo já criado em vez de duplicar.
+    if (p.acao === 'finalizar' && typeof p.registo === 'string') {
+      const h = await db.prepare('SELECT * FROM horas WHERE id = ? AND utilizador = ?').bind(p.registo, sessao.id).first();
+      if (h) return { cronometro: null, registo: paraFront(h) };
+    }
+    throw new Falha(404, 'Não tem nenhum cronómetro ativo.');
+  }
+  if (p.acao === 'pausar') {
+    if (c.iniciado_em == null) return { cronometro: cronoFront(c, agora) };
+    await mudar('UPDATE cronometros SET acumulado_s = ?, iniciado_em = NULL, pausado_em = ?, ver = ver + 1', decorrido(c, agora), agora);
+    return { cronometro: await cronometro(db, sessao, agora) };
+  }
+  if (p.acao === 'retomar') {
+    if (c.iniciado_em != null) return { cronometro: cronoFront(c, agora) };
+    await mudar('UPDATE cronometros SET iniciado_em = ?, pausado_em = NULL, ver = ver + 1', agora);
+    return { cronometro: await cronometro(db, sessao, agora) };
+  }
+  if (p.acao === 'descartar') {
+    await mudar('DELETE FROM cronometros');
+    await auditar(db, sessao.id, 'cronometro.descartado', 'tarefa', c.tarefa, { segundos: decorrido(c, agora) });
+    return { cronometro: null };
+  }
+  // finalizar: grava em horas e apaga o cronómetro no mesmo lote (o id do registo vem do início, por isso não duplica).
+  const segundos = decorrido(c, agora);
+  if (segundos < MIN_S) throw new Falha(422, 'O registo mínimo é de 1 minuto. Continue a contar ou descarte.');
+  if (segundos > MAX_S) throw new Falha(422, 'A sessão passou as 12 horas. Descarte-a e registe o tempo real manualmente.');
+  const nota = typeof p.note === 'string' ? p.note.trim().slice(0, 300) : '';
+  // O INSERT lê o cronómetro com a versão lida: se outra janela o alterou, nada é gravado nem apagado.
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO horas (id,utilizador,cliente,tarefa,atividade,dia,segundos,faturavel,nota,origem,criado_em)
+        SELECT registo, utilizador, cliente, tarefa, atividade, ?, ?, ?, ?, 'cronometro', ? FROM cronometros WHERE utilizador = ? AND ver = ?`)
+        .bind(diaEm(c.criado_em), segundos, c.cliente ? 1 : 0, nota, agora, sessao.id, c.ver),
+      db.prepare('DELETE FROM cronometros WHERE utilizador = ? AND ver = ?').bind(sessao.id, c.ver),
+    ]);
+  } catch (e) {
+    if (/UNIQUE|PRIMARY/i.test(String(e.message))) throw new Falha(409, 'Este tempo já foi registado.');
+    throw e;
+  }
+  const h = await db.prepare('SELECT * FROM horas WHERE id = ?').bind(c.registo).first();
+  if (!h) throw new Falha(409, 'O cronómetro foi alterado noutra janela. Atualize a página.');
+  await auditar(db, sessao.id, 'horas.registadas', 'horas', c.registo, { cliente: c.cliente, tarefa: c.tarefa, segundos, origem: 'cronometro' });
+  return { cronometro: null, registo: paraFront(h) };
 }

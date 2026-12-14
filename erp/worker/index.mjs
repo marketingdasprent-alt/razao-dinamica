@@ -68,9 +68,15 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
   if (rota === 'POST /api/leads' && !MODULOS_OCULTOS.has('leads')) return json(200, await leads.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
-  if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '') });
+  if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '', url.searchParams.get('utilizador') || '') });
   if (rota === 'POST /api/horas') return json(200, { registo: await horas.registar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/horas/apagar') { await horas.apagar(db, sessao, (await corpo(req))?.id); return json(200, { ok: true }); }
+  // Agente A (RD-MVP-01): histórico de tarefas, cronómetro no servidor, totais e correção de horas.
+  if (rota === 'GET /api/tarefas/eventos') return json(200, { eventos: await tarefas.eventos(db, sessao, url.searchParams.get('id') || '') });
+  if (rota === 'GET /api/cronometro') return json(200, { cronometro: await horas.cronometro(db, sessao) });
+  if (rota === 'POST /api/cronometro') return json(200, await horas.cronometrar(db, sessao, await corpo(req)));
+  if (rota === 'GET /api/horas/totais') return json(200, await horas.totais(db, sessao, { cliente: url.searchParams.get('cliente') || '', tarefa: url.searchParams.get('tarefa') || '' }));
+  if (rota === 'POST /api/horas/corrigir') return json(200, { registo: await horas.corrigir(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/acessos') return json(200, { acesso: await acessos.gravar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));

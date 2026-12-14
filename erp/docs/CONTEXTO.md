@@ -10,20 +10,20 @@ Homologar os oito módulos do MVP com dados exclusivamente sintéticos, sem alte
 - Gestão de contas do portal na ficha inclui criar, desativar e repor palavra temporária; sessões invalidadas e alterações auditadas.
 - Dez TODO transformados em testes integrados; `npm run check`: 168 aprovados, zero falhas e zero TODO, typecheck e build aprovados.
 - Conta de portal fictícia validada no navegador local; pedidos em 375 px e obrigações em 1280 px sem rolagem horizontal. Upload real e outros percursos visuais pendentes.
-- D1 `rd-erp-homolog` confirmada vazia e migrada até `0016`, sem dados de clientes.
-- Semente cobre seis perfis da equipa, dois utilizadores do portal, seis clientes, obrigações, tarefas, horas, acessos, pedidos e documento sintético. Objetos são gerados separadamente para o bucket privado.
+- D1 `rd-erp-homolog` migrada até `0016` e preenchida apenas com a semente sintética; após uma primeira tentativa revertida, o SQL foi ordenado e aplicado com sucesso.
+- Semente cobre seis perfis da equipa, dois utilizadores do portal, seis clientes, obrigações, tarefas, horas, acessos e pedidos. O documento sintético fica pendente de envio pela API.
 - `worker/armazenamento.mjs` prepara Supabase Storage privado; a decisão está em `DECISIONS.md` e os passos de painel em `docs/PRODUCAO.md`.
 
 ## Em aberto / próximo passo
-1. Criar ou identificar projeto Supabase dedicado e bucket privado, conferir plano e custo, obter Project URL e configurar segredo backend exclusivo no Worker.
+1. Projeto Supabase `RD-ERP` e bucket privado `rd-erp-homolog-docs` foram informados pelo Luiz como Free; segredo instalado no Worker. Confirmar upload e eliminação reais.
 2. Verificar acesso privado e autorização, upload, download, exclusão e acesso cruzado contra o fornecedor real.
-3. Gerar segredos isolados, semear apenas a D1 de homologação e carregar objetos sintéticos no bucket; não reaplicar a semente sobre contas existentes.
-4. Publicar `rd-erp-homolog`, testar percursos completos em desktop e mobile e fornecer URL e contas fictícias ao Luiz.
+3. Segredos isolados instalados, D1 semeada; não reaplicar a semente. Credenciais fictícias estão em `.local/remoto/homolog-contas.txt`, fora do git.
+4. Worker publicado em `https://rd-erp-homolog.marketing-dasprent.workers.dev`; autenticação sem sessão e `noindex` verificados. Upload ao Supabase retorna HTTP 400; diagnóstico em curso. Testar percursos completos em desktop e mobile.
 5. Atualizar matriz e QA com evidências finais, incluindo pendências de validação fiscal pelo CC.
 
 ## Decisões e armadilhas
 - Não ativar R2, usar Supabase apenas para objetos, manter Workers + D1; não contratar planos pagos sem autorização.
-- O acesso identificado na conta Supabase encontrou apenas projeto de outro sistema, `Useauto`; não misturar projetos nem utilizar as respetivas chaves.
+- A CLI local não listou o projeto Supabase informado pelo Luiz; não usar o projeto `Useauto` nem as suas chaves.
 - O adaptador usa segredo apenas no Worker; o segredo contorna RLS e exige bucket privado, projeto isolado e autorização por cliente no Worker.
 - A cópia está em `C:/Users/Luiz Denkil/Documents/ChatGPT/RAZAODINAMICA/projeto`; checkout original `C:/dev/razao-dinamica` ainda contém merge interrompido. Não o substituir sem preservar esse estado.
 - Nunca copiar `.local` do checkout original ou a D1 da preview real. Regras fiscais dependem de validação do contabilista.

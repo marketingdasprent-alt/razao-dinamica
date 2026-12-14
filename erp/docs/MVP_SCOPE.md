@@ -69,10 +69,10 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 | 2 | Carteira e ficha | Em testes | B e D integrados | Contas do portal e jornada na ficha | Interface de contas por concluir |
 | 3 | Obrigações fiscais | Em testes | A integrado | Validar ligações e regras | Validação fiscal pelo CC |
 | 4 | Tarefas e horas | Em testes | A integrado | Jornada e totais na ficha | Nenhum identificado |
-| 5 | Documentação | Em testes | B e C2 integrados; adaptador Supabase local | Validar armazenamento privado e percurso completo | Projeto e plano Supabase por verificar |
-| 6 | Cofre de acessos | Em testes | C1 integrado | Validar jornada e chave isolada | Sem configuração remota de homologação |
+| 5 | Documentação | Em testes | B e C2 integrados; adaptador Supabase local | Validar armazenamento privado e percurso completo | Upload Supabase retorna HTTP 400; diagnóstico em curso |
+| 6 | Cofre de acessos | Em testes | C1 integrado | Validar jornada e chave isolada | Validar jornada remota e revisão fiscal |
 | 7 | Comunicação | Em testes | B integrado | Validar jornada na ficha | Nenhum identificado |
-| 8 | Portal do cliente | Em testes | C2 integrado e receção partilhada com B | Gestão de contas, reposição, navegador e dados sintéticos | Storage e ambiente remoto por concluir |
+| 8 | Portal do cliente | Em testes | C2 integrado e receção partilhada com B | Gestão de contas, reposição, navegador e dados sintéticos | Upload Supabase por corrigir; validação completa por concluir |
 
 Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar.
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

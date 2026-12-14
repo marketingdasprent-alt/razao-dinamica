@@ -44,7 +44,7 @@ Só existem 2 perfis em uso: Administrador (SG: Luiz, Beatriz) e Administrativo 
 2. `node scripts/preparar-producao.mjs --xlsx="C:/Users/Luiz Denkil/Downloads/acessos clientes.xlsx"` lê o Excel diretamente e gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes com todos os emails, 106 acessos e 106 credenciais já cifradas com a `CHAVE_COFRE` de produção), `credenciais-temporarias.csv` e `pendencias.txt`. Não toca na Cloudflare. As senhas em claro só existem em memória. O Excel tem de estar fora do repositório.
 3. O técnico de cada cliente é o utilizador com o mesmo primeiro nome (Beatriz, Sara, Cláudia, Valdir). Os 15 clientes com técnico "Viseu" ou sem técnico ficam com a Beatriz como responsável provisória; o titular dos acessos segue o técnico.
 4. Os 7 clientes sem regime de IVA entram como `trimestral` com `regime_por_definir = 1` (não geram obrigações de IVA até alguém confirmar o regime na ficha).
-5. Depois do deploy (com as migrations 0008 a 0011 aplicadas e o R2 criado): `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv` e `producao.sql`.
+5. Depois do deploy (com as migrations 0008 a 0012 aplicadas e o R2 criado): `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv` e `producao.sql`.
 6. Ensaio local idêntico, sem tocar na produção: `--segredos=.dev.vars --csv=.local/utilizadores-ensaio.csv --saida=.local/ensaio`, carregar em `.local/ensaio-d1` e `npm run dev:ensaio` (porta 8788). Feito em 14/12: 106/106 credenciais decifradas iguais ao Excel.
 
 ## Deploy final (a partir da main integrada, dentro de `erp/`)
@@ -95,3 +95,16 @@ Estado: Bloqueado (R2 por ativar na conta, erro 10042 em 2026-12-14).
 2. Criar os buckets: `npx wrangler r2 bucket create rd-erp-preview-docs` e `npx wrangler r2 bucket create rd-erp-docs`.
 3. Aplicar as migrations 0010 e 0011 na base respetiva e publicar o Worker (o binding `DOCS` já está em `wrangler.jsonc` e `wrangler.preview.jsonc`).
 Sem o bucket, o carregamento responde 503 e o resto da aplicação funciona.
+
+## Leads: corte do CRM em Supabase
+Estado: Proposto (código pronto e testado em 14/12/2026; nenhum passo externo feito).
+O ERP passa a receber os leads em `POST /api/publico/lead` (sem sessão, só criação, consentimento obrigatório, honeypot `website`, 5 envios por hora por IP e 100 no total, pedidos até 8 KB, origens `razaodinamica.pt` e `www.razaodinamica.pt`; a variável `ORIGENS_SITE`, separada por vírgulas, substitui esta lista). Cada passo abaixo é uma ação externa: fazer ou autorizar um a um.
+1. Aplicar `migrations/0012_leads.sql` na base (`npx wrangler d1 migrations apply rd-erp --remote`) e publicar o Worker.
+2. Testar o endpoint com um contacto fictício a partir do site em pré-visualização (deve devolver 201 `{ "ok": true }`) e apagar esse lead de teste.
+3. Exportar do Supabase (Table editor, CSV ou JSON) as tabelas `leads` e `notas`. Guardar em `.local/` (fora do git).
+4. Gerar o SQL: `node scripts/importar-leads.mjs --leads=.local/leads.csv --notas=.local/notas.csv --saida=.local/leads.sql`. Rever os registos ignorados que o script lista.
+5. Importar: `npx wrangler d1 execute rd-erp --remote --file .local/leads.sql`. Repetir é seguro (`INSERT OR IGNORE` pelo id do Supabase). Apagar os ficheiros de `.local/` depois.
+6. Mudar o formulário do site (`../js/main.js`, `CRM_LEADS_ENDPOINT`) para `https://app.razaodinamica.pt/api/publico/lead`, sem os cabeçalhos `apikey`, `Authorization` e `Prefer`. Obrigatório antes de mudar: em 14/12/2026 o `index.html` não tem caixa de consentimento (`name="consentimento"`, valor `Aceito`) nem campo honeypot escondido (`name="website"`), por isso hoje o site envia `consentimento: null` e o ERP recusaria todos os contactos (422). Acrescentar os dois campos, enviar `website` no corpo e publicar o site.
+7. Exportar e importar outra vez (passos 3 a 5) para apanhar os leads que entraram no Supabase entre a primeira exportação e a mudança do site.
+8. Só depois: retirar a permissão de INSERT do papel `anon` na tabela `leads` do Supabase e desligar o CRM (`crm/`). Manter um export final arquivado.
+Pendências: mensagens de WhatsApp (`whatsapp_mensagens`), registo de leads apagados (`eventos_leads`) e notificações de novo lead por email não foram migrados.

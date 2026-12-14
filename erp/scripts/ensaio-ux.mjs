@@ -64,6 +64,14 @@ if (!VAZIO) {
   for (const [c, title, d, quem] of tarefas) {
     await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[c].id, title, owner: ids[quem], due: emDias(d), priority: 'Normal' }, ck.administrador);
   }
+  // Leads fictícios: dois pelo formulário público (sem sessão) e dois registados pela equipa, em estados diferentes.
+  for (const [nome, email, servico] of [['Marta Ensaio', 'marta@ensaio.test', 'Contabilidade'], ['Rui Teste', 'rui@ensaio.test', 'IRS']]) {
+    await chamar('POST', '/api/publico/lead', { nome, email, servico, telefone: '912 000 000', mensagem: 'Pedido de proposta (ensaio).', consentimento: true, origem: 'home', device_type: 'mobile' });
+  }
+  for (const [nome, empresa, estado] of [['Sofia Exemplo', 'Exemplo Gama, Lda', 'Qualificado'], ['Paulo Fictício', 'Fictícia Delta, SA', 'Proposta enviada']]) {
+    const { lead } = await json('POST', '/api/leads', { acao: 'criar', lead: { nome, empresa, email: nome.split(' ')[0].toLowerCase() + '@ensaio.test', servico: 'Contabilidade organizada' } }, ck.administrativo);
+    await json('POST', '/api/leads', { acao: 'estado', id: lead.id, versao: lead.versao, estado }, ck.administrativo);
+  }
 }
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };

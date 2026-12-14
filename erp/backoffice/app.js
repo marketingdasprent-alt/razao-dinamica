@@ -613,6 +613,10 @@
     if (q.modelo === '1') return clienteModelo();
     const c = q.id ? carteiraVisivel().find(cliente => cliente.id === q.id) : null;
     const x = c?.extra || {};
+    // Conversão de lead: mesmo formulário, valores iniciais vindos do lead.
+    const lead = !c && q.lead ? R.leads.find(l => l.id === q.lead && !l.cliente) : null;
+    if (q.lead && !lead) return page('Lead indisponível', 'O lead não existe ou já foi convertido.', link('#/s21-leads', 'Voltar aos leads', '', 'i-left'), '');
+    const v = c || (lead ? { name: lead.empresa || nomeLead(lead), email: lead.email, phone: lead.telefone ? lead.ddi + ' ' + lead.telefone : '', tags: lead.servico ? [lead.servico] : [] } : null);
     if ((q.id && !c) || !podeEditarCliente(c)) {
       return page('Registo indisponível', 'Verifique o acesso à carteira e a ligação ao servidor local.', link(destinoCarteira(), 'Voltar à carteira'), '');
     }
@@ -622,22 +626,22 @@
     const select = (key, label, values, value) =>
       '<label class="field">' + label + ' <select class="select" name="' + key + '" required><option value="">Seleccione</option>' +
       opcoes(values, value) + '</select></label>';
-    return page(c ? 'Editar cliente' : 'Novo cliente', (app.real ? 'Preencha os campos obrigatórios.' : 'Preencha os campos obrigatórios com dados fictícios.'),
-      link(destinoCarteira(), 'Voltar à carteira', '', 'i-left'),
-      '<form data-carteira-form data-id="' + (c?.id || '') + '" data-ver="' + (c?.ver || 0) + '">' +
+    return page(c ? 'Editar cliente' : lead ? 'Converter lead em cliente' : 'Novo cliente', lead ? 'Dados do lead já preenchidos. Complete o NIF, o enquadramento e os responsáveis.' : (app.real ? 'Preencha os campos obrigatórios.' : 'Preencha os campos obrigatórios com dados fictícios.'),
+      lead ? link(url('s21-leads', { id: lead.id }), 'Voltar ao lead', '', 'i-left') : link(destinoCarteira(), 'Voltar à carteira', '', 'i-left'),
+      '<form data-carteira-form data-id="' + (c?.id || '') + '" data-ver="' + (c?.ver || 0) + '"' + (lead ? ' data-lead="' + esc(lead.id) + '" data-lead-ver="' + lead.versao + '"' : '') + '>' +
       panel('Identificação e contactos', '<div class="grid g-2">' +
-        input('name', 'Nome do cliente (obrigatório)', 130, c?.name, 'required') +
+        input('name', 'Nome do cliente (obrigatório)', 130, v?.name, 'required') +
         input('nif', (app.real ? 'NIF (obrigatório)' : 'NIF fictício (obrigatório)'), 20, c?.nif, 'required inputmode="numeric"') +
         select('type', 'Tipo de pessoa (obrigatório)', tiposCliente, c?.type) +
         select('status', 'Estado (obrigatório)', estadosCliente, c?.status || 'Em onboarding') +
-        input('email', (app.real ? 'Emails (separe vários com ;)' : 'Email fictício'), 400, c?.email, 'type="text" inputmode="email" autocomplete="off"') +
-        input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, c?.phone, 'type="tel"') + '</div>') +
+        input('email', (app.real ? 'Emails (separe vários com ;)' : 'Email fictício'), 400, v?.email, 'type="text" inputmode="email" autocomplete="off"') +
+        input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, v?.phone, 'type="tel"') + '</div>') +
       '<div class="mt-4">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
         select('regime', 'Regime de IVA (obrigatório)', opcoesIva, c?.regime) +
         input('cae', 'CAE', 5, c?.cae, 'inputmode="numeric"') +
         select('cc', 'Contabilista responsável (obrigatório)', opcoesEquipa('CC'), c?.cc || '') +
         select('tc', 'Técnico responsável (obrigatório)', opcoesEquipa('TC'), c?.tc) +
-        input('tags', 'Serviços ou etiquetas (separe com |)', 200, c?.tags.join(' | ')) +
+        input('tags', 'Serviços ou etiquetas (separe com |)', 200, v?.tags.join(' | ')) +
         select('contab', 'Contabilidade (obrigatório)', ['Organizada', 'Simplificado'], c?.contab === 'Simplificado' ? 'Simplificado' : (c ? (c.contab === 'Organizada' ? 'Organizada' : '') : 'Organizada')) +
         input('workers', 'Número de trabalhadores', 4, c?.workers ?? 0, 'type="number" min="0" max="9999" inputmode="numeric"') +
         (app.real && GESTAO.includes(app.role) ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
@@ -1630,7 +1634,51 @@
   };
 
   /* ---------- Leads (S23), equipa (S24), relatórios (S25), auditoria (S26), integrações (S27), configurações (S28) ---------- */
-  S['s21-leads'] = () => page('Leads e onboarding', 'Continuidade do CRM atual: estados Novo, Contactado, Qualificado, Proposta enviada, Ganho, Perdido. Leads fictícias.', link('#/s05-novo-cliente', 'Novo cliente direto', '', 'i-plus'),
+  /* Leads reais: lista por estado, ficha, notas e conversão em cliente (worker/leads.mjs). */
+  const ESTADOS_LEAD = ['Novo', 'Contactado', 'Qualificado', 'Proposta enviada', 'Ganho', 'Perdido'];
+  const podeLeads = () => ['SG', 'AD', 'AF', 'CC'].includes(app.perfil);
+  const nomeLead = (l) => [l.nome, l.apelido].filter(Boolean).join(' ');
+  const toneLead = (e) => tone(e, e === 'Ganho' ? 'success' : e === 'Perdido' ? 'neutral' : e === 'Novo' ? 'warning' : 'info', e === 'Ganho' ? 'i-check' : e === 'Perdido' ? 'st-na' : 'st-ex');
+  const ORIGEM_LEAD = { home: 'Site', 'landing-page': 'Landing page', site: 'Site', manual: 'Registo interno' };
+  const quando = (ms) => new Date(ms).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
+  function leadsReal(q) {
+    if (q.id) return fichaLead(R.leads.find((l) => l.id === q.id));
+    const estado = ESTADOS_LEAD.includes(q.estado) ? q.estado : '';
+    const termo = busca(q.q || '');
+    const conta = (e) => R.leads.filter((l) => !e || l.estado === e).length;
+    const lista = R.leads.filter((l) => (!estado || l.estado === estado) && (!termo || busca([nomeLead(l), l.email, l.empresa, l.telefone].join(' ')).includes(termo)));
+    const aba = (e, t) => `<a class="tab" href="${esc(url('s21-leads', { estado: e, q: q.q || '' }))}" ${e === estado ? 'aria-current="true" aria-selected="true"' : ''}>${t}<span class="count">${conta(e)}</span></a>`;
+    const novo = podeLeads() ? `<details class="panel lead-novo"><summary class="panel-head"><h2>Registar lead</h2></summary><form class="panel-body" data-lead-novo><div class="grid g-2">
+      <label class="field">Nome (obrigatório)<input class="input" name="nome" maxlength="80" required autocomplete="off"></label><label class="field">Apelido<input class="input" name="apelido" maxlength="80" autocomplete="off"></label>
+      <label class="field">Email (obrigatório)<input class="input" name="email" type="email" maxlength="160" required autocomplete="off"></label><label class="field">Telefone<input class="input" name="telefone" type="tel" maxlength="20" inputmode="tel" placeholder="912 345 678"></label>
+      <label class="field">Empresa<input class="input" name="empresa" maxlength="130"></label><label class="field">Serviço<input class="input" name="servico" maxlength="80"></label></div>
+      <label class="field">Mensagem ou contexto<textarea class="input" name="mensagem" maxlength="2000" rows="3"></textarea></label>
+      <label class="check"><input type="checkbox" name="consentimento"> O contacto autorizou o tratamento dos dados</label>
+      <p class="mt-2" role="alert" data-lead-erro></p><button class="btn btn-primary" type="submit">Guardar lead</button></form></details>` : '';
+    return page('Leads', 'Contactos do site e registos diretos. Cada lead avança pelo pipeline até ser convertido em cliente.', '',
+      `${novo}<form class="toolbar mt-4" data-leads-filtro><input type="hidden" name="estado" value="${esc(estado)}"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" name="q" value="${esc(q.q || '')}" placeholder="Nome, email, empresa ou telefone" aria-label="Pesquisar leads"></span><button class="btn" type="submit">Pesquisar</button></form>
+      <nav class="tabs" aria-label="Estados do pipeline">${aba('', 'Todos')}${ESTADOS_LEAD.map((e) => aba(e, e)).join('')}</nav>` +
+      table([{ h: 'Contacto', f: (l) => `<a href="${esc(url('s21-leads', { id: l.id }))}">${esc(nomeLead(l))}</a><div class="sub">${esc(l.email)}</div>` },
+        { h: 'Empresa', f: (l) => esc(l.empresa) || '<span class="muted">Sem empresa</span>' }, { h: 'Serviço', f: (l) => esc(l.servico) },
+        { h: 'Recebido', f: (l) => quando(l.criadoEm) }, { h: 'Origem', f: (l) => esc(ORIGEM_LEAD[l.origem] || l.origem) }, { h: 'Estado', f: (l) => toneLead(l.estado) }],
+      lista, { label: 'Leads', rowAttr: (l) => `data-href="${esc(url('s21-leads', { id: l.id }))}"`, emptyTitle: R.leads.length ? 'Sem leads neste filtro' : 'Ainda não há leads', empty: R.leads.length ? 'Escolha outro estado ou limpe a pesquisa.' : 'Os contactos do formulário do site aparecem aqui assim que forem enviados.', emptyActions: '' }));
+  }
+  function fichaLead(l) {
+    const voltar = link('#/s21-leads', 'Voltar aos leads', '', 'i-left');
+    if (!l) return page('Lead indisponível', 'O lead não existe ou foi removido.', voltar, '');
+    const cli = l.cliente && R.clients.find((c) => c.id === l.cliente);
+    const tel = l.telefone ? `<a href="tel:${esc((l.ddi + l.telefone).replace(/\s/g, ''))}">${esc(l.ddi + ' ' + l.telefone)}</a>` : '<span class="muted">Sem telefone</span>';
+    const dados = `<dl class="dl"><dt>Email</dt><dd><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></dd><dt>Telefone</dt><dd>${tel}</dd><dt>Empresa</dt><dd>${esc(l.empresa) || '<span class="muted">Sem empresa</span>'}</dd><dt>Serviço</dt><dd>${esc(l.servico) || '<span class="muted">Não indicado</span>'}</dd><dt>Consentimento</dt><dd>${l.consentimento ? 'Aceite' : 'Não registado'}</dd><dt>Origem</dt><dd>${esc(ORIGEM_LEAD[l.origem] || l.origem)}${l.dispositivo ? ' (' + (l.dispositivo === 'mobile' ? 'telemóvel' : 'computador') + ')' : ''}</dd><dt>Recebido</dt><dd>${quando(l.criadoEm)}</dd></dl>`;
+    const pipeline = l.cliente
+      ? `<div class="alert a-success">${ic('i-check')}<p>Convertido em cliente: ${cli ? clientLink(cli) : 'cliente fora da sua carteira'}.</p></div>`
+      : podeLeads() ? `<form data-lead-estado="${esc(l.id)}" data-versao="${l.versao}"><label class="field">Estado<select class="select" name="estado">${ESTADOS_LEAD.map((e) => `<option${e === l.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></label><p role="alert" data-lead-erro></p><div class="lead-acoes"><button class="btn" type="submit">Guardar estado</button>${link(url('s05-novo-cliente', { lead: l.id }), 'Converter em cliente', 'btn-primary', 'i-plus')}</div></form>`
+      : `<p>${toneLead(l.estado)}</p>`;
+    const notas = (l.notas.length ? `<ul class="lead-notas">${l.notas.map((n) => `<li><p>${esc(n.corpo)}</p><span class="muted">${esc(n.autor)}, ${quando(n.em)}</span></li>`).join('')}</ul>` : '<p class="muted">Sem notas.</p>') +
+      (podeLeads() ? `<form class="mt-2" data-lead-nota="${esc(l.id)}"><label class="field">Nova nota<textarea class="input" name="corpo" maxlength="2000" rows="3" required></textarea></label><p role="alert" data-lead-erro></p><button class="btn" type="submit">Adicionar nota</button></form>` : '');
+    return page(nomeLead(l), `${toneLead(l.estado)}`, voltar,
+      `<div class="grid g-2"><div>${panel('Contacto', dados)}<div class="mt-4">${panel('Mensagem', l.mensagem ? `<p class="lead-msg">${esc(l.mensagem)}</p>` : '<p class="muted">Sem mensagem.</p>')}</div></div><div>${panel('Pipeline', pipeline)}<div class="mt-4">${panel('Notas', notas)}</div></div></div>`);
+  }
+  S['s21-leads'] = (q) => app.real ? leadsReal(q || {}) : page('Leads e onboarding', 'Continuidade do CRM atual: estados Novo, Contactado, Qualificado, Proposta enviada, Ganho, Perdido. Leads fictícias.', link('#/s05-novo-cliente', 'Novo cliente direto', '', 'i-plus'),
     table([{ h: 'Lead', f: (l) => esc(l.name) + fict }, { h: 'Serviço', f: (l) => l.service }, { h: 'Estado', f: (l) => tone(l.stage, l.stage === 'Ganho' ? 'success' : l.stage === 'Perdido' ? 'neutral' : 'info', l.stage === 'Ganho' ? 'i-check' : l.stage === 'Perdido' ? 'st-na' : 'st-ex') }, { h: 'Responsável', f: (l) => avatar(l.owner, true) }, { h: 'Avença proposta', f: (l) => eur(l.value), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: (l) => (l.stage === 'Ganho' ? btn('Converter em cliente', { cls: 'btn-sm btn-primary', action: 'convert', attrs: `data-id="${l.id}"` }) : '') }], R.leads, { label: 'Leads' }));
   let teamTab = 'Utilizadores';
   S['s23-permissoes'] = () => {
@@ -2167,6 +2215,31 @@
     if (t.matches('[data-cl="q"]')) { app.clients.q = t.value; app.clients.page = 1; clientsTable(); }
     if (t.matches('[data-action="wiz-preview"]')) wizPreview();
   });
+  function trocarLead(l) { const i = R.leads.findIndex((x) => x.id === l.id); if (i < 0) R.leads.unshift(l); else R.leads[i] = l; }
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    if (!form.matches('[data-leads-filtro], [data-lead-novo], [data-lead-estado], [data-lead-nota]')) return;
+    e.preventDefault();
+    const f = new FormData(form);
+    if (form.matches('[data-leads-filtro]')) { location.hash = url('s21-leads', { estado: f.get('estado') || '', q: String(f.get('q') || '').trim() }); return; }
+    const botao = $('button[type="submit"]', form), erro = $('[data-lead-erro]', form);
+    if (botao.disabled) return;
+    botao.disabled = true; erro.textContent = '';
+    try {
+      if (form.matches('[data-lead-novo]')) {
+        const lead = Object.fromEntries(['nome', 'apelido', 'email', 'telefone', 'empresa', 'servico', 'mensagem'].map((k) => [k, String(f.get(k) || '')]));
+        lead.consentimento = f.has('consentimento');
+        const r = await pedir('leads', { acao: 'criar', lead });
+        trocarLead(r.lead); location.hash = url('s21-leads', { id: r.lead.id }); toast('Lead registado.');
+      } else if (form.matches('[data-lead-estado]')) {
+        const r = await pedir('leads', { acao: 'estado', id: form.dataset.leadEstado, versao: Number(form.dataset.versao), estado: f.get('estado') });
+        trocarLead(r.lead); render(); toast('Estado atualizado para ' + r.lead.estado + '.');
+      } else {
+        const r = await pedir('leads', { acao: 'nota', id: form.dataset.leadNota, corpo: String(f.get('corpo') || '') });
+        trocarLead(r.lead); render(); toast('Nota adicionada.');
+      }
+    } catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
+  });
   document.addEventListener('submit', async e => {
     const form = e.target;
     if (!form.matches('[data-carteira-form], [data-carteira-preview]')) return;
@@ -2182,7 +2255,11 @@
         const cliente = Object.fromEntries(campos);
         for (const k of ['intracom', 'selo', 'naoRes']) cliente[k] = campos.has(k);
         if (form.dataset.id) Object.assign(cliente, { id: form.dataset.id, ver: Number(form.dataset.ver) });
-        const saved = (await pedir('clientes', { cliente })).cliente;
+        let saved;
+        if (form.dataset.lead) {
+          const r = await pedir('leads', { acao: 'converter', id: form.dataset.lead, versao: Number(form.dataset.leadVer), cliente });
+          saved = r.cliente; trocarLead(r.lead);
+        } else saved = (await pedir('clientes', { cliente })).cliente;
         fluxo.clientes = carteiraVisivel().filter(c => c.id !== saved.id).concat(saved);
         if (app.real) { R.clients.splice(0, R.clients.length, ...fluxo.clientes); await recarregarPeriodos(); }
         location.hash = url('s06-ficha-cliente', { id: saved.id, guardado: '1' });
@@ -2528,6 +2605,7 @@
     Object.assign(referencia, UI.periodoPadrao(R.TODAY)); app.map.y = referencia.y; app.map.m = referencia.m;
     R.accesses.splice(0, R.accesses.length, ...(d.acessos || []).map(paraAcesso));
     R.docs.push(...(d.documentos || []));
+    R.leads.push(...(d.leads || []));
     fluxo.clientes = d.clientes; fluxo.eventos = []; fluxo.tarefas = d.tarefas || []; fluxo.pronto = true;
     periodos.clear(); falhados.clear();
     await Promise.all([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras()]);

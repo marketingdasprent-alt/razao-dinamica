@@ -7,6 +7,7 @@ import * as acessos from './acessos.mjs';
 import * as auditoria from './auditoria.mjs';
 import * as cofre from './cofre.mjs';
 import * as documentos from './documentos.mjs';
+import * as leads from './leads.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, criarUtilizador, exigirPerfil, publico, auditar } from './auth.mjs';
 
 const CABECALHOS = {
@@ -19,6 +20,8 @@ const CABECALHOS = {
 export async function tratar(req, env) {
   const url = new URL(req.url); const https = url.protocol === 'https:';
   if (!url.pathname.startsWith('/api/')) return null;
+  // Formulário do site: outra origem, sem sessão; regras próprias em leads.publico.
+  if (url.pathname === '/api/publico/lead') return leads.publico(req, env, url);
   // CSRF: pedidos que alteram dados só da própria origem (e cookie SameSite=Strict).
   if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Falha(403, 'Pedido de origem inválida.');
   const db = env.DB; const rota = req.method + ' ' + url.pathname;
@@ -47,7 +50,7 @@ export async function tratar(req, env) {
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao) });
+    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), leads: await leads.listar(db, sessao) });
   }
   if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
@@ -56,6 +59,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/obrigacoes/regras/validar') { const c = await corpo(req); return json(200, await validarRegra(db, sessao, c?.id, c?.nota)); }
   if (rota === 'POST /api/obrigacoes/regime/confirmar') return json(200, await confirmarRegime(db, sessao, (await corpo(req))?.cliente));
   if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
+  if (rota === 'POST /api/leads') return json(200, await leads.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '') });
   if (rota === 'POST /api/horas') return json(200, { registo: await horas.registar(db, sessao, await corpo(req)) });

@@ -1906,3 +1906,14 @@ table.map { font-size: var(--fs-12); }
 [data-doc-previa] .table-wrap { margin-top: 14px; }
 .doc-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .doc-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+/* Leads (s21 em modo real) */
+a.tab { text-decoration: none; display: inline-flex; align-items: center; }
+.lead-novo > summary { cursor: pointer; list-style: none; }
+.lead-novo > summary::-webkit-details-marker { display: none; }
+.lead-novo > summary h2::before { content: '+ '; }
+.lead-novo[open] > summary h2::before { content: '− '; }
+.lead-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lead-notas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lead-notas li { border-left: 2px solid var(--line); padding-left: 10px; }
+.lead-notas p, .lead-msg { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lead-notas .muted { font-size: var(--fs-12); }

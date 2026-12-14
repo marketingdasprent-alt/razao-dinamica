@@ -35,6 +35,10 @@
   };
   // Ecrãs que, ligados ao servidor, ainda não têm dados reais: mostram indisponibilidade em vez de zeros ou exemplos.
   const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's18-pedidos-documentos', 's22-equipa', 's24-relatorios', 's26-integracoes'];
+  // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
+  // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
+  const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
+    'navegacao', 'guia-estilo', 'estados', 'index'];
 
   const GRUPOS = {
     // Administrativo: trabalho primeiro; gestão só com o que o perfil pode abrir.
@@ -62,7 +66,8 @@
   };
   // Ecrãs fora do menu (índice, guia, portal) não têm regra aqui e ficam abertos, como antes.
   const permitido = (slug, papel) => { const p = ecraPai(slug); return p ? ECRAS[p][2].includes(papel) : true; };
-  const disponivel = (slug, real) => !real || !SEM_DADOS_REAIS.includes(ecraPai(slug));
+  const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);
+  const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
   const visivelNoMenu = (slug, papel, real) => permitido(slug, papel) && disponivel(slug, real);
 
   // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
@@ -102,7 +107,7 @@
     return out;
   }
 
-  const api = { intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, ecraPai, permitido, disponivel, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
+  const api = { intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

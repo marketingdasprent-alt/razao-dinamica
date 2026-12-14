@@ -72,6 +72,7 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 | 5 | Documentação | Em correção | Nenhuma ainda | B: pedidos reais (B10) | R2 por ativar na conta (produção) |
 | 6 | Cofre de acessos | Em correção | Nenhuma ainda | C1: reautenticação (B03), alertas, perfis | S0 e S2 para dados reais |
 | 7 | Comunicação | Em correção | Migration 0014 | B: aba Comunicação (B11) | Nenhum |
-| 8 | Portal do cliente | Implementado | Migration 0014 | Integração do branch do Agente C2 | Depende de B10 para entrega real |
+| 8 | Portal do cliente | Em testes | C2 (`1b1d4a0`): migration 0016, `worker/portal.mjs`, cookie `rd_portal`, login, troca de palavra temporária, S28 a S30 reais, S31 e S32 fechados, contas do portal por API, 7 testes de isolamento | Trocar `entregar()` por `pedidos.receberDocumento` (B); ecrã da equipa para contas do portal fora do âmbito; repor palavra do portal não existe | Nenhum |
 
+Check após C2: 129 testes, 119 aprovados, 0 falhas, 10 por ativar, build ok.
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

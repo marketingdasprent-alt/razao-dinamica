@@ -15,10 +15,10 @@ Homologar os oito módulos do MVP com dados exclusivamente sintéticos, sem alte
 - `worker/armazenamento.mjs` prepara Supabase Storage privado; a decisão está em `DECISIONS.md` e os passos de painel em `docs/PRODUCAO.md`.
 
 ## Em aberto / próximo passo
-1. Projeto Supabase `RD-ERP` e bucket privado `rd-erp-homolog-docs` foram informados pelo Luiz como Free; segredo instalado no Worker. Confirmar upload e eliminação reais.
+1. Projeto Supabase `RD-ERP-STORAGE`, plano Free e bucket privado `rd-erp-homolog-docs` de 25 MB confirmados no painel; corrigir segredo do Worker antes de validar upload e eliminação.
 2. Verificar acesso privado e autorização, upload, download, exclusão e acesso cruzado contra o fornecedor real.
 3. Segredos isolados instalados, D1 semeada; não reaplicar a semente. Credenciais fictícias estão em `.local/remoto/homolog-contas.txt`, fora do git.
-4. Worker publicado em `https://rd-erp-homolog.marketing-dasprent.workers.dev`; autenticação sem sessão e `noindex` verificados. Upload ao Supabase retorna HTTP 400; teste direto foi preparado em `.local/remoto/testar-storage.py` para o Luiz executar sem revelar a chave. Testar percursos completos em desktop e mobile.
+4. Worker publicado em `https://rd-erp-homolog.marketing-dasprent.workers.dev`; autenticação sem sessão e `noindex` verificados. Upload retorna HTTP 400; endpoint de saúde devolve 200. O valor instalado em `SUPABASE_STORAGE_KEY` não tem prefixo `sb_secret_` nem formato JWT; Luiz foi orientado a copiar a chave secreta completa e instalar novamente sem a enviar pelo chat. Testar percursos completos em desktop e mobile.
 5. Atualizar matriz e QA com evidências finais, incluindo pendências de validação fiscal pelo CC.
 
 ## Decisões e armadilhas

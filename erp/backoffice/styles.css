@@ -1917,3 +1917,8 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .lead-notas li { border-left: 2px solid var(--line); padding-left: 10px; }
 .lead-notas p, .lead-msg { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lead-notas .muted { font-size: var(--fs-12); }
+/* Estados de arranque (B42): carregamento e erro sem barra lateral, centrados. */
+.d-arranque { max-width: 640px; margin: 12vh auto 0; }
+.d-arranque .state-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3, 10px); }
+.d-arranque .state-box .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+@media (max-width: 480px) { .dl { grid-template-columns: minmax(0, 1fr); } .dl dd + dt { margin-top: var(--s-2); } }

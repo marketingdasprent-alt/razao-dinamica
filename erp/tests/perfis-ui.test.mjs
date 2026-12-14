@@ -74,3 +74,23 @@ test('prioridades do dia: até cinco, alternando atraso, bloqueio e vence hoje',
   assert.deepEqual(UI.intercalar([['a1'], [], []], 5), ['a1']);
   assert.equal(atrasos.length, 6, 'não altera os grupos recebidos');
 });
+
+test('MVP (D03): módulos fora do âmbito saem do menu e do endereço direto só em modo real', () => {
+  const fora = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes', 'navegacao', 'guia-estilo', 'estados', 'index'];
+  assert.deepEqual([...UI.OCULTOS_MVP].sort(), [...fora].sort());
+  for (const papel of ['AD', 'AF']) {
+    const s = slugs(papel, true);
+    for (const x of fora) {
+      assert.ok(!s.includes(x), papel + ' ' + x);
+      assert.equal(UI.ocultoMvp(x, true), true, x);
+      assert.equal(UI.disponivel(x, true), false, x);
+      assert.equal(UI.ocultoMvp(x, false), false, 'protótipo mantém ' + x);
+    }
+  }
+  // Ficam: registo de horas, configurações e, para o Administrador, permissões e auditoria.
+  for (const x of ['s19-registo-horas', 's27-configuracoes']) for (const papel of ['AD', 'AF']) assert.ok(slugs(papel, true).includes(x), papel + ' ' + x);
+  for (const x of ['s23-permissoes', 's25-auditoria']) assert.ok(slugs('AD', true).includes(x), x);
+  for (const x of ['s19-registo-horas', 's23-permissoes', 's25-auditoria', 's27-configuracoes', 's13-detalhe-tarefa']) assert.equal(UI.ocultoMvp(x, true), false, x);
+  // Leads continua no protótipo, para reverter basta tirar o slug da lista.
+  assert.ok(slugs('AD', false).includes('s21-leads'));
+});

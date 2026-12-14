@@ -181,7 +181,7 @@
   function stateBox(kind, o) {
     o = o || {};
     const s = SYS[kind];
-    const acts = { empty: btn('Limpar filtros', { action: 'clear-filters' }), error: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'toast', attrs: 'data-msg="Pedido repetido (simulação)."' }), denied: link('#/s23-permissoes', 'Pedir acesso temporário', 'btn-primary'), confirm: '', success: link('#/s14-fecho-mensal', 'Ver fecho mensal'), unavailable: btn('Verificar ligação', { icon: 'i-refresh', action: 'toast', attrs: 'data-msg="Integração ainda indisponível (simulação)."' }), expired: link('#/s01-login', 'Iniciar sessão novamente', 'btn-primary'), loading: '' };
+    const acts = { empty: btn('Limpar filtros', { action: 'clear-filters' }), error: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'repetir-arranque' }), denied: link('#/s23-permissoes', 'Pedir acesso temporário', 'btn-primary'), confirm: '', success: link('#/s14-fecho-mensal', 'Ver fecho mensal'), unavailable: btn('Verificar ligação', { icon: 'i-refresh', action: 'repetir-arranque' }), expired: link('#/s01-login', 'Iniciar sessão novamente', 'btn-primary'), loading: '' };
     if (kind === 'loading') return `<div aria-busy="true" aria-live="polite"><span class="sr-only">A carregar</span>${[80, 60, 72, 50, 66].map((w) => `<div style="display:flex;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)"><div class="skel" style="width:24%"></div><div class="skel" style="width:${w / 2}%"></div><div class="skel" style="width:12%"></div></div>`).join('')}</div>`;
     return `<div class="state-box ${s.cls || ''}" ${o.compact ? 'style="padding:24px"' : ''} role="${kind === 'error' ? 'alert' : 'status'}"><div class="st-ico">${ic(s.icon)}</div><h2>${esc(o.title || s.t)}</h2><p>${esc(o.text || s.p)}</p><div class="actions">${o.actions != null ? o.actions : acts[kind]}</div></div>`;
   }
@@ -280,7 +280,7 @@
           <button type="button" class="search-global" data-action="cmdk" aria-label="Procurar cliente, NIF, documento ou tarefa (Ctrl K)">${ic('i-search')}<span>Procurar cliente, NIF, documento ou tarefa...</span><kbd>Ctrl K</kbd></button>
           <span class="spacer"></span>
           <button type="button" class="btn btn-ghost btn-icon theme-toggle" data-action="tema" aria-label="Alternar entre tema claro e escuro" title="Tema claro / escuro">${ic('i-sun')}${ic('i-moon')}</button>
-          <button type="button" class="btn btn-ghost btn-icon bell" data-action="toast" data-msg="Sem notificações novas (simulação)." aria-label="Notificações">${ic('i-bell')}<span class="bell-dot" aria-hidden="true"></span></button>
+          ${app.real ? '' : `<button type="button" class="btn btn-ghost btn-icon bell" data-action="toast" data-msg="Sem notificações novas (simulação)." aria-label="Notificações">${ic('i-bell')}<span class="bell-dot" aria-hidden="true"></span></button>`}
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(R.ROLES.find((r) => r.id === app.role).label)}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
@@ -1706,6 +1706,16 @@
   S['s27-configuracoes'] = () => {
     // Sem endpoint de configurações no servidor: em modo real não há gravação, por isso só consulta.
     const ro = !GESTAO.includes(app.role) || app.real;
+    // B34: em modo real só valores em vigor (worker/auth.mjs e worker/obrigacoes.mjs), sem campos que pareçam gravar.
+    if (app.real) {
+      const dl = (linhas) => `<dl class="dl">${linhas.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`;
+      return page('Configurações', 'Consulta dos parâmetros em vigor nesta versão.', '',
+        `<div class="alert a-info">${ic('i-info')}<p><strong>Só consulta.</strong> Nesta versão as configurações não se alteram a partir da aplicação. Para mudar um valor, fale com o administrador técnico.</p></div>
+        <div class="grid g-2 mt-4">${panel('Gabinete', dl([['Nome', 'Razão Dinâmica'], ['Fuso horário', 'Lisboa (Europe/Lisbon)']]))}
+        ${panel('Prazos', dl([['Prazo legal', 'Passa para o dia útil seguinte em fins de semana e feriados nacionais'], ['Prazo interno', '3 dias antes do prazo legal'], ['Feriados municipais', 'Não considerados nesta versão']]))}
+        ${panel('Segurança', dl([['Duração da sessão', '8 horas a contar da entrada'], ['Tentativas de entrada', '5 falhadas bloqueiam a conta durante 15 minutos']]))}
+        ${panel('Notificações', '<p>Nesta versão não são enviadas notificações por email. Os alertas aparecem no painel e em O meu trabalho.</p>')}</div>`);
+    }
     return page('Configurações', app.real ? 'Consulta. A gravação de configurações ainda não está disponível.' : ro ? 'Só leitura para o seu papel.' : 'Parâmetros do gabinete. Alterações registadas na auditoria.', ro ? '' : btn('Guardar alterações', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Configurações guardadas (simulação)."' }),
       `<div class="grid g-2">${panel('Gabinete', `<div class="field"><label for="cf1">Nome</label><input class="input" id="cf1" value="Razão Dinâmica" ${ro ? 'disabled' : ''}></div><div class="field"><label for="cf2">Prazo interno por defeito</label><select class="select" id="cf2" ${ro ? 'disabled' : ''}><option>3 dias antes do prazo legal</option><option>5 dias antes</option></select></div>`)}
       ${panel('Segurança', `<div class="field"><label for="cf3">Fim de sessão por inatividade</label><select class="select" id="cf3" ${ro ? 'disabled' : ''}><option>30 minutos [Proposta]</option><option>15 minutos</option></select></div>`)}
@@ -1940,15 +1950,18 @@
     guardarPosicao(); closePop(); closeLayer(true);
     $('#toasts').replaceChildren();
     const { slug, q } = parse();
+    if (app.real && app.falhaArranque) { $('#app').innerHTML = dErroArranque(); document.title = 'Erro ao carregar | Razão Dinâmica ERP'; $('#app h2')?.setAttribute('tabindex', '-1'); $('#app h2')?.focus(); return; }
     if (app.real) {
       const aberta = /^s0[12]-/.test(slug);
       if (!app.me && !aberta) { location.hash = '#/s01-login'; return; }
       if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra') { location.hash = '#/s02-alterar-palavra'; return; }
       if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = inicio(); return; }
+      // Módulos fora do âmbito do MVP (perfis.js, OCULTOS_MVP): endereço direto volta ao início com aviso.
+      if (app.me && !app.deveMudarPw && UI.ocultoMvp(slug, true)) { app.aviso = 'Módulo indisponível nesta versão.'; location.replace(inicio()); return; }
     }
     const fn = slug === cofreSlug ? abrirCofre : S[slug];
     const root = $('#app');
-    if (!fn) { root.innerHTML = `<main id="conteudo" class="content">${stateBox('empty', { title: 'Ecrã não encontrado', text: 'O endereço não corresponde a nenhum ecrã do protótipo.', actions: link('#/index', 'Ir para o índice', 'btn-primary') })}</main>`; return; }
+    if (!fn) { root.innerHTML = `<main id="conteudo" class="content">${stateBox('empty', app.real ? { title: 'Ecrã não encontrado', text: 'O endereço não corresponde a nenhum ecrã.', actions: link(inicio(), 'Ir para o início', 'btn-primary') } : { title: 'Ecrã não encontrado', text: 'O endereço não corresponde a nenhum ecrã do protótipo.', actions: link('#/index', 'Ir para o índice', 'btn-primary') })}</main>`; return; }
     if (slug === 'index') root.innerHTML = fn(q);
     else if (/^s0[1-2]-/.test(slug)) root.innerHTML = fn(q);
     else if (/^s(2[89]|3[0-2])-/.test(slug)) root.innerHTML = portal(slug, fn(q));
@@ -1963,6 +1976,7 @@
     app.navigated = true;
     const pos = lerPreferencia(mapPositionKey, {});
     window.scrollTo(0, slug === 's08-mapa-mensal' && pos.key === chavePosicao() ? pos.page : 0);
+    if (app.aviso) { toast(app.aviso); app.aviso = null; }
   }
   window.addEventListener('hashchange', () => { wizStep = /s06/.test(location.hash) ? wizStep : 1; revStep = 1; render(); });
 
@@ -2596,7 +2610,10 @@
     const eu = utilizador || (await pedir('auth/eu')).utilizador;
     app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.role = ['AD', 'SG'].includes(eu.perfil) ? 'AD' : 'AF'; app.deveMudarPw = !!eu.deveMudarPw;
     if (app.deveMudarPw) return; // Só depois de trocar a palavra-passe temporária o servidor entrega dados.
-    const d = await pedir('arranque');
+    // Falha do arranque não lança: o render mostra o estado de erro com "Tentar novamente" (B42).
+    let d;
+    try { d = await pedir('arranque'); } catch (x) { app.falhaArranque = x.status ? x.message : 'O servidor não respondeu.'; return; }
+    app.falhaArranque = null;
     // Dados fictícios saem; só entram os reais. Obrigações, tarefas e cofre chegam nas fases 3 a 5.
     for (const k of ['users', 'clients', 'tasks', 'fees', 'docs', 'requests', 'hours', 'leads', 'accesses', 'audit']) R[k].splice(0, R[k].length);
     R.users.push(...d.utilizadores); R.clients.push(...d.clientes);
@@ -2608,18 +2625,39 @@
     R.leads.push(...(d.leads || []));
     fluxo.clientes = d.clientes; fluxo.eventos = []; fluxo.tarefas = d.tarefas || []; fluxo.pronto = true;
     periodos.clear(); falhados.clear();
-    await Promise.all([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras()]);
+    // Períodos em falha ficam em `falhados` e cada ecrã mostra o seu erro; não bloqueiam a aplicação.
+    await Promise.allSettled([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras()]);
     fict = '';
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
     if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Versão inicial.</strong> <span class="long">Honorários e pedidos de documentos ainda não estão disponíveis.</span>';
   }
+  /* >>> ESTADOS DE ARRANQUE (D, B42) >>> */
+  const dCarregar = () => { $('#app').innerHTML = `<main id="conteudo" class="content d-arranque">${stateBox('loading')}</main>`; };
+  const dErroArranque = () => `<main id="conteudo" class="content d-arranque">${stateBox('error', {
+    text: `${app.falhaArranque} Tente novamente; se persistir, avise o administrador.`,
+    actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'repetir-arranque' }) + (app.me ? btn('Terminar sessão', { action: 'sair' }) : '')
+  })}</main>`;
+  // Volta a pedir /api/arranque (ou o arranque inteiro, se nem a sessão foi lida).
+  async function dRepetirArranque(botao) {
+    if (!app.real || !app.me) { location.reload(); return; }
+    botao.disabled = true; botao.setAttribute('aria-busy', 'true'); dCarregar();
+    try { await arrancar(); } catch (x) { app.falhaArranque = x.status ? x.message : 'O servidor não respondeu.'; }
+    render();
+    if (!app.falhaArranque) { setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-action="repetir-arranque"]'); if (b) dRepetirArranque(b); });
+  /* <<< ESTADOS DE ARRANQUE (D, B42) <<< */
+
   (async () => {
+    dCarregar();
     let r; try { r = await fetch('/api/auth/eu'); } catch { r = null; }
+    // 5xx do Worker: modo real com erro, nunca o protótipo com dados fictícios.
+    if (r && r.status >= 500) { app.real = true; avisoReal(); app.falhaArranque = 'O servidor não respondeu.'; render(); return; }
     if (r && (r.status === 200 || r.status === 401)) {
       app.real = true; avisoReal();
-      if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { toast('Não foi possível carregar os dados.', { error: true }); } }
+      if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { app.falhaArranque = 'Não foi possível carregar os dados.'; } }
       render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); return;
     }
     carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });

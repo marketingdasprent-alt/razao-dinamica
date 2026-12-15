@@ -46,11 +46,12 @@ test('estados com versão, transições e reabertura com motivo', async () => {
   const r = await okOp('cc1', { acao: 'estado', id: p.id, estado: 'recebido', versao: 1 });
   assert.equal(r.estado, 'recebido'); assert.equal(r.versao, 2);
   assert.equal(await st('cc1', { acao: 'estado', id: p.id, estado: 'validado', versao: 1 }), 409); // versão antiga
-  const v = await okOp('tc1', { acao: 'estado', id: p.id, estado: 'validado', versao: 2 });
-  assert.equal(v.estado, 'validado');
+  assert.equal(await st('tc1', { acao: 'estado', id: p.id, estado: 'validado', versao: 2 }), 422); // D4: sem documentos não valida
+  const v = await okOp('tc1', { acao: 'sem_anexo', id: p.id, versao: 2 });
+  assert.equal(v.estado, 'validado'); assert.equal(v.semAnexo, true);
   assert.equal(await st('cc1', { acao: 'estado', id: p.id, estado: 'aberto', versao: 3 }), 422); // sem motivo
   const ab = await okOp('cc1', { acao: 'estado', id: p.id, estado: 'aberto', versao: 3, motivo: 'Falta o extrato do banco B' });
-  assert.equal(ab.estado, 'aberto'); assert.equal(ab.versao, 4);
+  assert.equal(ab.estado, 'aberto'); assert.equal(ab.versao, 4); assert.equal(ab.semAnexo, false); // reabrir limpa a marca
   const c = await okOp('cc1', { acao: 'estado', id: p.id, estado: 'cancelado', versao: 4 });
   assert.equal(await st('cc1', { acao: 'estado', id: p.id, estado: 'aberto', versao: c.versao, motivo: 'x' }), 422); // cancelado é final
 });
@@ -123,12 +124,36 @@ test('receção concorrente: fechar pedido durante upload faz rollback e remove 
   p = await okOp('cc1', { acao: 'estado', id: p.id, estado: 'recebido', versao: p.versao });
   const ficheiros = new Map();
   env.DOCS = {
-    put: async (k, v) => { ficheiros.set(k, v); await okOp('cc1', { acao: 'estado', id: p.id, estado: 'validado', versao: p.versao }); },
+    put: async (k, v) => { ficheiros.set(k, v); await okOp('cc1', { acao: 'estado', id: p.id, estado: 'cancelado', versao: p.versao }); }, // D4: validar exige documentos
     delete: async (k) => ficheiros.delete(k),
   };
   assert.equal(await falha(receberDocumento(env.DB, env, { cliente: cA.id, pedido: p.id, nome: 'teste.pdf', corpo: PDF('concorrente'), origem: 'portal', autor: 'pu_teste' })), 409);
   assert.equal(ficheiros.size, 0);
-  assert.equal((await env.DB.prepare('SELECT estado FROM pedidos WHERE id = ?').bind(p.id).first()).estado, 'validado');
+  assert.equal((await env.DB.prepare('SELECT estado FROM pedidos WHERE id = ?').bind(p.id).first()).estado, 'cancelado');
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM pedido_documentos WHERE pedido = ?').bind(p.id).first()).n, 0);
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM documentos WHERE cliente = ?').bind(cA.id).first()).n, 0);
+});
+
+test('D4: concluir sem anexo é explícito, auditado e não substitui a validação com documentos', async () => {
+  const { env, ck, okOp, st, cA, api } = await preparar();
+  const p = await okOp('cc1', { acao: 'criar', cliente: cA.id, titulo: 'Declaração anual', prazo });
+  assert.equal(p.semAnexo, false);
+  assert.equal(await st('au', { acao: 'sem_anexo', id: p.id, versao: 1 }), 403);
+  assert.equal(await st('tc2', { acao: 'sem_anexo', id: p.id, versao: 1 }), 404);
+  assert.equal(await st('cc1', { acao: 'sem_anexo', id: p.id, versao: 9 }), 409);
+  assert.equal(await st('cc1', { acao: 'sem_anexo', id: p.id, versao: 1, motivo: 'x'.repeat(501) }), 422);
+  const s = await okOp('cc1', { acao: 'sem_anexo', id: p.id, versao: 1, motivo: 'Cliente entregou em papel' });
+  assert.equal(s.estado, 'validado'); assert.equal(s.semAnexo, true); assert.equal(s.versao, 2);
+  assert.equal(await st('cc1', { acao: 'sem_anexo', id: p.id, versao: 2 }), 422); // já concluído
+  const ev = await env.DB.prepare("SELECT utilizador, detalhe FROM auditoria WHERE acao = 'pedido.concluido_sem_anexo' AND entidade_id = ?").bind(p.id).first();
+  assert.ok(ev); assert.deepEqual(JSON.parse(ev.detalhe), { cliente: cA.id, de: 'aberto', motivo: 'Cliente entregou em papel' });
+  // Com documento ligado: valida-se normalmente e o atalho sem anexo é recusado.
+  const q = await okOp('cc1', { acao: 'criar', cliente: cA.id, titulo: 'Extratos', prazo });
+  const dA = (await (await enviar(env, ck.sg, 'razao_dinamica_iva_11_26.pdf', PDF('d4'))).json()).documento;
+  const l = await okOp('cc1', { acao: 'ligar', id: q.id, documento: dA.id, versao: 1 });
+  assert.equal(await st('cc1', { acao: 'sem_anexo', id: q.id, versao: l.versao }), 422);
+  const v = await okOp('cc1', { acao: 'estado', id: q.id, estado: 'validado', versao: l.versao });
+  assert.equal(v.estado, 'validado'); assert.equal(v.semAnexo, false);
+  const lista = (await api('GET', '/api/arranque', null, 'sg')).pedidos;
+  assert.equal(lista.find((x) => x.id === p.id).semAnexo, true);
 });

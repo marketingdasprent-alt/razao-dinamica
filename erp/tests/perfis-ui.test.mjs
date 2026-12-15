@@ -94,3 +94,19 @@ test('MVP (D03): módulos fora do âmbito saem do menu e do endereço direto só
   // Leads continua no protótipo, para reverter basta tirar o slug da lista.
   assert.ok(slugs('AD', false).includes('s21-leads'));
 });
+
+test('D3: em modo real, ecrã fora do menu do cargo não abre por URL', () => {
+  const adm = new Set(['equipa.gerir', 'cargos.gerir', 'auditoria.consultar', 'cofre.revelar']);
+  const af = new Set(['cofre.revelar', 'acessos.editar']);
+  assert.equal(UI.permitido('s03-dashboard', 'AF', 'AF', af), false); // Painel só no menu do Administrador
+  assert.equal(UI.permitido('s14-fecho-mensal', 'AF', 'AF', af), false); // fora de todos os menus
+  assert.equal(UI.permitido('s14-fecho-mensal', 'AD', 'SG', adm), false);
+  assert.equal(UI.permitido('s03-dashboard', 'AD', 'SG', adm), true);
+  for (const s of ['meu-trabalho', 's06-ficha-cliente', 's09-detalhe-obrigacao', 's13-detalhe-tarefa', 's07-cofre-acessos']) assert.equal(UI.permitido(s, 'AF', 'AF', af), true, s);
+  assert.equal(UI.permitido('s25-auditoria', 'AF', 'AU', new Set(['auditoria.consultar'])), true);
+  assert.equal(UI.permitido('s23-permissoes', 'AF', 'AF', af), false);
+  // Tudo o que o menu mostra continua a abrir.
+  for (const [papel, perm] of [['AD', adm], ['AF', af]]) for (const g of UI.navegacao(papel, true, null, perm)) for (const it of g.items) assert.ok(UI.permitido(it.slug, papel, null, perm), it.slug);
+  // Protótipo (sem permissões) mantém o comportamento anterior.
+  assert.equal(UI.permitido('s03-dashboard', 'AF'), true);
+});

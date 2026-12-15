@@ -287,7 +287,7 @@
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
         <main id="conteudo" class="content ${wide ? 'wide' : ''}">${!allowed(slug)
-          ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { text: app.real ? `O seu cargo${app.cargo ? ' (' + app.cargo.nome + ')' : ''} não tem acesso a este ecrã.` : `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+          ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { ...(app.real ? { actions: link(inicio(), 'Voltar ao início', 'btn-primary') } : {}), text: app.real ? `O seu cargo${app.cargo ? ' (' + app.cargo.nome + ')' : ''} não tem acesso a este ecrã.` : `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
           : !disponivel(slug)
             ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
             : inner()}</main>
@@ -2741,7 +2741,7 @@
   const PORTAL_ECRAS = [['s28-portal-dashboard', 'Início'], ['s29-portal-documentos', 'Documentos e pedidos'], ['s30-portal-obrigacoes', 'Obrigações']];
   const PORTAL_FORMATOS = /\.(pdf|png|jpe?g|xlsx|docx|xls|csv|xml)$/i;
   const PORTAL_MAX = 15 * 1024 * 1024;
-  const PORTAL_PEDIDO = { aberto: ['Por entregar', 'warning', 'st-ad'], recebido: ['Recebido', 'info', 'st-su'], validado: ['Validado', 'success', 'i-check'] };
+  const PORTAL_PEDIDO = { aberto: ['Por entregar', 'warning', 'st-ad'], recebido: ['Recebido', 'info', 'st-su'], validado: ['Validado', 'success', 'i-check'], sem_anexo: ['Concluído sem anexo', 'success', 'i-check'] };
   const PORTAL_OBRIG = { 'Em preparação': ['neutral', 'st-pe'], 'Precisamos de documentos': ['warning', 'st-ad'], 'Entregue': ['info', 'st-su'], 'Concluída': ['success', 'i-check'] };
   const PORTAL_ENTREGA = { 'a enviar': ['A enviar', 'neutral', 'i-refresh'], recebido: ['Recebido', 'success', 'i-check'], erro: ['Erro', 'danger', 'i-alert'] };
   const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
@@ -2806,7 +2806,7 @@
     const abertos = d.pedidos.filter((p) => p.estado === 'aberto');
     const primeiro = (portalEst.eu?.nome || '').split(/\s+/)[0];
     return page(primeiro ? `Olá, ${primeiro}` : 'Olá', 'Só vê dados da sua empresa.', '', `<div class="grid g-2">
-      ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}`
+      ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.semAnexo ? 'sem_anexo' : p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}`
         : stateBox('empty', { compact: true, title: 'Nada em falta', text: 'Não há pedidos de documentos por entregar.', actions: '' }))}
       ${panel('Obrigações', d.obrigacoes.length ? `<ul class="checklist">${d.obrigacoes.slice(0, 8).map((o) => `<li><span style="flex:1">${esc(o.nome)}</span>${tomObrig(o.estado)}</li>`).join('')}</ul>${link('#/s30-portal-obrigacoes', 'Ver todas', 'mt-4')}`
         : stateBox('empty', { compact: true, title: 'Sem obrigações a mostrar', text: 'Ainda não há obrigações registadas para os últimos períodos.', actions: '' }))}</div>`);
@@ -2815,14 +2815,14 @@
   function portalDocumentos(q) {
     const d = portalEst.dados; if (!d) return '';
     const sel = d.pedidos.find((p) => p.id === q.pedido) || null;
-    const lista = d.pedidos.length ? `<ul class="checklist">${d.pedidos.map((p) => `<li>${tomPedido(p.estado)}<a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}" ${sel && sel.id === p.id ? 'aria-current="true"' : ''}>${esc(p.titulo)}</a><span class="muted">Até ${dataPt(p.prazo)}</span></li>`).join('')}</ul>`
+    const lista = d.pedidos.length ? `<ul class="checklist">${d.pedidos.map((p) => `<li>${tomPedido(p.semAnexo ? 'sem_anexo' : p.estado)}<a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}" ${sel && sel.id === p.id ? 'aria-current="true"' : ''}>${esc(p.titulo)}</a><span class="muted">Até ${dataPt(p.prazo)}</span></li>`).join('')}</ul>`
       : stateBox('empty', { compact: true, title: 'Sem pedidos', text: 'O gabinete ainda não lhe pediu documentos.', actions: '' });
     let detalhe = '<p class="portal-instruction">Escolha um pedido para entregar documentos.</p>';
     if (!sel && q.pedido) detalhe = stateBox('empty', { compact: true, title: 'Pedido indisponível', text: 'Este pedido não existe ou já não está disponível.', actions: link('#/s29-portal-documentos', 'Ver pedidos') });
     if (sel) {
       const aceita = ['aberto', 'recebido'].includes(sel.estado);
       const docs = sel.documentos.length ? `<ul class="checklist">${sel.documentos.map((x) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.nome)}</span><span class="spacer"></span><span class="muted">${dataHoraPt(x.em)}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda não há documentos neste pedido.</p>';
-      detalhe = panel(sel.titulo, `${sel.descricao ? `<p>${esc(sel.descricao)}</p>` : ''}<p class="muted">Prazo: ${dataPt(sel.prazo)}. Estado: ${tomPedido(sel.estado)}</p>
+      detalhe = panel(sel.titulo, `${sel.descricao ? `<p>${esc(sel.descricao)}</p>` : ''}<p class="muted">Prazo: ${dataPt(sel.prazo)}. Estado: ${tomPedido(sel.semAnexo ? 'sem_anexo' : sel.estado)}</p>
         ${aceita ? `<form data-portal-delivery data-pedido="${esc(sel.id)}"><div class="field"><label for="dz-in">Ficheiros a entregar</label><input id="dz-in" type="file" multiple required accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx,.xls,.csv,.xml"></div><p class="muted">PDF, imagem (JPG ou PNG), Excel, Word, CSV ou XML, até 15 MB por ficheiro.</p><button class="btn btn-primary" type="submit">Entregar documentos</button></form>` : '<p class="muted">Este pedido já foi validado pelo gabinete e não aceita mais documentos.</p>'}
         <div id="up-list" class="mt-2" role="status" aria-live="polite">${portalListaEntregas(portalEst.entregas[sel.id] || [])}</div>
         <h3 class="mt-4" style="font-size:14px">Documentos entregues</h3>${docs}`);
@@ -2923,7 +2923,8 @@
 
   /* B: pedidos de documentos (S18), comunicação (D05) e histórico na ficha, exportação da carteira (S04). */
   const bDados = { estado: 'carregando', aCarregar: false, contactos: [] };
-  const B_PEDIDO = { aberto: ['Aberto', 'warning', 'st-ad'], recebido: ['Recebido, por validar', 'info', 'i-inbox'], validado: ['Validado', 'success', 'i-check'], cancelado: ['Cancelado', 'neutral', 'st-na'] };
+  const B_PEDIDO = { aberto: ['Aberto', 'warning', 'st-ad'], recebido: ['Recebido, por validar', 'info', 'i-inbox'], validado: ['Validado', 'success', 'i-check'], sem_anexo: ['Concluído sem anexo', 'success', 'i-check'], cancelado: ['Cancelado', 'neutral', 'st-na'] };
+  const bEstadoPedido = (p) => (p.semAnexo ? 'sem_anexo' : p.estado);
   const B_PROXIMOS = { aberto: [['recebido', 'Marcar como recebido'], ['cancelado', 'Cancelar pedido']], recebido: [['validado', 'Validar documentos'], ['aberto', 'Reabrir'], ['cancelado', 'Cancelar pedido']], validado: [['aberto', 'Reabrir']], cancelado: [] };
   const B_CANAIS = { telefone: 'Telefone', email: 'Email', presencial: 'Presencial', portal: 'Portal', outro: 'Outro' };
   const B_TIPOS = { contacto: 'Contacto', solicitacao: 'Solicitação' };
@@ -2955,7 +2956,7 @@
     return stateBox('loading');
   }
   function bAtrasado(p) { return p.estado === 'aberto' && p.due < R.TODAY; }
-  function bTomPedido(p) { return tone(...B_PEDIDO[p.estado]) + (bAtrasado(p) ? ' ' + tone('Atrasado', 'danger', 'st-at') : ''); }
+  function bTomPedido(p) { return tone(...B_PEDIDO[bEstadoPedido(p)]) + (bAtrasado(p) ? ' ' + tone('Atrasado', 'danger', 'st-at') : ''); }
   function bContactosDe(cid) { return bDados.contactos.filter((k) => k.cliente === cid); }
   function bGuardarPedido(p) {
     const novo = bParaPedido(p); const i = R.requests.findIndex((x) => x.id === p.id);
@@ -2975,7 +2976,7 @@
     if (bDados.estado !== 'pronto') return page('Pedidos de documentos', sub, '', bCarga());
     const est = q.f === 'abertos' ? 'aberto' : (B_PEDIDO[q.e] ? q.e : '');
     const meus = R.requests.filter(filtroCarteira);
-    const lista = meus.filter((p) => (!q.c || p.client === q.c) && (!est || p.estado === est) && (q.at !== '1' || bAtrasado(p)))
+    const lista = meus.filter((p) => (!q.c || p.client === q.c) && (!est || bEstadoPedido(p) === est) && (q.at !== '1' || bAtrasado(p)))
       .sort((a, b) => (bAtrasado(b) - bAtrasado(a)) || (a.due - b.due));
     if (q.new && bPode()) setTimeout(() => bNovoPedido(q.new === '1' ? '' : q.new, q.ob || ''), 0);
     const kpi = (cls, label, n, href) => `<a class="kpi ${cls}" href="${esc(href)}"><div class="k-label">${label}</div><div class="k-value">${n}</div></a>`;
@@ -3021,11 +3022,13 @@
     const docs = p.documentos.length ? `<ul class="checklist">${p.documentos.map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${bDocLink(d.documento)}</span><span class="spacer"></span><span class="muted">${d.origem === 'portal' ? 'Portal' : 'Equipa'}, ${fmtD(new Date(d.em))}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda sem documentos.</p>';
     const carregar = pode && aceita ? `<form data-b-form="pedido-carregar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-f">Carregar ficheiro para este pedido</label><input class="input" id="bp-f" type="file" name="ficheiro" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml"><span class="sub">Até 15 MB. Fica no cliente do pedido; um nome na convenção indica a pasta e o período.</span></div><button class="btn btn-sm" type="submit">${ic('i-upload')}Carregar e ligar</button></form>` : '';
     const ligar = pode && aceita && livres.length ? `<form data-b-form="pedido-ligar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-l">Ligar documento já carregado</label><select class="select" id="bp-l" name="documento">${opcoes(livres.map((d) => [d.id, d.name]), '')}</select></div><button class="btn btn-sm" type="submit">Ligar documento</button></form>` : '';
-    const prox = pode ? B_PROXIMOS[p.estado] : [];
+    // D4: validar só com documentos; sem eles, a ação explícita Concluir sem anexo.
+    const prox = pode ? B_PROXIMOS[p.estado].filter(([e]) => e !== 'validado' || p.documentos.length) : [];
+    const semAnexo = pode && aceita && !p.documentos.length ? `<form data-b-form="pedido-sem-anexo" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-sa">Nota para concluir sem anexo (opcional)</label><textarea class="input" id="bp-sa" name="motivo" maxlength="500" rows="2"></textarea><span class="sub">O pedido fica como "Concluído sem anexo" e a ação é registada na auditoria.</span></div><button class="btn btn-sm" type="submit">Concluir sem anexo</button></form>` : '';
     const estado = prox.length ? `<form data-b-form="pedido-estado" data-id="${esc(p.id)}" class="mt-4">${prox.some(([e]) => e === 'aberto') ? `<div class="field"><label for="bp-m">Motivo para reabrir</label><textarea class="input" id="bp-m" name="motivo" maxlength="500" rows="2"></textarea></div>` : ''}<div class="lead-acoes">${prox.map(([e, l]) => `<button class="btn btn-sm${['validado', 'recebido'].includes(e) ? ' btn-primary' : ''}" type="submit" name="estado" value="${e}">${esc(l)}</button>`).join('')}</div></form>` : '';
     const c = C(p.client);
     openLayer('drawer', p.title, `<dl class="dl"><dt>Cliente</dt><dd>${c ? clientLink(c) : ''}</dd><dt>Prazo</dt><dd>${fmtD(p.due)}</dd><dt>Estado</dt><dd>${bTomPedido(p)}</dd><dt>Pedido por</dt><dd>${esc(U(p.criadoPor).name)}, ${fmtD(new Date(p.criadoEm))}</dd>${p.descricao ? `<dt>Descrição</dt><dd style="white-space:pre-wrap">${esc(p.descricao)}</dd>` : ''}</dl>
-      <h3 class="mt-4">Documentos recebidos</h3>${docs}${carregar}${ligar}${estado}<p role="alert" class="err" data-b-erro></p>`, btn('Fechar', { action: 'close-layer' }));
+      <h3 class="mt-4">Documentos recebidos</h3>${docs}${carregar}${ligar}${estado}${semAnexo}<p role="alert" class="err" data-b-erro></p>`, btn('Fechar', { action: 'close-layer' }));
   }
 
   function bPedidosFicha(cid) {
@@ -3127,6 +3130,11 @@
         const { pedido } = await pedir('pedidos', { acao: 'estado', id: p.id, estado, versao: p.versao, ...(estado === 'aberto' ? { motivo } : {}) });
         bGuardarPedido(pedido);
         bAvisar('Pedido ' + B_PEDIDO[pedido.estado][0].toLowerCase() + '.');
+      } else if (tipo === 'pedido-sem-anexo') {
+        const p = R.requests.find((x) => x.id === form.dataset.id);
+        const { pedido } = await pedir('pedidos', { acao: 'sem_anexo', id: p.id, versao: p.versao, motivo: form.elements.motivo?.value || '' });
+        bGuardarPedido(pedido);
+        bAvisar('Pedido concluído sem anexo.');
       } else if (tipo === 'pedido-ligar') {
         const p = R.requests.find((x) => x.id === form.dataset.id);
         const { pedido } = await pedir('pedidos', { acao: 'ligar', id: p.id, documento: form.elements.documento.value, versao: p.versao });

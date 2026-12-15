@@ -14,7 +14,7 @@ const ACEITA_DOCUMENTOS = ['aberto', 'recebido'];
 const diaOk = (s) => typeof s === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 export const paraFront = (p, docs = []) => ({
-  id: p.id, cliente: p.cliente, obrigacao: p.obrigacao, titulo: p.titulo, descricao: p.descricao, prazo: p.prazo, estado: p.estado,
+  id: p.id, cliente: p.cliente, obrigacao: p.obrigacao, titulo: p.titulo, descricao: p.descricao, prazo: p.prazo, estado: p.estado, semAnexo: p.sem_anexo === 1,
   criadoPor: p.criado_por, versao: p.ver, criadoEm: p.criado_em, atualizadoEm: p.atualizado_em,
   documentos: docs.map((d) => ({ documento: d.documento, origem: d.origem, em: d.em })),
 });
@@ -27,6 +27,8 @@ async function documentosDe(db, ids) {
   for (const d of results) mapa.get(d.pedido)?.push(d);
   return mapa;
 }
+
+const temDocumentos = async (db, id) => !!(await db.prepare('SELECT 1 FROM pedido_documentos WHERE pedido = ? LIMIT 1').bind(id).first());
 
 async function umPedido(db, id) {
   const p = await db.prepare('SELECT * FROM pedidos WHERE id = ?').bind(id).first();
@@ -50,7 +52,7 @@ async function pedidoEditavel(db, sessao, id) {
 }
 
 export async function operar(db, sessao, b) {
-  if (!b || !['criar', 'estado', 'ligar'].includes(b.acao)) throw new Falha(400, 'Ação inválida.');
+  if (!b || !['criar', 'estado', 'ligar', 'sem_anexo'].includes(b.acao)) throw new Falha(400, 'Ação inválida.');
   const agora = Date.now();
   if (b.acao === 'criar') {
     exigir(sessao, 'pedidos.criar', 'O seu cargo só consulta pedidos de documentos.');
@@ -79,9 +81,23 @@ export async function operar(db, sessao, b) {
     const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
     if (b.estado === 'aberto' && (!motivo || motivo.length > 500)) throw new Falha(422, 'Indique o motivo para reabrir o pedido.');
     if (b.versao !== p.ver) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
-    const r = await db.prepare('UPDATE pedidos SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver).run();
+    // D4: validar exige documentos; sem eles só pela ação explícita 'sem_anexo'.
+    if (b.estado === 'validado' && !(await temDocumentos(db, p.id))) throw new Falha(422, 'O pedido não tem documentos. Use "Concluir sem anexo".');
+    const r = await db.prepare('UPDATE pedidos SET estado = ?, sem_anexo = 0, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver).run();
     if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
     await auditar(db, sessao.id, 'pedido.estado', 'pedido', p.id, { cliente: p.cliente, de: p.estado, para: b.estado, ...(motivo ? { motivo } : {}) });
+    return umPedido(db, p.id);
+  }
+  if (b.acao === 'sem_anexo') {
+    if (!ACEITA_DOCUMENTOS.includes(p.estado)) throw new Falha(422, 'Só um pedido aberto ou recebido pode ser concluído sem anexo.');
+    if (b.versao !== p.ver) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+    if (await temDocumentos(db, p.id)) throw new Falha(422, 'O pedido tem documentos: valide-os em vez de concluir sem anexo.');
+    const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
+    if (motivo.length > 500) throw new Falha(422, 'A nota tem no máximo 500 caracteres.');
+    // NOT EXISTS fecha a corrida com um documento ligado entretanto.
+    const r = await db.prepare("UPDATE pedidos SET estado = 'validado', sem_anexo = 1, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND NOT EXISTS (SELECT 1 FROM pedido_documentos WHERE pedido = ?)").bind(agora, p.id, p.ver, p.id).run();
+    if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+    await auditar(db, sessao.id, 'pedido.concluido_sem_anexo', 'pedido', p.id, { cliente: p.cliente, de: p.estado, ...(motivo ? { motivo } : {}) });
     return umPedido(db, p.id);
   }
   // ligar: documento já carregado do mesmo cliente.

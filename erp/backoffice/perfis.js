@@ -78,9 +78,11 @@
   // Ecrãs fora do menu (índice, guia, portal) não têm regra aqui e ficam abertos, como antes.
   // perfil (opcional): perfil real do servidor; sem ele (protótipo) vale só o papel do menu.
   // perm (opcional, modo real): permissões do cargo; quando existe, substitui as regras por perfil.
+  // D3 (decisão do PO, 2026-12-15): em modo real só abre por URL o que está no menu do cargo; o Worker volta a verificar.
+  const noMenu = (p, papel) => (GRUPOS[papel] || GRUPOS.AF).some((g) => g.items.includes(p));
   const permitido = (slug, papel, perfil, perm) => {
     const p = ecraPai(slug); if (!p) return true;
-    if (perm) return REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel);
+    if (perm) return noMenu(p, papel) && (REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel));
     return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
   };
   const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);

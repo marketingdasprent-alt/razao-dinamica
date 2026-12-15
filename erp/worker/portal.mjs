@@ -81,12 +81,12 @@ const NOMES = Object.fromEntries(OBRIGACOES.map((o) => [o.id, o.nome]));
 
 async function resumo(db, s) {
   const c = await cliente(db, s.cliente);
-  const { results: ped } = await db.prepare(`SELECT id, titulo, descricao, prazo, estado FROM pedidos
+  const { results: ped } = await db.prepare(`SELECT id, titulo, descricao, prazo, estado, sem_anexo FROM pedidos
     WHERE cliente = ? AND estado <> 'cancelado' ORDER BY CASE estado WHEN 'aberto' THEN 0 WHEN 'recebido' THEN 1 ELSE 2 END, prazo`).bind(s.cliente).all();
   const { results: docs } = await db.prepare(`SELECT pd.pedido, d.nome, pd.em, pd.origem FROM pedido_documentos pd
     JOIN pedidos p ON p.id = pd.pedido JOIN documentos d ON d.id = pd.documento
     WHERE p.cliente = ? AND d.cliente = ? ORDER BY pd.em DESC`).bind(s.cliente, s.cliente).all();
-  const pedidos = ped.map((p) => ({ ...p, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
+  const pedidos = ped.map(({ sem_anexo, ...p }) => ({ ...p, semAnexo: sem_anexo === 1, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
   const obrigacoes = [];
   for (const { y, m } of periodosPortal()) {
     const { results } = await db.prepare(`SELECT def, ano, mes, prazo, estado FROM obrigacoes

@@ -27,7 +27,21 @@ Estados: Implementado (código e testes no repositório), Em correção (trabalh
 | Homologação | Bloqueado | Não existe ambiente de homologação separado (ver B08). |
 | Revisão independente | Bloqueado | Relatório do Eduardo ainda não disponível (secção no fim). |
 
-## Matriz de perfis (worker/perfis.mjs)
+## Matriz de cargos (worker/permissoes.mjs, desde 2026-12-15)
+O acesso é decidido pelo cargo, lido a cada pedido. Matriz completa dos cargos iniciais em `docs/RD-CARGOS-01/RELATORIO.md`. Resumo:
+
+| Capacidade | Administrador (SG, AD) | Administrativo (AF) | Contabilista antigo (CC) | Técnico antigo (TC) | Auditor antigo (AU) |
+|---|---|---|---|---|---|
+| Gerir contas e cargos | Sim, exclusivo | Não | Não | Não | Não |
+| Ver equipa e cargos | Sim | Sim (API) | Não | Não | Não |
+| Registo de ações e registo do cofre | Sim | Não (atribuível) | Não | Não | Não |
+| Revelar credenciais (com reautenticação) | Sim | Sim | Não | Não | Não |
+| Obrigações: editar, concluir, validar regras | Sim | Sim | Editar e concluir | Só editar | Não |
+| Clientes visíveis | Todos | Todos | Só a carteira | Só a carteira | Todos |
+
+A tabela seguinte é a matriz anterior por perfil, que os cargos antigos reproduzem.
+
+## Matriz anterior por perfil (worker/perfis.mjs)
 SG e AD são ambos Administrador; AF é o Administrativo (DECISIONS 2026-12-14). Em produção só se usam SG e AF.
 
 | Capacidade | SG | AD | AF | CC | TC | AU |

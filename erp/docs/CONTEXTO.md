@@ -1,33 +1,38 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `be5da15` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `38691fc` (docs no commit seguinte)
 
 ## Objetivo atual
-Candidato RD-MVP-RC1 em homologação para aprovação do PO (Luiz). Escopo congelado; dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
+Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Não pronto para aprovação: faltam decisões sobre contas antigas, matriz do Administrativo e conferência com o mockup. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- RD-QA-01 executado por cinco frentes (A, B, C1, C2, D) sobre a homologação `42906d1a`: sem P0, 1 P1 (D-3), 11 P2. Relatório e evidências em `docs/RD-QA-01/RELATORIO.md`; capturas em `docs/RD-QA-01/screenshots/` (prefixo `rc1-`/`rc1b-` para o candidato).
-- 25 defeitos corrigidos em `1907bb7`, `3234801` e `be5da15`; regressões em `tests/qa01.test.mjs`. `npm run check`: 182/182, 0 TODO, typecheck e build ok.
-- RC1 publicado só em `rd-erp-homolog`: versão `0ab86794`, tag `rc1-be5da15`. Assets servidos iguais ao commit (sha256); regressão remota `.local/qa/maestro/regressao-rc1.mjs` 33/33.
-- Matriz de entregas (`docs/MVP_SCOPE.md`) e checklist de 20 passos (`docs/MVP_QA.md`) atualizadas.
-- Exclusão pela aplicação não existe; `armazenamento.delete` só limpa após falha na D1. Em 15/12 o objeto sintético `d_59465b6ad4872bb98178.csv` foi apagado no painel Supabase; o download passou a 404 após corrigir B-6. Corrida de limpeza sem órfãos no bucket.
+- Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
+- Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.
+- Divergência do AD corrigida: AD é Administrador em obrigações, tarefas e carteira.
+- S23 com separadores Utilizadores e Cargos e permissões (`backoffice/app.js`, fim do ficheiro); menu e atalhos seguem as permissões (`backoffice/perfis.js`: `papelDoCargo`, `REQUER_PERM`).
+- `npm run check`: 193/193, typecheck e build ok. Homologação `6eafa503` (tag `cargos-38691fc`); regressão remota 33/33; teste remoto de cargos `.local/qa/cargos/remoto-cargos.mjs` 31/31.
+- Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-1. Decisões D1 a D5 no fim do relatório (AD em obrigações e tarefas, AU na Auditoria, rotas por URL, pedido validado sem documentos, aprovação do RC1).
-2. P3 abertos: A-7a, C1-5, C2-4, D-7 a D-14 (lista no relatório).
-3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
+1. Decisões 1 a 5 em `docs/RD-CARGOS-01/RELATORIO.md` (contas reais antigas, matriz do Administrativo, mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
+2. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 resolvida, D2 está na decisão 4 acima.
+3. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
+4. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
-- Correções do QA só de defeitos; reativação de conta do portal e descarga pelo cliente ficaram registadas como fora do âmbito.
-- Cada publicação de candidato leva `--tag rc1-<commit>` e `--message` com o commit, a partir de árvore limpa.
+- 2026-12-15: cargos editáveis como exceção ao congelamento (DECISIONS.md). Cargos antigos preservam o acesso de CC, TC e AU até decisão.
+- Cada publicação leva `--tag` e `--message` com o commit, a partir de árvore limpa.
 
 ## Armadilhas conhecidas
-- Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git); inclui `portal-qa@homolog.test`, desativada. `portal1` ainda exige troca de palavra no 1.º acesso.
-- `.local/remoto/equipe-cookie.tmp` é um cookie de sessão antigo: apagar quando possível.
-- Ficheiros com fins de linha mistos (`styles.css`, `app.js` CRLF, vários `worker/*.mjs` LF): editar sem converter (o `sed -i` do Git Bash converte).
+- `migrations/0017_cargos.sql` é gerada a partir de `INICIAIS` em `worker/permissoes.mjs`; o teste `migração 0017` falha se divergirem. Mudar a matriz inicial exige nova migração, não editar a 0017.
+- Conta sem cargo não tem permissões (falha fechada). Sessões montadas à mão em testes precisam de `acessoDe` (ver `tests/obrigacoes-regras.test.mjs`).
+- `POST /api/utilizadores` exige `cargo`; o perfil antigo só é aceite por `criarUtilizador` (sementes e testes).
+- Leads (oculto) ainda decide pelo perfil antigo.
+- Marcador Time Travel da D1 de homologação antes da 0017: `0000001a-00000000-00005142-61fe7084c4af7db694e6b63dc38257f2`.
+- Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git). O teste remoto de cargos deixou duas tarefas "QA cargos: ..." no primeiro cliente.
+- Fins de linha mistos (`app.js`, `styles.css`, vários `worker/*.mjs`): editar sem converter (o `sed -i` do Git Bash converte).
 - O Cloudflare devolve 403 (1010) ao User-Agent padrão do Python; os scripts de QA usam UA próprio.
-- Dados [QA-A], [QA-B], [QA-C1], [QA-C2] ficaram na D1 de homologação (lista no relatório).
 - Checkout `C:/dev/razao-dinamica` mantém merge interrompido; não substituir. Nunca copiar `.local` ou a D1 da preview real.
 
 ## Pendente do cliente
-- Decisões D1 a D5; validação fiscal pelo CC.
+- Decisões do RD-CARGOS-01 e do RD-QA-01; validação fiscal pelo CC.

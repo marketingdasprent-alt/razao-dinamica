@@ -16,3 +16,4 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [PRODUCTION_GATE.md](PRODUCTION_GATE.md): RD-MVP-01, critérios de segurança para produção, matriz de perfis, rotação da chave do cofre e backup cifrado.
 - [MVP_QA.md](MVP_QA.md): RD-MVP-01, revisão visual a 375 e 1280 px por dono e checklist de homologação em 20 passos.
 - [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md): QA de homologação de 15/12/2026, achados P0 a P3, correções, candidato RC1 e pendências. Capturas em `RD-QA-01/screenshots/`.
+- [RD-CARGOS-01/RELATORIO.md](RD-CARGOS-01/RELATORIO.md): cargos e permissões editáveis, matriz resultante, evidências, estratégia para contas antigas e decisões pendentes. Capturas em `RD-CARGOS-01/screenshots/`.

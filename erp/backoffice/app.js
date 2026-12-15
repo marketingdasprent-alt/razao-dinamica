@@ -3626,9 +3626,9 @@
       const v = await pedirC1('cofre/revelar', { id, motivo: 'ver' });
       const l = b.isConnected && b.closest('[data-bc-linha]'); if (!l) return;
       const campos = [['u', 'Utilizador'], ['p', 'Senha'], ['c', 'Código']].filter(([k]) => v[k]);
-      const cel = $('[data-bc-cred]', l); cel.innerHTML = campos.map(([k, rot]) => `<span class="bc-val"><small>${rot}</small><code data-k="${k}"></code><button type="button" class="fc-ib" data-bc="copiar" aria-label="Copiar ${rot.toLowerCase()}" title="Copiar">${ic('i-copy')}</button></span>`).join('');
+      const cel = $('[data-bc-cred]', l); cel.innerHTML = `<div class="bc-vals">${campos.map(([k, rot]) => `<span class="bc-val"><small>${rot}</small><code data-k="${k}"></code><button type="button" class="fc-ib" data-bc="copiar" aria-label="Copiar ${rot.toLowerCase()}" title="Copiar">${ic('i-copy')}</button></span>`).join('')}</div>`;
       cel.querySelectorAll('code').forEach((c) => { c.textContent = v[c.dataset.k]; });
-      b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Mostrar', 'Ocultar')); $('span', b).textContent = 'Ocultar credenciais';
+      b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Mostrar', 'Ocultar')); $('span', b).textContent = 'Ocultar';
       bc.vistos.set(id, setTimeout(() => bcOcultar(id), 30000)); toast('Credenciais visíveis durante 30 segundos.');
     } catch (x) { toast(x.status ? x.message : 'Não foi possível obter a credencial.', { error: true }); }
     finally { b.removeAttribute('aria-busy'); }

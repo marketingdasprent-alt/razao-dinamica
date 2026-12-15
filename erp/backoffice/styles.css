@@ -2078,15 +2078,18 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .dash-op .bc-tabela { table-layout: fixed; }
 .dash-op .bc-tabela th, .dash-op .bc-tabela td { text-align: left !important; }
 .dash-op .bc-tabela td { height: 44px; padding-block: 6px; overflow-wrap: anywhere; white-space: normal; }
-.dash-op .bc-tabela th:nth-child(1) { width: 20%; } .dash-op .bc-tabela th:nth-child(2) { width: 16%; } .dash-op .bc-tabela th:nth-child(3) { width: 23%; } .dash-op .bc-tabela th:nth-child(5) { width: 178px; }
+.dash-op .bc-tabela th:nth-child(1) { width: 19%; } .dash-op .bc-tabela th:nth-child(2) { width: 15%; } .dash-op .bc-tabela th:nth-child(3) { width: 22%; } .dash-op .bc-tabela th:nth-child(5) { width: 172px; }
 .bc-tabela a { color: var(--ink); text-decoration: none; } .bc-tabela a:hover { text-decoration: underline; }
 .bc-tabela td:first-child a { font-weight: 600; }
 .bc-ic { display: inline-grid; vertical-align: middle; margin-right: 8px; color: var(--petrol-700); } [data-theme="dark"] .bc-ic { color: var(--green-lum); }
 .bc-url { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; } .bc-url svg { flex: none; }
 .bc-url span { overflow-wrap: anywhere; }
 .bc-mask { letter-spacing: .12em; color: var(--ink-2); white-space: nowrap; }
-.bc-val { display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; align-items: center; gap: 0 8px; }
-.bc-val small { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; } .bc-val code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+/* Lado a lado: usa também a folga que o botão curto (Ocultar) deixa na coluna seguinte. */
+.bc-vals { display: flex; gap: 10px; width: calc(100% + 92px); }
+.dash-op .bc-tabela th:last-child, .dash-op .bc-tabela td:last-child { text-align: right !important; }
+.bc-val { flex: 0 1 auto; min-width: 0; line-height: 1.25; display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; align-items: center; gap: 0 4px; }
+.bc-val small { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; } .bc-val .fc-ib { width: 24px; height: 24px; min-width: 0; min-height: 0; } .bc-val code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 .bc-ver { white-space: nowrap; } .bc-ver[aria-busy="true"] { opacity: .6; }
 .bc-pe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-top: 10px; font-size: 13px; color: var(--ink-3); }
 .bc-pe > span { display: inline-flex; align-items: center; gap: 6px; } .bc-pe a { color: inherit; }
@@ -2097,6 +2100,7 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
   .dash-op .bc-tabela tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); } .dash-op .bc-tabela tr:last-child { border-bottom: 0; }
   .dash-op .bc-tabela td { display: block; height: auto; padding: 0; border: 0; font-size: 14px; min-width: 0; }
   .dash-op .bc .card-head > div { flex-basis: 200px; }
+  .bc-vals { width: 100%; } .bc-val { flex: 1 1 0; } .bc-val .fc-ib { width: 36px; height: 36px; }
   .bc-ver { width: 100%; min-height: 40px; justify-content: center; margin-top: 4px; }
 }
 /* Configuração do utilizador: interruptor de permissão própria. */

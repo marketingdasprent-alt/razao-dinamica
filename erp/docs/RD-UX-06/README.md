@@ -1,6 +1,6 @@
 Estado: Confirmado
 # RD-UX-06: conferência dos fluxos e ajustes de UI/UX (computador)
-Resumo: o PO (Luiz) não aprovou o RC1 em 2026-12-15 e pediu a conferência de todos os fluxos. Foram percorridos Administrativo, Administrador e portal do cliente a 1280 px, com dados sintéticos. Os defeitos claros foram corrigidos em `e7a1583`; as escolhas do PO estão no fim. Telemóvel suspenso até nova ordem do PO.
+Resumo: o PO (Luiz) não aprovou o RC1 em 2026-12-15 e pediu a conferência de todos os fluxos. Foram percorridos Administrativo, Administrador e portal do cliente a 1280 px, com dados sintéticos. Os defeitos claros foram corrigidos em `e7a1583`; as 5 decisões do PO foram tomadas e aplicadas no mesmo dia. Telemóvel suspenso até nova ordem do PO.
 
 ## Corrigido
 | Prioridade | Onde | Antes | Agora |
@@ -34,12 +34,19 @@ Não repetidos na interface nesta ronda: validar, reabrir, cancelar e concluir p
 - Homologação `f0e4be5c` (tag `ux06-e7a1583`): ficheiros servidos iguais ao commit. Regressões remotas: RC1 33/33, cargos 32/32, D3/D4 12/12, busca de credenciais 24/24.
 - Capturas antes e depois em `screenshots/`.
 
-## Decisões pendentes para o Luiz
-1. **Código "AT" no mapa.** Significa "Em atraso", mas os cabeçalhos usam AT para Autoridade Tributária. [Proposta] Passar a "EA".
-2. **Portal com mensagens contraditórias.** Diz "Nada em falta" quando uma obrigação está em "Precisamos de documentos", se ninguém criou o pedido. Obrigações fora de prazo aparecem como "Em preparação". [Proposta] Com documentos em falta, pedir contacto com o gabinete; o texto para atraso é escolha do PO.
-3. **Depois de criar tarefa pela ficha.** Abre o detalhe da tarefa. [Proposta] Voltar à ficha.
-4. **Filtros do cofre e da auditoria.** Exigem "Filtrar"; nos outros ecrãs são imediatos. [Proposta] Imediatos no cofre.
-5. **Cabeçalhos.** Carteira e ficha têm título grande com ícone; os restantes são pequenos. [Proposta] Usar o modelo pequeno em todos.
+## Decisões do Luiz (2026-12-15), aplicadas em `efb814a`
+| N.º | Assunto | Decisão |
+|---|---|---|
+| 1 | Código "AT" no mapa | Passa a "EA" (Em atraso) |
+| 2A | Portal com documentos em falta e sem pedido criado | Mostra a obrigação e pede contacto com o gabinete |
+| 2B | Portal com prazo passado e obrigação por entregar | "Prazo ultrapassado. O gabinete está a tratar." |
+| 3 | Depois de criar tarefa | Fica no ecrã de origem (ficha, obrigação ou lista) |
+| 4 | Filtros | Imediatos no cofre; a auditoria mantém o botão |
+| 5 | Cabeçalhos da Carteira e da ficha | Sem ícone; o tamanho já era igual desde a RD-UX-07 |
+
+Regras de implementação do portal (`estadoCliente` em `worker/portal.mjs`): com pedido ligado já recebido ou validado, a obrigação deixa de mostrar "Precisamos de documentos"; "Precisamos de documentos" prevalece sobre o atraso; Entregue e Concluída nunca aparecem atrasadas.
+
+Corrigido de passagem: "Limpar filtros" no cofre sem resultados não fazia nada.
 
 ## Por fazer
 - Auditoria: "Alterou obrigações" só guarda o total, sem cliente nem obrigação (o detalhe existe no histórico de cada obrigação). Precisa de mudança no Worker.

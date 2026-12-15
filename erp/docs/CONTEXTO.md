@@ -6,8 +6,8 @@ Atualizado: 2026-12-15 · branch `mvp/integracao` em `C:/dev/razao-dinamica` · 
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 **não aprovado** pelo Luiz em 15/12 (D5): pediu ajustes de UI/UX e conferência de todos os fluxos, só em computador (telemóvel suspenso até ordem dele); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- Decisões da RD-UX-06 (`efb814a`): as 5 foram tomadas pelo Luiz e aplicadas. Check 226/226, sem migrações. Ainda **não publicado** em homologação, que continua em `3a5bf9f8`. Detalhe em `docs/RD-UX-06/README.md`.
-- Junção (`efc8232`): a RD-UX-08, que estava no clone `Documents/ChatGPT/RAZAODINAMICA/projeto`, recebeu o trabalho feito no mesmo dia em `C:/dev/razao-dinamica` (`mvp/integracao`, `07812fa`). Homologação atual `3a5bf9f8` (tag `juncao-efc8232`), sem migrações novas. Check 225/225; regressões remotas RC1 33/33, cofre 24/24, cargos 32/32, D3/D4 12/12. Entrou:
+- Decisões da RD-UX-06 (`efb814a`): as 5 foram tomadas pelo Luiz e aplicadas. Check 226/226, sem migrações. Homologação atual `e3104e70` (tag `ux06d-efb814a`); regressões remotas 33/33, 24/24, 32/32 e 12/12. Detalhe em `docs/RD-UX-06/README.md`.
+- Junção (`efc8232`): a RD-UX-08, que estava no clone `Documents/ChatGPT/RAZAODINAMICA/projeto`, recebeu o trabalho feito no mesmo dia em `C:/dev/razao-dinamica` (`mvp/integracao`, `07812fa`). Homologação anterior `3a5bf9f8` (tag `juncao-efc8232`), sem migrações novas. Check 225/225; regressões remotas RC1 33/33, cofre 24/24, cargos 32/32, D3/D4 12/12. Entrou:
   - `a83a3fe`: agenda, painel e O meu trabalho mostram todos os prazos do mês (`periodosComPrazos` em `perfis.js`).
   - `d19896b`: editar uma credencial já não apaga os campos deixados em branco.
   - `f82aff7`: acesso revogado não mostra a senha no cofre e a tentativa fica auditada.
@@ -29,7 +29,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 
 ## Em aberto / próximo passo
 0. RD-UX-04 (dashboard O meu trabalho) e RD-UX-05 (busca de credenciais) aprovados pelo Luiz em 15/12.
-1. D5 do RD-QA-01: RC1 não aprovado em 15/12. As 5 decisões da RD-UX-06 estão aplicadas; falta publicar e a nova validação do PO.
+1. D5 do RD-QA-01: RC1 não aprovado em 15/12. As 5 decisões da RD-UX-06 estão aplicadas e publicadas; falta a nova validação do PO.
 2. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 

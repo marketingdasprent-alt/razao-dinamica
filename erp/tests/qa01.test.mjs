@@ -92,3 +92,15 @@ test('C1-3: arranque só mostra e-mails da equipa a quem vê a equipa', async ()
   assert.ok((await ver('au')).every((u) => u.email === undefined));
   assert.ok((await ver('sg')).some((u) => u.email));
 });
+
+test('B-6: objeto ausente no Supabase (400 com statusCode 404) devolve null, não 503', async () => {
+  const { armazenamento } = await import('../worker/armazenamento.mjs');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ statusCode: '404', error: 'not_found', message: 'Object not found' }), { status: 400, headers: { 'content-type': 'application/json' } });
+  try {
+    const a = armazenamento({ ARMAZENAMENTO: 'supabase', SUPABASE_URL: 'https://projeto.supabase.co', SUPABASE_STORAGE_KEY: 'sb_secret_teste', SUPABASE_BUCKET: 'homolog' });
+    assert.equal(await a.get('c/2026/d.csv'), null);
+    globalThis.fetch = async () => new Response(JSON.stringify({ statusCode: '403', error: 'Unauthorized' }), { status: 400 });
+    await assert.rejects(a.get('c/2026/d.csv'), { status: 503 });
+  } finally { globalThis.fetch = original; }
+});

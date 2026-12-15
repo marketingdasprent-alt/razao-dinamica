@@ -26,6 +26,11 @@ export function armazenamento(env) {
         console.error('Falha de ligação ao armazenamento:', e?.name || 'Error');
         throw new Falha(503, 'Armazenamento de documentos indisponível.');
       }
+      // O Supabase responde 400 com statusCode "404" no corpo quando o objeto não existe (RD-QA-01 B-6).
+      if (r.status === 400) {
+        const erro = await r.clone().json().catch(() => null);
+        if (String(erro?.statusCode) === '404') return new Response(null, { status: 404 });
+      }
       if (!r.ok && r.status !== 404) { console.error('Armazenamento recusou pedido:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
       return r;
     };

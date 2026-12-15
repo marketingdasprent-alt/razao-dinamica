@@ -17,7 +17,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-0. Validação do RD-UX-04 e do RD-UX-05 pelo Luiz na homologação.
+0. RD-UX-05 aprovado pelo Luiz em 15/12. Falta a validação do RD-UX-04 pelo Luiz na homologação.
 1. D5 do RD-QA-01: aprovação do RC1 pelo PO. D1 a D4 resolvidas.
 2. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.

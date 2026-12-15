@@ -1,6 +1,6 @@
 Estado: Confirmado
 # RD-UX-05: busca rápida de credenciais
-Resumo: painel em O meu trabalho para encontrar acessos por cliente ou serviço, e opção por utilizador que exige a palavra-passe antes de mostrar credenciais. Publicado só em homologação; aprovação do PO por fazer.
+Resumo: painel em O meu trabalho para encontrar acessos por cliente ou serviço, e opção por utilizador que exige a palavra-passe antes de mostrar credenciais. Publicado só em homologação; aprovado pelo PO (Luiz) em 2026-12-15.
 
 ## Painel (O meu trabalho)
 | Bloco | Comportamento |

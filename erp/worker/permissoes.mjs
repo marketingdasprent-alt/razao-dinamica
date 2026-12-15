@@ -71,7 +71,8 @@ export const INICIAIS = {
     'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar', 'portal.consultar', 'portal.criar', 'portal.editar'] },
   'legado-tc': { nome: 'Técnico (antigo)', sistema: 0, legado: 'TC', ambito: 'carteira', permissoes: [
     'obrigacoes.editar', 'tarefas.criar', 'tarefas.editar', 'horas.registar', 'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar'] },
-  'legado-au': { nome: 'Auditor (antigo)', sistema: 0, legado: 'AU', ambito: 'todos', permissoes: ['horas.consultar_equipa'] },
+  // auditoria.consultar acrescentada pela migração 0018 (decisão de 15/12).
+  'legado-au': { nome: 'Auditor (antigo)', sistema: 0, legado: 'AU', ambito: 'todos', permissoes: ['horas.consultar_equipa', 'auditoria.consultar'] },
 };
 export const CARGO_DO_PERFIL = { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc', AU: 'legado-au' };
 // Código guardado em utilizadores.perfil (coluna antiga com CHECK) para cargos novos: AU nunca dá acesso por si, falha fechado.

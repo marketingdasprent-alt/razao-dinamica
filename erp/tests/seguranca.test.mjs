@@ -159,7 +159,7 @@ test('B05: cofre, auditoria e utilizadores seguem worker/perfis.mjs para cada pe
     assert.equal(await ok(post(env, ck[k], '/api/cofre/revelar', { id: acesso.id })), REVELA.includes(perfil), perfil + ' revelar');
     assert.equal(await ok(get(env, ck[k], '/api/cofre/utilizadores')), cap.revelar, perfil + ' utilizadores do cofre');
     assert.equal(await ok(get(env, ck[k], '/api/cofre/registo')), ADMINISTRA.includes(perfil), perfil + ' registo do cofre');
-    assert.equal(await ok(get(env, ck[k], '/api/auditoria')), cap.administrar, perfil + ' auditoria');
+    assert.equal(await ok(get(env, ck[k], '/api/auditoria')), cap.administrar || perfil === 'AU', perfil + ' auditoria'); // AU: decisão de 15/12 (0018)
     assert.equal(await ok(get(env, ck[k], '/api/utilizadores')), cap.verEquipa, perfil + ' ver equipa');
     assert.equal(await ok(post(env, ck[k], '/api/utilizadores/reativar', { id: 'u_inexistente' })), false, perfil);
     assert.equal(await falha(post(env, ck[k], '/api/utilizadores/reativar', { id: 'u_inexistente' })), cap.administrar ? 404 : 403, perfil + ' gerir contas');

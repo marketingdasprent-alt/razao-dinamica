@@ -19,13 +19,14 @@ test('migração 0017: cargos iniciais iguais ao código, perfis mapeados e sess
   const fs = readdirSync(new URL('../migrations/', import.meta.url)).sort();
   for (const f of fs.filter((f) => f < '0017')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
   const ins = s.prepare('INSERT INTO utilizadores (id,email,nome,perfil,sal,hash,iteracoes,criado_em) VALUES (?,?,?,?,?,?,?,?)');
-  for (const p of ['SG', 'AD', 'AF', 'CC', 'TC']) ins.run('u_' + p, p + '@t.pt', p, p, 'x', 'x', 1, 1);
+  for (const p of ['SG', 'AD', 'AF', 'CC', 'TC', 'AU']) ins.run('u_' + p, p + '@t.pt', p, p, 'x', 'x', 1, 1);
   s.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em) VALUES (?,?,?,?)').run('h1', 'u_CC', 1, 9e15);
-  s.exec(readFileSync(new URL('../migrations/0017_cargos.sql', import.meta.url), 'utf8'));
+  for (const f of fs.filter((f) => f >= '0017')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
   const por = Object.fromEntries(s.prepare('SELECT perfil, cargo FROM utilizadores').all().map((r) => [r.perfil, r.cargo]));
-  assert.deepEqual(por, { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc' });
+  assert.deepEqual(por, { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc', AU: 'legado-au' });
   const linhas = s.prepare('SELECT * FROM cargos').all();
-  assert.deepEqual(linhas.map((c) => c.id).sort(), ['administrador', 'administrativo', 'legado-cc', 'legado-tc']); // sem AU, sem cargo de auditor
+  assert.deepEqual(linhas.map((c) => c.id).sort(), ['administrador', 'administrativo', 'legado-au', 'legado-cc', 'legado-tc']);
+  assert.equal(s.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'cargo.permissoes_alteradas'").get().n, 1); // 0018 auditada
   for (const c of linhas) {
     const i = INICIAIS[c.id];
     assert.deepEqual([c.nome, c.sistema, c.legado, c.ambito, JSON.parse(c.permissoes)], [i.nome, i.sistema, i.legado, i.ambito, i.permissoes], c.id);

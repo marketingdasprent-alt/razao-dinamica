@@ -19,11 +19,12 @@ test('Administrativo altera a avença e vê a equipa, mas não cria contas', asy
   assert.equal(await falha(get(env, ck.tc1, '/api/utilizadores')), 403);
 });
 
-test('registo de ações: só o Administrador consulta; mostra o que o Administrativo fez', async () => {
+test('registo de ações: Administrador e Auditor consultam; mostra o que o Administrativo fez', async () => {
   const { env, ids, ck, mk } = await ambiente();
   const c = await mk({});
   await post(env, ck.af, '/api/clientes', { cliente: { ...c, name: 'Alterado pelo AF' } });
-  for (const k of ['af', 'tc1', 'cc1', 'au']) assert.equal(await falha(get(env, ck[k], '/api/auditoria')), 403, k);
+  for (const k of ['af', 'tc1', 'cc1']) assert.equal(await falha(get(env, ck[k], '/api/auditoria')), 403, k);
+  assert.equal((await get(env, ck.au, '/api/auditoria')).status, 200); // decisão de 15/12
   const { eventos } = await (await get(env, ck.sg, '/api/auditoria')).json();
   const e = eventos.find((x) => x.acao === 'cliente.alterado');
   assert.equal(e.utilizador, 'Pessoa af'); assert.equal(e.perfil, 'AF'); assert.equal(e.cliente, 'Alterado pelo AF');

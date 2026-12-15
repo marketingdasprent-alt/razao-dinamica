@@ -159,7 +159,7 @@ test('obrigações: só estado resumido, sem notas, comentários, responsáveis 
   const { env, A, B, pa, ids } = await cenario();
   const [atual, anterior] = periodosPortal();
   await env.DB.prepare('DELETE FROM obrigacoes WHERE cliente IN (?, ?)').bind(A.id, B.id).run();
-  const ob = (c, def, p, estado, nota) => env.DB.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel,evid,nota) VALUES (?,?,?,?,?,?,'2026-12-20','2026-12-17',?,'COMPROVATIVO-INTERNO',?)")
+  const ob = (c, def, p, estado, nota) => env.DB.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel,evid,nota) VALUES (?,?,?,?,?,?,'2099-12-20','2026-12-17',?,'COMPROVATIVO-INTERNO',?)")
     .bind(`o_${c}_${def}_${p.m}`, c, def, p.y, p.m, estado, ids.tc1, nota).run();
   await ob(A.id, 'ivad', atual, 'ad', 'NOTA INTERNA SECRETA');
   await ob(A.id, 'efat', atual, 'rv', '');
@@ -173,7 +173,7 @@ test('obrigações: só estado resumido, sem notas, comentários, responsáveis 
   const r = await (await resumo(env, pa)).json();
   const txt = JSON.stringify(r.obrigacoes);
   for (const proibido of ['NOTA INTERNA', 'COMENTARIO INTERNO', 'COMPROVATIVO', ids.tc1, '2026-12-17', 'nota de B', 'Fecho']) assert.ok(!txt.includes(proibido), proibido);
-  assert.deepEqual(Object.keys(r.obrigacoes[0]).sort(), ['ano', 'estado', 'mes', 'nome', 'prazo']);
+  assert.deepEqual(Object.keys(r.obrigacoes[0]).sort(), ['ano', 'estado', 'mes', 'nome', 'prazo', 'semPedido']);
   const por = Object.fromEntries(r.obrigacoes.map((o) => [o.nome, o.estado]));
   assert.equal(por['Declaração periódica de IVA'], 'Precisamos de documentos');
   assert.equal(por['Comunicação de faturas (e-fatura/SAF-T)'], 'Em preparação');
@@ -204,4 +204,27 @@ test('reposição da palavra do portal restringe carteira, revoga sessões e obr
   assert.ok(await env.DB.prepare("SELECT 1 FROM auditoria WHERE acao = 'portal.conta.palavra_reposta' AND utilizador = ?").bind(ids.cc1).first());
   await tratar(pedido('POST', '/api/portal-contas/desativar', { id }, ck.sg), env);
   assert.equal(await falha(repor('sg')), 409);
+});
+
+test('obrigações no portal: prazo ultrapassado e documentos em falta sem pedido', async () => {
+  const { env, A, pa, ids } = await cenario();
+  const [p] = periodosPortal();
+  await env.DB.prepare('DELETE FROM pedidos WHERE cliente = ?').bind(A.id).run();
+  await env.DB.prepare('DELETE FROM obrigacoes WHERE cliente = ?').bind(A.id).run();
+  const ob = (def, estado, prazo) => env.DB.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel) VALUES (?,?,?,?,?,?,?,'2020-01-01',?)")
+    .bind('o_' + def, A.id, def, p.y, p.m, estado, prazo, ids.tc1).run();
+  await ob('efat', 'pe', '2020-01-05'); await ob('dmr', 'su', '2020-01-10'); await ob('ret', 'ex', '2099-01-20'); await ob('ivad', 'ad', '2020-01-20');
+  const ver = async () => Object.fromEntries((await (await resumo(env, pa)).json()).obrigacoes.map((o) => [o.nome.split(' ').slice(0, 2).join(' '), [o.estado, o.semPedido]]));
+  let v = await ver();
+  assert.deepEqual(v['Comunicação de'], ['Prazo ultrapassado', false]);
+  assert.deepEqual(v['Declaração mensal'], ['Entregue', false], 'entregue não passa a atrasada');
+  assert.deepEqual(v['Pagamento de'], ['Em preparação', false]);
+  assert.deepEqual(v['Declaração periódica'], ['Precisamos de documentos', true]);
+  const agora = Date.now();
+  await env.DB.prepare("INSERT INTO pedidos (id,cliente,obrigacao,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES ('pd1',?,'o_ivad','Extratos','','2099-01-01','aberto',?,1,?,?)").bind(A.id, ids.cc1, agora, agora).run();
+  assert.deepEqual((await ver())['Declaração periódica'], ['Precisamos de documentos', false], 'com pedido aberto há onde entregar');
+  await env.DB.prepare("UPDATE pedidos SET estado = 'recebido' WHERE id = 'pd1'").run();
+  assert.deepEqual((await ver())['Declaração periódica'], ['Prazo ultrapassado', false], 'documentos entregues: já está com o gabinete');
+  const r = await (await resumo(env, pa)).json();
+  assert.ok(!JSON.stringify(r).includes('o_ivad'), 'o id interno da obrigação não sai');
 });

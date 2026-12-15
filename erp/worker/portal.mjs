@@ -77,21 +77,31 @@ export function periodosPortal(agora = new Date()) {
 }
 // Estado resumido para o cliente; o estado interno, notas, comentários e responsáveis nunca saem.
 const RESUMO = { pe: 'Em preparação', ex: 'Em preparação', rv: 'Em preparação', ps: 'Em preparação', bl: 'Em preparação', ad: 'Precisamos de documentos', su: 'Entregue', ok: 'Concluída' };
+const hojeLisboa = (agora = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(agora);
+// Pedido ligado já entregue: não volta a pedir documentos. Prazo passado só conta no que ainda está com o gabinete.
+function estadoCliente(o, pedidos, hoje) {
+  const ligados = o.estado === 'ad' ? pedidos.filter((p) => p.obrigacao === o.id) : [];
+  const aberto = ligados.some((p) => p.estado === 'aberto');
+  let estado = RESUMO[o.estado];
+  if (ligados.length && !aberto) estado = RESUMO.ex;
+  if (estado === RESUMO.ex && o.prazo < hoje) estado = 'Prazo ultrapassado';
+  return { estado, semPedido: estado === RESUMO.ad && !aberto };
+}
 const NOMES = Object.fromEntries(OBRIGACOES.map((o) => [o.id, o.nome]));
 
 async function resumo(db, s) {
   const c = await cliente(db, s.cliente);
-  const { results: ped } = await db.prepare(`SELECT id, titulo, descricao, prazo, estado, sem_anexo FROM pedidos
+  const { results: ped } = await db.prepare(`SELECT id, obrigacao, titulo, descricao, prazo, estado, sem_anexo FROM pedidos
     WHERE cliente = ? AND estado <> 'cancelado' ORDER BY CASE estado WHEN 'aberto' THEN 0 WHEN 'recebido' THEN 1 ELSE 2 END, prazo`).bind(s.cliente).all();
   const { results: docs } = await db.prepare(`SELECT pd.pedido, d.nome, pd.em, pd.origem FROM pedido_documentos pd
     JOIN pedidos p ON p.id = pd.pedido JOIN documentos d ON d.id = pd.documento
     WHERE p.cliente = ? AND d.cliente = ? ORDER BY pd.em DESC`).bind(s.cliente, s.cliente).all();
-  const pedidos = ped.map(({ sem_anexo, ...p }) => ({ ...p, semAnexo: sem_anexo === 1, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
-  const obrigacoes = [];
+  const pedidos = ped.map(({ sem_anexo, obrigacao, ...p }) => ({ ...p, semAnexo: sem_anexo === 1, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
+  const obrigacoes = [], hoje = hojeLisboa();
   for (const { y, m } of periodosPortal()) {
-    const { results } = await db.prepare(`SELECT def, ano, mes, prazo, estado FROM obrigacoes
+    const { results } = await db.prepare(`SELECT id, def, ano, mes, prazo, estado FROM obrigacoes
       WHERE cliente = ? AND ano = ? AND mes = ? AND estado <> 'na' AND def <> 'fecho' ORDER BY prazo, def`).bind(s.cliente, y, m).all();
-    for (const o of results) if (RESUMO[o.estado]) obrigacoes.push({ nome: NOMES[o.def] || o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, estado: RESUMO[o.estado] });
+    for (const o of results) if (RESUMO[o.estado]) obrigacoes.push({ nome: NOMES[o.def] || o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, ...estadoCliente(o, ped, hoje) });
   }
   return { cliente: { nome: c?.nome || '' }, pedidos, obrigacoes };
 }

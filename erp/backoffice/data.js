@@ -17,7 +17,7 @@
     { id: 'ps', code: 'PS', label: 'Pronta para submissão', icon: 'st-ps' },
     { id: 'su', code: 'SU', label: 'Submetida', icon: 'st-su' },
     { id: 'ok', code: 'OK', label: 'Concluída', icon: 'st-ok' },
-    { id: 'at', code: 'AT', label: 'Em atraso', icon: 'st-at', derived: true },
+    { id: 'at', code: 'EA', label: 'Em atraso', icon: 'st-at', derived: true },
     { id: 'bl', code: 'BL', label: 'Bloqueada', icon: 'st-bl' }
   ];
   // Máquina de estados de OBLIGATIONS_ENGINE_DESIGN.md, 5.3. "Em atraso" é derivado (5.4) e nunca é destino.

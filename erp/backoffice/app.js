@@ -742,7 +742,7 @@
     const servicos = [...new Set(carteiraVisivel().flatMap(c => c.tags))].sort((a,b) => a.localeCompare(b, 'pt-PT'));
     const ativos = filtrosClientes.some(k => k !== 'q' && f[k]);
     return `<div class="cl-page">
-      <div class="cl-head"><span class="cl-ico">${ic('i-users')}</span><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${carteiraVisivel().length} clientes registados</p></div>${podeEditarCliente() ? `<div class="cl-head-act">${link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus')}</div>` : ''}</div>
+      <div class="cl-head"><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${carteiraVisivel().length} clientes registados</p></div>${podeEditarCliente() ? `<div class="cl-head-act">${link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus')}</div>` : ''}</div>
       <div class="cl-toolbar"><label class="cl-search">${ic('i-search')}<span class="sr-only">Pesquisar clientes</span><input class="input" type="search" data-cl="q" placeholder="Pesquisar nome ou NIF..." value="${esc(f.q)}" autocomplete="off"></label>
         <button type="button" class="btn cl-btn" data-action="cl-filtros" aria-expanded="${ativos}" aria-controls="cl-filtros">${ic('i-funnel')}Filtros</button>
         <button type="button" class="btn cl-btn cl-export" data-b="cl-exportar" title="Descarrega um CSV com os clientes da lista e os filtros atuais">${ic('i-download')}Exportar</button></div>
@@ -1005,7 +1005,7 @@
     const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeOrganizar() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) + pedirDocs : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
     return `<div class="fc">
       <nav class="fc-crumbs" aria-label="Localização"><a href="${esc(destinoCarteira())}">Clientes</a><span aria-hidden="true">${ic('i-right', 'i-sm')}</span><span aria-current="page">${esc(c.name)}</span></nav>
-      <div class="fc-head"><span class="fc-ico">${ic('i-building')}</span><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta">${app.real ? '' : `<span>${esc(c.id)}</span>`}<span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
+      <div class="fc-head"><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta">${app.real ? '' : `<span>${esc(c.id)}</span>`}<span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
       ${q.guardado === '1' ? '<p role="status">Cliente guardado.</p>' : ''}
       <nav class="fc-tabs" aria-label="Secções do cliente">${fichaTabs.map(([id, label, icon]) => `<a href="${tabUrl(id)}" ${id === tabId ? 'aria-current="page"' : ''}>${ic(icon)}${label}</a>`).join('')}</nav>
       <section class="fc-body" data-sep="${tabId}" aria-label="${esc((fichaTabs.find((t) => t[0] === tabId) || [])[1] || '')}">${tabId === 'visao-geral' ? visaoGeral() : outros[tabId]()}</section></div>`;
@@ -1433,7 +1433,9 @@
         client: cliente.id, title: dados.title, owner: dados.owner, due: dados.due, priority: dados.priority, ...(dados.obrigacao ? { obrigacao: dados.obrigacao } : {}) });
       fluxo.tarefas = [...(fluxo.tarefas || []).filter(t => t.id !== tarefa.id), tarefa];
       closeLayer(); app.aviso = 'Tarefa criada.';
-      location.hash = url('s13-detalhe-tarefa', { id: tarefa.id });
+      // Fica no ecrã de origem. Sem "acao=nova" no endereço, para a janela não reabrir ao repintar.
+      const { slug, q: { acao, ...resto } } = parse(); if (acao === 'nova') history.replaceState(null, '', url(slug, resto));
+      aRepintar('#conteudo [data-a-nova-ligada], #conteudo [data-action="new-task"]');
     } catch (erro) {
       feedback.textContent = erro.message;
       botao.disabled = false;
@@ -1576,9 +1578,25 @@
   document.addEventListener('submit', (e) => {
     if (!e.target.matches('[data-cofre-filtros]')) return;
     e.preventDefault();
+    if ($('[data-cofre-res]')) { filtrarJa(e.target); return; }
     const filtros = Object.fromEntries(new FormData(e.target));
     const destino = urlCofre(filtros);
     if (location.hash !== destino) location.hash = destino;
+  });
+
+  // Cofre real: troca só a contagem e a lista, para o campo de pesquisa não perder o foco a meio da escrita.
+  let cofreEspera = 0;
+  function filtrarJa(form) {
+    clearTimeout(cofreEspera); if (!form.isConnected) return;
+    const destino = urlCofre(Object.fromEntries(new FormData(form))); if (location.hash === destino) return;
+    history.replaceState(null, '', destino);
+    const novo = document.createElement('div'); novo.innerHTML = S['s07-cofre-acessos'](parse().q);
+    const [conta, lista] = $$('[data-cofre-res]'), [contaNova, listaNova] = $$('[data-cofre-res]', novo);
+    conta.innerHTML = contaNova.innerHTML; lista.replaceWith(listaNova); preencherCofre();
+  }
+  for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => {
+    const form = e.target.closest?.('[data-cofre-filtros]'); if (!form || !$('[data-cofre-res]')) return;
+    clearTimeout(cofreEspera); cofreEspera = setTimeout(filtrarJa, ev === 'input' && e.target.name === 'q' ? 200 : 0, form);
   });
 
   S['s07-cofre-acessos'] = (q) => {
@@ -1649,11 +1667,11 @@
       `<form class="toolbar cv-filtros" aria-label="Filtros de acessos" data-cofre-filtros>
         <label class="field">Pesquisar<input class="input" type="search" name="q" maxlength="120" placeholder="Cliente, NIF ou plataforma" value="${esc(filtros.q)}"></label>
         ${select('plataforma', 'Plataforma', 'Todas as plataformas')}${select('cred', 'Credencial', 'Todas')}
-        <div class="actions"><button type="submit" class="btn btn-primary">Filtrar</button>${link(urlCofre({}), 'Limpar', 'btn-ghost')}</div>
+        <div class="actions">${link(urlCofre({}), 'Limpar', 'btn-ghost')}</div>
       </form>
-      <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos${semCred ? ` · ${semCred} sem credencial guardada` : ''}</p>
-      ${ordem.length ? `<div class="cv-grupos">${ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')}</div>`
-        : stateBox('empty', { title: 'Nenhum acesso encontrado', text: 'Altere a pesquisa ou limpe os filtros.' })}
+      <p class="muted" role="status" data-cofre-res>${resultados.length} de ${acessos.length} acessos${semCred ? ` · ${semCred} sem credencial guardada` : ''}</p>
+      ${ordem.length ? `<div class="cv-grupos" data-cofre-res>${ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')}</div>`
+        : `<div data-cofre-res>${stateBox('empty', { title: 'Nenhum acesso encontrado', text: 'Altere a pesquisa ou limpe os filtros.', actions: link(urlCofre({}), 'Limpar filtros') })}</div>`}
       ${app.cap?.administrar ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   }
   // Utilizadores vêm de uma consulta auditada; guardam-se só em memória durante 5 minutos.
@@ -2912,7 +2930,8 @@
   const PORTAL_FORMATOS = /\.(pdf|png|jpe?g|xlsx|docx|xls|csv|xml)$/i;
   const PORTAL_MAX = 15 * 1024 * 1024;
   const PORTAL_PEDIDO = { aberto: ['Por entregar', 'warning', 'st-ad'], recebido: ['Recebido', 'info', 'st-su'], validado: ['Validado', 'success', 'i-check'], sem_anexo: ['Concluído sem anexo', 'success', 'i-check'] };
-  const PORTAL_OBRIG = { 'Em preparação': ['neutral', 'st-pe'], 'Precisamos de documentos': ['warning', 'st-ad'], 'Entregue': ['info', 'st-su'], 'Concluída': ['success', 'i-check'] };
+  const PORTAL_OBRIG = { 'Em preparação': ['neutral', 'st-pe'], 'Precisamos de documentos': ['warning', 'st-ad'], 'Entregue': ['info', 'st-su'], 'Concluída': ['success', 'i-check'], 'Prazo ultrapassado': ['danger', 'st-at'] };
+  const PORTAL_ATRASO = 'Prazo ultrapassado', PORTAL_TRATAR = 'O gabinete está a tratar.';
   const PORTAL_ENTREGA = { 'a enviar': ['A enviar', 'neutral', 'i-refresh'], recebido: ['Recebido', 'success', 'i-check'], erro: ['Erro', 'danger', 'i-alert'] };
   const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
   const dataHoraPt = (ms) => new Date(ms).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -2974,11 +2993,14 @@
   function portalInicio() {
     const d = portalEst.dados; if (!d) return '';
     const abertos = d.pedidos.filter((p) => p.estado === 'aberto');
+    // Documentos em falta sem pedido criado: o cliente não tem onde entregar, por isso contacta o gabinete.
+    const semPedido = d.obrigacoes.filter((o) => o.semPedido);
+    const faltas = semPedido.length ? `<div class="alert a-warn mt-2">${ic('i-alert')}<div><p><strong>Faltam documentos para:</strong></p><ul>${semPedido.map((o) => `<li>${esc(o.nome)}, ${esc(MONTHS[o.mes] + ' de ' + o.ano)}</li>`).join('')}</ul><p>Contacte o gabinete para saber quais.</p></div></div>` : '';
     const primeiro = (portalEst.eu?.nome || '').split(/\s+/)[0];
     return page(primeiro ? `Olá, ${primeiro}` : 'Olá', 'Só vê dados da sua empresa.', '', `<div class="grid g-2">
-      ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.semAnexo ? 'sem_anexo' : p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}`
-        : stateBox('empty', { compact: true, title: 'Nada em falta', text: 'Não há pedidos de documentos por entregar.', actions: '' }))}
-      ${panel('Obrigações', d.obrigacoes.length ? `<ul class="checklist">${d.obrigacoes.slice(0, 8).map((o) => `<li><span style="flex:1">${esc(o.nome)}<br><span class="muted">${esc(MONTHS[o.mes] + ' de ' + o.ano)}</span></span>${tomObrig(o.estado)}</li>`).join('')}</ul>${link('#/s30-portal-obrigacoes', 'Ver todas', 'mt-4')}`
+      ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.semAnexo ? 'sem_anexo' : p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}${faltas}`
+        : faltas || stateBox('empty', { compact: true, title: 'Nada em falta', text: 'Não há pedidos de documentos por entregar.', actions: '' }))}
+      ${panel('Obrigações', d.obrigacoes.length ? `<ul class="checklist">${d.obrigacoes.slice(0, 8).map((o) => `<li><span style="flex:1">${esc(o.nome)}<br><span class="muted">${esc(MONTHS[o.mes] + ' de ' + o.ano)}${o.estado === PORTAL_ATRASO ? '. ' + PORTAL_TRATAR : ''}</span></span>${tomObrig(o.estado)}</li>`).join('')}</ul>${link('#/s30-portal-obrigacoes', 'Ver todas', 'mt-4')}`
         : stateBox('empty', { compact: true, title: 'Sem obrigações a mostrar', text: 'Ainda não há obrigações registadas para os últimos períodos.', actions: '' }))}</div>`);
   }
   const portalListaEntregas = (lista) => (lista.length ? `<ul class="checklist">${lista.map((x) => { const v = PORTAL_ENTREGA[x.estado]; return `<li>${tone(v[0], v[1], v[2])}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.nome)}</span>${x.msg ? `<span class="muted">${esc(x.msg)}</span>` : ''}</li>`; }).join('')}</ul>` : '');
@@ -3003,7 +3025,7 @@
     const d = portalEst.dados; if (!d) return '';
     const per = (o) => MONTHS[o.mes] + ' de ' + o.ano;
     return page('Obrigações', 'Estado resumido das obrigações fiscais dos últimos dois meses de referência. Os detalhes internos do gabinete não são mostrados.', '',
-      table([{ h: 'Obrigação', f: (o) => esc(o.nome) }, { h: 'Período', f: (o) => esc(per(o)) }, { h: 'Prazo legal', f: (o) => dataPt(o.prazo) }, { h: 'Estado', f: (o) => tomObrig(o.estado) }], d.obrigacoes,
+      table([{ h: 'Obrigação', f: (o) => esc(o.nome) }, { h: 'Período', f: (o) => esc(per(o)) }, { h: 'Prazo legal', f: (o) => dataPt(o.prazo) }, { h: 'Estado', f: (o) => tomObrig(o.estado) + (o.estado === PORTAL_ATRASO ? `<div class="sub">${PORTAL_TRATAR}</div>` : '') }], d.obrigacoes,
         { label: 'Obrigações', emptyTitle: 'Sem obrigações a mostrar', empty: 'Ainda não há obrigações registadas para os últimos períodos.', emptyActions: '' }));
   }
 

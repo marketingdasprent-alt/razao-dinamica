@@ -1578,8 +1578,8 @@ table.map { font-size: var(--fs-12); }
 /* ========== Carteira de clientes (mockup) ========== */
 .content:has(.cl-page), .content:has(.fc) { padding: 22px 32px 32px; max-width: none; }
 .cl-head { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
-.cl-ico, .fc-ico { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 14px; background: color-mix(in srgb, var(--green, #168B78) 35%, var(--surface)); color: var(--green-lum, var(--petrol-700)); }
-.cl-ico svg, .fc-ico svg { width: 34px; height: 34px; stroke-width: 1.5; }
+.fc-ico { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 14px; background: color-mix(in srgb, var(--green, #168B78) 35%, var(--surface)); color: var(--green-lum, var(--petrol-700)); }
+.fc-ico svg { width: 34px; height: 34px; stroke-width: 1.5; }
 .cl-head h1 { font-size: 32px; font-weight: 700; letter-spacing: -.01em; }
 .cl-head .sub { margin: 2px 0 0; font-size: 17px; color: var(--ink-3); }
 .cl-head-act { margin-left: auto; }
@@ -1631,7 +1631,6 @@ table.map { font-size: var(--fs-12); }
 .fc-crumbs a { color: var(--ink-2); text-decoration: none; } .fc-crumbs a:hover { text-decoration: underline; }
 .fc-crumbs [aria-current] { color: var(--ink); font-weight: 600; } .fc-crumbs svg { width: 14px; height: 14px; }
 .fc-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-.fc-head .fc-ico { width: 64px; height: 64px; }
 .fc-tit { min-width: 0; }
 .fc-tit h1 { font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
 .fc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0; margin-top: 6px; color: var(--ink-2); font-size: 15px; }
@@ -1694,7 +1693,7 @@ table.map { font-size: var(--fs-12); }
   .fc-actions { margin-left: 0; width: 100%; }
 }
 @media (max-width: 700px) {
-  .cl-head h1, .fc-tit h1 { font-size: 24px; } .cl-ico, .fc-head .fc-ico { width: 52px; height: 52px; }
+  .cl-head h1, .fc-tit h1 { font-size: 24px; }
   .cl-btn { padding: 0 14px; } .cl-btn span, .cl-toolbar { flex-wrap: wrap; } .cl-search { flex: 1 1 100%; }
   .cl-table th:nth-child(2), .cl-table td:nth-child(2), .cl-table th:nth-child(3), .cl-table td:nth-child(3) { display: none; }
   .cl-table td, .cl-table th { padding: 0 12px; } .cl-table td { height: 76px; }
@@ -2235,7 +2234,7 @@ form [role="alert"]:not(.alert), form .err { color: var(--danger); font-size: va
 
   /* Carteira */
   .cl-page { flex: 1 1 0 !important; min-height: 0; display: flex; flex-direction: column; }
-  .cl-head { gap: 12px; margin-bottom: 12px; } .cl-ico { width: 40px; height: 40px; border-radius: 10px; } .cl-ico svg { width: 22px; height: 22px; }
+  .cl-head { gap: 12px; margin-bottom: 12px; }
   .cl-head h1 { font-size: 22px; line-height: 1.2; } .cl-head .sub { font-size: 13px; margin: 0; }
   .cl-toolbar { gap: 10px; margin-bottom: 12px; } .cl-search .input, .cl-btn { height: 38px; font-size: 14px; border-radius: 8px; } .cl-btn { padding: 0 16px; }
   .cl-search .input { padding-left: 42px; } .cl-search svg { left: 14px; width: 18px; height: 18px; }
@@ -2247,7 +2246,7 @@ form [role="alert"]:not(.alert), form .err { color: var(--danger); font-size: va
 
   /* Ficha do cliente */
   .fc-crumbs { margin-bottom: 4px; font-size: 12.5px; }
-  .fc-head { gap: 12px; margin-bottom: 10px; flex-wrap: nowrap; } .fc-head .fc-ico { width: 42px; height: 42px; border-radius: 10px; } .fc-head .fc-ico svg { width: 24px; height: 24px; }
+  .fc-head { gap: 12px; margin-bottom: 10px; flex-wrap: nowrap; }
   .fc-tit h1 { font-size: 21px; line-height: 1.2; } .fc-meta { font-size: 13px; margin-top: 2px; } .fc-meta .cl-estado { padding: 0 10px; }
   .fc-meta > span { padding-inline: 10px; }
   .fc-actions { gap: 6px; flex: none; flex-wrap: nowrap; } .fc-actions .btn { height: 32px; font-size: 13px; padding-inline: 10px; }

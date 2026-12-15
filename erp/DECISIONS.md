@@ -62,3 +62,6 @@ Pedido do Luiz: o acesso da equipa passa a depender de cargos editáveis pelo Ad
 
 ## 2026-12-15: Equipa real só com Administrador e Administrativo
 Decisão do Luiz: a equipa real começa só com os cargos Administrador e Administrativo; o gabinete cria outros cargos e ajusta permissões depois, pelo painel. Gerir cargos e permissões continua exclusivo do Administrador. As contas antigas da `rd-erp-preview` ficam preservadas: a preview não é reativada e nenhuma conta é convertida ou ativada automaticamente. Quando a entrada de pessoas reais for autorizada, confirma-se a identidade e atribui-se um dos dois cargos, sem presumir quem será Administrador. O Worker recusa atribuir cargos antigos a contas novas ou a outras contas (`8bed2cb`).
+
+## 2026-12-15: Matriz inicial do Administrativo confirmada
+Decisão do Luiz: as permissões iniciais do Administrativo ficam como implementadas (`INICIAIS.administrativo` em `worker/permissoes.mjs`, tabela em `docs/RD-CARGOS-01/RELATORIO.md`), incluindo revelar credenciais, validar regras fiscais, avença e contas do portal. Ajustes futuros fazem-se pelo painel, pelo Administrador.

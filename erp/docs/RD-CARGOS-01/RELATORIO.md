@@ -1,6 +1,6 @@
 Estado: Por validar
 # RD-CARGOS-01: cargos e permissões editáveis
-Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, **não pronta para aprovação** enquanto as decisões 1 e 2 abaixo estiverem por tomar.
+Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, pronta para validação do PO; falta só conferir a disposição com o mockup (decisão 2). Não está aprovada.
 
 ## Resumo de 5 linhas
 - Os cargos substituem os perfis fixos: Administrador (sistema, imutável) e Administrativo, mais três cargos antigos que preservam o acesso das contas CC, TC e AU.
@@ -109,12 +109,12 @@ As listas do Administrativo e dos cargos antigos reproduzem o acesso que cada pe
 - Aplicado no Worker (`8bed2cb`, homologação `3ecbcb1f`): cargos antigos não se atribuem a contas novas nem a outras contas (422). Check 194/194, regressão remota 33/33, teste remoto de cargos 32/32.
 
 ## Decisões pendentes para o Luiz
-1. **Matriz inicial do Administrativo:** reproduz o AF anterior, incluindo revelar credenciais, validar regras fiscais, avença e contas do portal. As marcas do mockup eram ilustrativas; confirmar ou indicar o que retirar.
+1. ~~Matriz inicial do Administrativo~~: **confirmada pelo Luiz em 15/12** (DECISIONS.md).
 2. **Conferência com o mockup aprovado:** não estava visível nesta sessão; a interface segue a descrição do pedido. Confirmar a disposição.
 3. **Auditor e Auditoria (antiga D2):** o Auditor antigo continua sem `auditoria.consultar`.
 4. **Administrativo e o ecrã de cargos:** a API deixa o Administrativo ver cargos, mas o menu só mostra o S23 a quem gere.
 
 ## Bloqueadores e riscos restantes
-- Decisões 1 e 2 acima: a homologação **não está pronta para aprovação**.
+- Decisão 2 acima (conferência visual com o mockup). Sem pontos de segurança ou migração por resolver.
 - Módulo de leads (oculto no MVP) ainda decide pelo perfil antigo; volta a precisar de permissões se for reativado.
 - Validação fiscal por contabilista certificado continua por fazer (herdada do RC1).

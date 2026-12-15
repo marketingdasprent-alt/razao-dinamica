@@ -3,7 +3,7 @@ Estado: Confirmado
 Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `8bed2cb` (docs no commit seguinte)
 
 ## Objetivo atual
-Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Não pronto para aprovação: faltam confirmar a matriz do Administrativo e a conferência com o mockup. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
+Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Matriz do Administrativo confirmada pelo Luiz; falta conferir a tela com o mockup. Sem pendências de segurança ou migração; não aprovado pelo PO. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
@@ -15,12 +15,13 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-1. Decisões 1 a 4 em `docs/RD-CARGOS-01/RELATORIO.md` (matriz do Administrativo, mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
+1. Decisões 2 a 4 em `docs/RD-CARGOS-01/RELATORIO.md` (mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
 2. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 resolvida, D2 está na decisão 3 acima.
 3. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 4. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
+- 2026-12-15: matriz inicial do Administrativo confirmada (DECISIONS.md).
 - 2026-12-15: cargos editáveis como exceção ao congelamento (DECISIONS.md). Equipa real só com Administrador e Administrativo; cargos antigos ficam só com as contas que já os tinham.
 - Cada publicação leva `--tag` e `--message` com o commit, a partir de árvore limpa.
 

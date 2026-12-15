@@ -80,3 +80,6 @@ Pedido do Luiz: O meu trabalho deixa de empilhar cartões e passa a indicadores,
 
 ## 2026-12-15: O meu trabalho segue o modelo do Painel
 Pedido do Luiz, depois de não aprovar a fila única: O meu trabalho usa os blocos do Painel com conteúdo de operação (o que fazer hoje), sem dados de gestão. A fila completa fica em segundo nível. Commit `c4c2fd5`, homologação `316a6560`. Aguarda aprovação.
+
+## 2026-12-15: Palavra-passe do cofre por utilizador, ligada por omissão
+Decisão do Luiz: cada conta tem a opção "Exigir palavra-passe para consultar credenciais", alterada só por quem gere contas. Valor inicial ligado (1) para contas atuais e novas, para manter a reautenticação já existente (validade de 15 minutos, bloqueio após 5 falhas). Desligar dispensa só a palavra-passe; permissão, carteira, limite e auditoria mantêm-se. Salvaguarda de implementação: desligar pede a palavra-passe do Administrador. A pesquisa é auditada sem o termo, para não guardar uma senha colada por engano. Coberto por `tests/cofre-busca.test.mjs`. Reverter: ligar a opção em todas as contas.

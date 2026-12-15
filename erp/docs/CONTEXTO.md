@@ -1,12 +1,13 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `c4c2fd5` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `a7eb5d5` (docs no commit seguinte)
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 como um todo ainda aguarda aprovação (D5); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- RD-UX-04 (`bfe1069`, `c4c2fd5`): O meu trabalho é um dashboard de operação no modelo do Painel, com a fila completa em `?f=`; cronómetro global na barra do topo com painel flutuante (`cronoMontar`, `cronoSincronizar`, `aLadoTrabalho` em `backoffice/app.js`). Homologação atual `316a6560` (tag `ux04b-c4c2fd5`), check 196/196, regressão remota 33/33. Detalhe em `docs/RD-UX-04/README.md`.
+- RD-UX-05 (`a7eb5d5`): busca rápida de credenciais em O meu trabalho (`bcPainel` em `backoffice/app.js`, `procurar` em `worker/cofre.mjs`) e opção por conta `exigir_palavra_cofre` (migração 0020, ligada por omissão). Homologação atual `ef5fad6a` (tag `ux05-a7eb5d5`), check 205/205, remotos 24/24, 33/33, 32/32 e 12/12. Detalhe em `docs/RD-UX-05/README.md`.
+- RD-UX-04 (`bfe1069`, `c4c2fd5`): O meu trabalho é um dashboard de operação no modelo do Painel, com a fila completa em `?f=`; cronómetro global na barra do topo com painel flutuante (`cronoMontar`, `cronoSincronizar`, `aLadoTrabalho` em `backoffice/app.js`). Homologação anterior `316a6560` (tag `ux04b-c4c2fd5`), check 196/196, regressão remota 33/33. Detalhe em `docs/RD-UX-04/README.md`.
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
 - Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.
 - Divergência do AD corrigida: AD é Administrador em obrigações, tarefas e carteira.
@@ -16,12 +17,13 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-0. Validação do RD-UX-04 pelo Luiz na homologação.
+0. Validação do RD-UX-04 e do RD-UX-05 pelo Luiz na homologação.
 1. D5 do RD-QA-01: aprovação do RC1 pelo PO. D1 a D4 resolvidas.
 2. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
+- 2026-12-15: palavra-passe do cofre por utilizador, ligada por omissão (DECISIONS.md).
 - 2026-12-15: O meu trabalho simplificado e cronómetro só na barra do topo (DECISIONS.md).
 - 2026-12-15: D3 (ecrã fora do menu do cargo não abre por URL) e D4 ("Concluir sem anexo" auditado; validar exige documentos), `c7c2a75`, homologação `087d61cd` (DECISIONS.md, `docs/RD-QA-01/RELATORIO.md`).
 - 2026-12-15: Auditor (antigo) consulta a Auditoria (migração 0018); S23 continua só para quem gere (DECISIONS.md).
@@ -31,11 +33,12 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Cada publicação leva `--tag` e `--message` com o commit, a partir de árvore limpa.
 
 ## Armadilhas conhecidas
+- `scripts/ensaio-ux.mjs` descarta os campos extra dos erros (`reautenticar`), por isso o modal da palavra-passe não abre nesse ensaio; o Worker real devolve-os.
 - `migrations/0017_cargos.sql` é gerada a partir de `INICIAIS` em `worker/permissoes.mjs`; o teste `migração 0017` falha se divergirem. Mudar a matriz inicial exige nova migração, não editar a 0017.
 - Conta sem cargo não tem permissões (falha fechada). Sessões montadas à mão em testes precisam de `acessoDe` (ver `tests/obrigacoes-regras.test.mjs`).
 - `POST /api/utilizadores` exige `cargo`; o perfil antigo só é aceite por `criarUtilizador` (sementes e testes).
 - Leads (oculto) ainda decide pelo perfil antigo.
-- Marcadores Time Travel da D1 de homologação: antes da 0019 `0000001d-00000000-00005142-6a4d6068d8035a2ace9bce6877d53f6e`; antes da 0018 `0000001c-00000000-00005142-6552e8cd6dc2022f118ed2feca9dc463`; antes da 0017: `0000001a-00000000-00005142-61fe7084c4af7db694e6b63dc38257f2`.
+- Marcadores Time Travel da D1 de homologação: antes da 0020 `00000028-00000000-00005142-7cd667471e11b92891d6dd469b1c32d0`; antes da 0019 `0000001d-00000000-00005142-6a4d6068d8035a2ace9bce6877d53f6e`; antes da 0018 `0000001c-00000000-00005142-6552e8cd6dc2022f118ed2feca9dc463`; antes da 0017: `0000001a-00000000-00005142-61fe7084c4af7db694e6b63dc38257f2`.
 - Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git). O teste remoto de cargos deixou duas tarefas "QA cargos: ..." no primeiro cliente.
 - Fins de linha mistos (`app.js`, `styles.css`, vários `worker/*.mjs`): editar sem converter (o `sed -i` do Git Bash converte).
 - O Cloudflare devolve 403 (1010) ao User-Agent padrão do Python; os scripts de QA usam UA próprio.

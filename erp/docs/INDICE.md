@@ -18,3 +18,4 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md): QA de homologação de 15/12/2026, achados P0 a P3, correções, candidato RC1 e pendências. Capturas em `RD-QA-01/screenshots/`.
 - [RD-CARGOS-01/RELATORIO.md](RD-CARGOS-01/RELATORIO.md): cargos e permissões editáveis, matriz resultante, evidências, estratégia para contas antigas e decisões pendentes. Capturas em `RD-CARGOS-01/screenshots/`.
 - [RD-UX-04/README.md](RD-UX-04/README.md): O meu trabalho simplificado e cronómetro global na barra do topo. Capturas em `RD-UX-04/screenshots/`.
+- [RD-UX-05/README.md](RD-UX-05/README.md): busca rápida de credenciais e palavra-passe do cofre por utilizador. Capturas em `RD-UX-05/screenshots/`.

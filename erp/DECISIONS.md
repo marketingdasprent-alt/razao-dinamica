@@ -77,3 +77,6 @@ Decisões do PO sobre o RD-QA-01. D3: em modo real, um ecrã fora do menu do car
 
 ## 2026-12-15: O meu trabalho simplificado e cronómetro global
 Pedido do Luiz: O meu trabalho deixa de empilhar cartões e passa a indicadores, uma fila única e avisos ao lado. O cronómetro sai dos ecrãs e passa a um ícone junto do tema, com painel flutuante disponível em qualquer ecrã da equipa. Sai o bloco "Comece por aqui" do RD-UX-03, por repetir a fila. Commit `bfe1069`, homologação `cf3bba8d`. Detalhe em `docs/RD-UX-04/README.md`.
+
+## 2026-12-15: O meu trabalho segue o modelo do Painel
+Pedido do Luiz, depois de não aprovar a fila única: O meu trabalho usa os blocos do Painel com conteúdo de operação (o que fazer hoje), sem dados de gestão. A fila completa fica em segundo nível. Commit `c4c2fd5`, homologação `316a6560`. Aguarda aprovação.

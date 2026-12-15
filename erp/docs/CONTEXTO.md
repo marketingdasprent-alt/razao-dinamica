@@ -1,12 +1,12 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `bfe1069` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `c4c2fd5` (docs no commit seguinte)
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 como um todo ainda aguarda aprovação (D5); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- RD-UX-04 (`bfe1069`): O meu trabalho com fila única e avisos ao lado; cronómetro global na barra do topo com painel flutuante (`cronoMontar`, `cronoSincronizar`, `aLadoTrabalho` em `backoffice/app.js`). Homologação atual `cf3bba8d` (tag `ux04-bfe1069`), check 196/196, regressão remota 33/33. Detalhe em `docs/RD-UX-04/README.md`.
+- RD-UX-04 (`bfe1069`, `c4c2fd5`): O meu trabalho é um dashboard de operação no modelo do Painel, com a fila completa em `?f=`; cronómetro global na barra do topo com painel flutuante (`cronoMontar`, `cronoSincronizar`, `aLadoTrabalho` em `backoffice/app.js`). Homologação atual `316a6560` (tag `ux04b-c4c2fd5`), check 196/196, regressão remota 33/33. Detalhe em `docs/RD-UX-04/README.md`.
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
 - Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.
 - Divergência do AD corrigida: AD é Administrador em obrigações, tarefas e carteira.

@@ -65,14 +65,14 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 
 | # | Módulo | Estado | Entregas integradas | Pendente | Bloqueio |
 |---|---|---|---|---|---|
-| 1 | Painel operacional | Em testes | A e D integrados | Validar pendências e estados no navegador | Nenhum identificado |
-| 2 | Carteira e ficha | Em testes | B e D integrados | Contas do portal e jornada na ficha | Interface de contas por concluir |
-| 3 | Obrigações fiscais | Em testes | A integrado | Validar ligações e regras | Validação fiscal pelo CC |
-| 4 | Tarefas e horas | Em testes | A integrado | Jornada e totais na ficha | Nenhum identificado |
-| 5 | Documentação | Em testes | B e C2 integrados; adaptador Supabase local | Validar armazenamento privado e percurso completo | Validar eliminação no fornecedor real |
-| 6 | Cofre de acessos | Em testes | C1 integrado | Validar jornada e chave isolada | Validar jornada remota e revisão fiscal |
-| 7 | Comunicação | Em testes | B integrado | Validar jornada na ficha | Nenhum identificado |
-| 8 | Portal do cliente | Em testes | C2 integrado e receção partilhada com B | Gestão de contas, reposição, navegador e dados sintéticos | Validação completa no navegador por concluir |
+| 1 | Painel operacional | Validado em QA (RD-QA-01), aguarda PO | A e D integrados; RC1 corrige A-3 e D-1 | Atrasos reais sem dados sintéticos para os mostrar | Nenhum |
+| 2 | Carteira e ficha | Validado em QA (RD-QA-01), aguarda PO | B, C2 e D integrados; RC1 corrige B-1 e D-2 | P3 abertos D-8, D-12 | Nenhum |
+| 3 | Obrigações fiscais | Bloqueado para dados reais; QA técnico aprovado | A integrado; RC1 corrige A-1, A-6, C1-7 | Decisão D1 (AD) | Validação fiscal pelo CC não feita |
+| 4 | Tarefas e horas | Validado em QA (RD-QA-01), aguarda PO | A integrado; RC1 corrige A-2, A-4, A-7b, D-5 | A-7a (auditoria duplicada) | Nenhum |
+| 5 | Documentação | Em testes | B e C2 integrados; upload e download reais no Supabase íntegros; RC1 corrige B-2, B-7, D-3 | Exclusão pelo painel do fornecedor e B-6 | Login do Luiz no painel Supabase |
+| 6 | Cofre de acessos | Validado em QA (RD-QA-01), aguarda PO | C1 integrado; reautenticação de 15 min verificada no remoto; RC1 corrige C1-1, C1-4, D-4 | Revelar pela interface não percorrido | Nenhum |
+| 7 | Comunicação | Validado em QA (RD-QA-01), aguarda PO | B integrado; jornada da ficha validada pela API | D-7 (acessibilidade dos erros) | Nenhum |
+| 8 | Portal do cliente | Validado em QA (RD-QA-01), aguarda PO | C2 integrado; ciclo de vida e isolamento validados no remoto; RC1 corrige C2-1 a C2-3 | Reativação de conta (fora do âmbito), C1-5 | Nenhum |
 
-Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar.
+Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar. Atualização de 2026-12-15: RD-QA-01 concluído sobre a homologação; candidato RC1 `3234801` (versão `2fd4fcff`). Evidências em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

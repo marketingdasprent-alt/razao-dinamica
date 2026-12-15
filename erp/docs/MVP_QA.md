@@ -39,26 +39,28 @@ Levantamento do Agente D em 2026-12-14 no ensaio local (`node scripts/ensaio-ux.
 
 | # | Passo | Estado |
 |---|---|---|
-| 1 | Login da equipa | Por testar |
-| 2 | Painel abre com dados reais | Por testar |
-| 3 | Abrir uma obrigação do mês | Por testar |
-| 4 | Abrir a ficha do cliente | Por testar |
-| 5 | Criar tarefa para o cliente | Por testar |
-| 6 | Iniciar cronómetro na tarefa | Por testar |
-| 7 | Marcar documentação em falta | Por testar |
-| 8 | Criar pedido de documentos | Por testar |
-| 9 | Registar comunicação com o cliente | Por testar |
-| 10 | Cliente entra no portal | Por testar |
-| 11 | Cliente consulta o pedido | Por testar |
-| 12 | Cliente entrega o documento | Por testar |
-| 13 | Contabilista valida a entrega | Por testar |
-| 14 | Pendência atualizada no painel | Por testar |
-| 15 | Consultar credencial no cofre | Por testar |
-| 16 | Executar a obrigação | Por testar |
-| 17 | Registar comprovativo | Por testar |
-| 18 | Finalizar a sessão de tempo | Por testar |
-| 19 | Concluir tarefa e obrigação | Por testar |
-| 20 | Painel e ficha refletem estados e horas | Por testar |
+| 1 | Login da equipa | Validado no remoto: 6 perfis da equipa (C1, Maestro) |
+| 2 | Painel abre com dados reais | Validado no remoto: contagens = listas (A); leitura dos cartões corrigida no RC1 (D-1) |
+| 3 | Abrir uma obrigação do mês | Validado no remoto: mapa, detalhe e id inexistente (A, D) |
+| 4 | Abrir a ficha do cliente | Validado no remoto: abas e dados (B, D); rolagem a 1280 corrigida (D-2) |
+| 5 | Criar tarefa para o cliente | Validado pela API remota (A); gravação pela interface não feita |
+| 6 | Iniciar cronómetro na tarefa | Validado pela API remota (A) |
+| 7 | Marcar documentação em falta | Coberto em `tests/jornada.test.mjs`; não percorrido no remoto |
+| 8 | Criar pedido de documentos | Validado pela API remota, ligado à obrigação (B) |
+| 9 | Registar comunicação com o cliente | Validado pela API remota (B) |
+| 10 | Cliente entra no portal | Validado no remoto: portal-qa e portal2 (C2, D) |
+| 11 | Cliente consulta o pedido | Validado no remoto com isolamento (C2, C1) |
+| 12 | Cliente entrega o documento | Validado no remoto: bytes iguais pela equipa (C2) |
+| 13 | Contabilista valida a entrega | Validado pela API remota com perfil AF (B); CC coberto em teste local |
+| 14 | Pendência atualizada no painel | Validado nos dados (A) e no ecrã (D) |
+| 15 | Consultar credencial no cofre | Validado no remoto: reautenticação e revelação auditada (C1) |
+| 16 | Executar a obrigação | Validado pela API remota (A) |
+| 17 | Registar comprovativo | Validado; nova submissão passa a exigir comprovativo (A-1) |
+| 18 | Finalizar a sessão de tempo | Validado no remoto, sem duplicar horas (A) |
+| 19 | Concluir tarefa e obrigação | Validado pela API remota (A) |
+| 20 | Painel e ficha refletem estados e horas | Validado: totais de horas (A); ecrãs (D) |
+
+Estado em 2026-12-15 após RD-QA-01 (homologação `42906d1a` e candidato `2fd4fcff`); detalhe em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
 
 Cobertura automática ao nível da API: `tests/jornada.test.mjs` cobre a jornada completa com armazenamento em memória. Os passos acima continuam por validar no ambiente remoto e no navegador.
 

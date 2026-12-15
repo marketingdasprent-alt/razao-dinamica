@@ -1282,6 +1282,67 @@
       { h: '<span class="sr-only">Ações</span>', f: (o) => btn('Versões', { cls: 'btn-sm', action: 'rule-versions', attrs: `data-id="${o.id}"` }) }
     ], R.OBLIGATIONS, { sticky: true, label: 'Regras do motor' })}</div>`);
 
+  /* ---------- Regras fiscais: confirmação única dos prazos ---------- */
+  const regrasPorValidar = () => (regrasFiscais || []).filter((r) => r.confirmado && r.estado !== 'validada');
+  function avisoRegras() {
+    const n = app.real ? regrasPorValidar().length : 0; if (!n) return '';
+    return `<div class="alert a-warn mb-2">${ic('i-alert')}<p>${n === 1 ? '1 regra fiscal por validar: o gabinete ainda não confirmou esse prazo.' : n + ' regras fiscais por validar: o gabinete ainda não confirmou esses prazos.'} <a href="#/regras-fiscais">Ver regras fiscais</a></p></div>`;
+  }
+  S['regras-fiscais'] = () => {
+    if (!app.real) return S.motor();
+    const titulo = 'Regras fiscais';
+    if (!regrasFiscais) return page(titulo, '', '', `<div class="panel">${stateBox('error', { title: 'Não foi possível carregar as regras', text: 'O servidor não respondeu. Tente novamente.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-dados' }) })}</div>`);
+    const pode = UI.validaRegras(app.perm);
+    const porValidar = regrasPorValidar(), validadas = regrasFiscais.filter((r) => r.estado === 'validada'), semData = regrasFiscais.filter((r) => !r.confirmado);
+    const linha = (r) => {
+      const sel = pode && r.confirmado && r.estado !== 'validada';
+      const texto = `<span class="rf-nome">${esc(r.nome)}</span><span class="muted">${esc(r.aplica[0].toUpperCase() + r.aplica.slice(1))}</span>`;
+      return `<li class="rf-row">${sel ? `<label class="rf-id check"><input type="checkbox" data-regra="${esc(r.id)}"><span>${texto}</span></label>` : `<span class="rf-id"><span>${texto}</span></span>`}
+        <span class="rf-prazo"><b>${esc(UI.prazoRegra(r, OB(r.id)?.meses))}</b>${r.duvida && r.estado !== 'validada' ? `<span class="rf-duvida">${ic('i-alert', 'i-sm')}${esc(r.duvida)}</span>` : ''}</span>
+        <span class="rf-fonte muted">${r.estado === 'validada' ? `Validada por ${esc(r.validadoPor)} em ${fmtD(new Date(r.validadoEm))}${r.nota ? '. ' + esc(r.nota) : ''}` : esc(r.fonte)}</span></li>`;
+    };
+    const grupo = (t, sub, l, acao) => l.length ? `<section class="card rf-grupo"><div class="rf-cab"><div><h2>${esc(t)} (${l.length})</h2><p class="muted">${esc(sub)}</p></div>${acao || ''}</div><ul class="rf-lista">${l.map(linha).join('')}</ul></section>` : '';
+    return page(titulo, 'Prazos que o ERP usa para criar a agenda. Confirme cada um uma vez, com o contabilista certificado.', '',
+      (porValidar.length ? '' : `<div class="alert a-success mb-2">${ic('i-check')}<p>Todas as regras em uso estão validadas.</p></div>`) +
+      `<div class="alert a-info mb-2">${ic('i-info')}<p>Fins de semana e feriados nacionais são ajustados automaticamente para o dia útil seguinte. Se um prazo estiver errado, não o valide: peça a correção da regra.</p></div>` +
+      grupo('Por validar', pode ? 'Já criam prazos na agenda. Selecione as que o contabilista confirmou.' : 'Já criam prazos na agenda. Só o administrador e o administrativo validam.', porValidar,
+        pode ? btn('Validar selecionadas', { cls: 'btn-primary', icon: 'i-check', action: 'regras-validar', attrs: 'disabled' }) : '') +
+      grupo('Sem data confirmada', 'Não criam prazos na agenda. Controle estas obrigações fora do ERP.', semData) +
+      grupo('Validadas', 'Só voltam a pedir confirmação se a regra mudar.', validadas));
+  };
+  const regrasMarcadas = () => $$('[data-regra]:checked').map((c) => c.dataset.regra);
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-regra]')) return;
+    const b = $('[data-action="regras-validar"]'); if (b) b.disabled = !regrasMarcadas().length;
+  });
+  function abrirValidacaoRegras() {
+    const ids = regrasMarcadas(); if (!ids.length) return;
+    const escolhidas = regrasFiscais.filter((r) => ids.includes(r.id));
+    openLayer('modal', 'Validar regras fiscais', `<form id="regras-form" data-regras-form="${esc(ids.join(','))}"><p>Confirma que estes prazos estão certos?</p>
+      <ul class="rf-conf">${escolhidas.map((r) => `<li><b>${esc(r.nome)}</b><br>${esc(UI.prazoRegra(r, OB(r.id)?.meses))}</li>`).join('')}</ul>
+      <div class="field"><label for="rf-nota">Quem confirmou (opcional)</label><input class="input" id="rf-nota" name="nota" maxlength="300" autocomplete="off" aria-describedby="rf-ajuda"><span class="sub" id="rf-ajuda">Por exemplo, o nome do contabilista certificado.</span></div>
+      <p class="muted">Fica registado com o seu nome e a data. Não se pode anular.</p><p role="alert" data-regras-erro></p></form>`,
+      `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="regras-form">Validar</button>`);
+  }
+  document.addEventListener('submit', async (e) => {
+    const form = e.target; if (!form.matches('[data-regras-form]')) return;
+    e.preventDefault();
+    const botao = $('[form="regras-form"]'); if (!botao || botao.disabled) return;
+    botao.disabled = true; const ids = form.dataset.regrasForm.split(','); const nota = form.elements.nota.value;
+    try {
+      for (const id of ids) {
+        const nova = await pedir('obrigacoes/regras/validar', { id, nota });
+        regrasFiscais = regrasFiscais.map((r) => (r.id === id ? nova : r));
+      }
+      render(); toast(ids.length === 1 ? 'Regra validada.' : ids.length + ' regras validadas.');
+    } catch (x) {
+      // O que já ficou validado sai da lista; repetir só tenta as que faltam.
+      const faltam = ids.filter((id) => regrasFiscais.find((r) => r.id === id)?.estado !== 'validada');
+      form.dataset.regrasForm = faltam.join(',');
+      $('[data-regras-erro]', form).textContent = (x.status ? x.message : 'Servidor indisponível.') + ` Falta validar: ${faltam.length}.`; botao.disabled = false;
+    }
+  });
+
   /* ---------- Calendário fiscal (S11) ---------- */
   S['s10-calendario-fiscal'] = () => {
     const y = R.TODAY.getFullYear(), m = R.TODAY.getMonth(); const first = new Date(y, m, 1); const start = (first.getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
@@ -1303,7 +1364,7 @@
     const tail = (7 - ((start + days) % 7)) % 7; for (let i = 0; i < tail; i++) cells += '<div class="day off" aria-hidden="true"></div>';
     const vazioCal = app.real && !carteiraVisivel().length ? `<div class="alert a-info mt-2">${ic('i-info')}<p>${semClientesTexto()}</p></div>` : '';
     return page('Agenda fiscal', `${MONTHS[m]} de ${y}. Prazos legais agregados por obrigação, com o número de clientes da carteira.`, app.real ? '' : `${btn('Exportar iCal', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação iCal simulada."' })}`,
-      vazioCal +
+      vazioCal + avisoRegras() +
       `<div class="toolbar"><span class="chip"><span style="width:10px;height:10px;background:var(--petrol-700);display:inline-block;border-radius:2px"></span> Declaração</span><span class="chip"><span style="width:10px;height:10px;background:var(--rd-gold-700);display:inline-block;border-radius:2px"></span> Pagamento</span><span class="muted" style="font-size:12px">${app.real ? 'Prazos ajustados a fins de semana e feriados nacionais.' : 'Sem ajuste de fins de semana e feriados neste protótipo.'}</span></div><div class="cal">${cells}</div>`);
   };
 
@@ -2217,6 +2278,7 @@
       case 'team-tab': teamTab = a.dataset.tab; render(); { const t = $(`[data-tab="${teamTab}"]`); if (t) t.focus(); } break;
       case 'new-task': abrirNovaTarefa(a.dataset.id); break;
       case 'mudar-tarefa': mudarTarefa(a); break;
+      case 'regras-validar': abrirValidacaoRegras(); break;
       case 'recarregar-dados': falhados.clear(); Promise.all(refPeriodos().map(([y, m]) => carregarPeriodo(y, m))).then(render, () => { render(); toast('Continua sem ligação ao servidor.', { error: true }); }); break;
       case 'crono': if (cronoUi.aberto && !cronoPainel().hidden) cronoFechar(); else cronoAbrir(true); break;
       case 'crono-min': cronoUi.min = !cronoUi.min; cronoGuardarUi(); cronoMontar(); $('.crono-min')?.focus(); break;
@@ -2570,13 +2632,14 @@
   // Modo real (Worker + D1): o servidor responde a /api/auth/eu. No servidor local antigo dá 404 e mantém-se o protótipo.
   // Obrigações reais: o servidor gera o mês quando é pedido; getMonth é síncrono, por isso lê a cache e carrega o que falta.
   const periodos = new Map(), aCarregar = new Set(), falhados = new Set();
+  let regrasFiscais = null; // vêm com cada período
   const chavePer = (y, m) => y + '-' + m;
   const dia = (iso) => { const [a, b, c] = iso.split('-').map(Number); return new Date(a, b - 1, c); };
   async function carregarPeriodo(y, m) {
     const k = chavePer(y, m); aCarregar.add(k);
     try {
       const d = await pedir('periodo?y=' + y + '&m=' + m);
-      periodos.set(k, d); falhados.delete(k);
+      periodos.set(k, d); falhados.delete(k); regrasFiscais = d.regras || regrasFiscais;
       fluxo.eventos = fluxo.eventos.filter((e) => !(e.y === y && e.m === m)).concat(d.eventos);
     } catch (e) { falhados.add(k); throw e; } finally { aCarregar.delete(k); }
   }

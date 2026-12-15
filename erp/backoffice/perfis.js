@@ -31,6 +31,7 @@
     's24-relatorios': ['Relatórios', 'i-report', ALL],
     's25-auditoria': ['Auditoria', 'i-audit', ADMIN],
     's26-integracoes': ['Integrações', 'i-plug', GESTAO],
+    'regras-fiscais': ['Regras fiscais', 'i-check-sq', ALL],
     's27-configuracoes': ['Configurações', 'i-gear', ALL]
   };
   // Ecrãs que, ligados ao servidor, ainda não têm dados reais: mostram indisponibilidade em vez de zeros ou exemplos.
@@ -47,7 +48,7 @@
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
       { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's20-rentabilidade'] },
-      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
+      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 'regras-fiscais', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
     ],
     // Administrador: painel de risco como entrada, operação e gestão.
     AD: [
@@ -55,7 +56,7 @@
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
       { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's19-registo-horas', 's20-rentabilidade'] },
-      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
+      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 'regras-fiscais', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
     ]
   };
 
@@ -122,6 +123,18 @@
   // Meses de referência com prazos no mês de hoje: do próprio mês (IRC, IES) até três antes (IVA de junho vence em setembro).
   const periodosComPrazos = (hoje) => [3, 2, 1, 0].map((n) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - n, 1); return [d.getFullYear(), d.getMonth()]; });
 
+  // Igual a VALIDADORES em worker/obrigacoes.mjs; os outros perfis só consultam.
+  const validaRegras = (perm) => !!perm?.has('obrigacoes.regras');
+  // Prazo de uma regra por extenso. meses: mês fixo (0-11) das obrigações anuais.
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function prazoRegra(r, meses) {
+    if (!r.confirmado) return 'Sem data confirmada';
+    const [mais, dia] = r.prazo;
+    if (meses) return dia + ' de ' + meses.map((m) => MESES[m]).join(' e ');
+    const base = (dia ? 'Dia ' + dia + ' do ' : 'Último dia do ') + (mais === 1 ? 'mês seguinte' : mais + '.º mês seguinte');
+    return base + (r.agosto ? '. Se cair em agosto: ' + r.agosto[1] + ' de ' + MESES[r.agosto[0]] : '');
+  }
+
   // Até n itens alternando entre grupos já ordenados (um tipo de urgência não esconde os outros).
   function intercalar(grupos, n) {
     const g = grupos.map((x) => x.slice()); const out = [];
@@ -129,7 +142,7 @@
     return out;
   }
 
-  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, FUSO: 'Europe/Lisbon' };
+  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

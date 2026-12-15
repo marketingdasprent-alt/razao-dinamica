@@ -85,14 +85,17 @@ export async function gerarPeriodo(db, y, m) {
   return novas.length;
 }
 
+// O que o contabilista deve conferir em cada prazo (docs/OBRIGACOES-REGRAS.md). Fora da versão: mudar o texto não invalida a aprovação.
+const MES_PPC = 'Conferir o mês no CIRC, artigo 104.º.';
+const DUVIDAS = { pc1: MES_PPC, pc2: MES_PPC, pc3: MES_PPC, ies: 'Conferir o mês: não ficou legível na fonte.', m30: 'Conferir o último dia do 2.º mês seguinte.', ivap: 'Conferir o prazo de agosto (25 de setembro).' };
 // Estado das regras: "validada" só com aprovação registada para a versão atual da regra; caso contrário "por validar".
 export async function estadoRegras(db) {
-  const { results } = await db.prepare('SELECT v.regra, v.versao, v.validado_em, u.nome FROM obrigacoes_regras_validacao v JOIN utilizadores u ON u.id = v.validado_por').all();
+  const { results } = await db.prepare('SELECT v.regra, v.versao, v.validado_em, v.nota, u.nome FROM obrigacoes_regras_validacao v JOIN utilizadores u ON u.id = v.validado_por').all();
   const ap = new Map(results.map((r) => [r.regra + '\u0000' + r.versao, r]));
   return OBRIGACOES.map((r) => {
     const v = r.confirmado ? ap.get(r.id + '\u0000' + versaoRegra(r)) : null;
-    return { id: r.id, nome: r.nome, prazo: r.due, aplica: r.aplicaDesc, fonte: r.fonte, confirmado: r.confirmado, estado: v ? 'validada' : 'por validar',
-      validadoPor: v ? v.nome : null, validadoEm: v ? new Date(v.validado_em).toISOString() : null };
+    return { id: r.id, nome: r.nome, prazo: r.due, agosto: r.agosto || null, duvida: DUVIDAS[r.id] || '', aplica: r.aplicaDesc, fonte: r.fonte, confirmado: r.confirmado, estado: v ? 'validada' : 'por validar',
+      validadoPor: v ? v.nome : null, validadoEm: v ? new Date(v.validado_em).toISOString() : null, nota: v ? v.nota : '' };
   });
 }
 

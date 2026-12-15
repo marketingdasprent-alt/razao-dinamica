@@ -86,3 +86,6 @@ Decisão do Luiz: cada conta tem a opção "Exigir palavra-passe para consultar 
 
 ## 2026-12-15: Cinco decisões da RD-UX-06
 Decisões do Luiz: código do mapa "EA" em vez de "AT"; no portal, documentos em falta sem pedido pedem contacto com o gabinete e prazos passados aparecem como "Prazo ultrapassado"; criar tarefa mantém o ecrã de origem; filtros imediatos no cofre (auditoria mantém o botão); Carteira e ficha sem ícone no cabeçalho. Consequência: o portal passa a depender de a equipa manter os estados em dia, porque uma obrigação entregue mas não atualizada aparece ao cliente como atrasada. Commit `efb814a`. Detalhe em `docs/RD-UX-06/README.md`.
+
+## 2026-12-15: horas por cliente e tarefa, regras de teste e RGPD
+Decisões do Luiz: (1) resumo mensal de horas por cliente e por tarefa, com CSV; (2) tarefas concluídas aceitam tempo; (3) as 15 regras fiscais com fonte ficam validadas só como teste na homologação, com a validação real a seguir, antes de produção; (4) minutas do RGPD aprovadas, com campos do gabinete por preencher; (5) RC1 ainda não aprovado. O tempo por obrigação continua a passar por uma tarefa ligada a ela.

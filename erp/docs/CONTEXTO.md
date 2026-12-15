@@ -6,6 +6,7 @@ Atualizado: 2026-12-15 · branch `mvp/integracao` em `C:/dev/razao-dinamica` · 
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 **não aprovado** pelo Luiz em 15/12 (D5): pediu ajustes de UI/UX e conferência de todos os fluxos, só em computador (telemóvel suspenso até ordem dele); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
+- Horas: vista Resumo do mês por cliente e por tarefa, com CSV, e tempo em tarefas concluídas pelo formulário do Registo de horas. Check 227/227, visto em 1280 e 375 px no ensaio local. **Ainda não publicado**; a homologação continua em `e3104e70`.
 - Decisões da RD-UX-06 (`efb814a`): as 5 foram tomadas pelo Luiz e aplicadas. Check 226/226, sem migrações. Homologação atual `e3104e70` (tag `ux06d-efb814a`); regressões remotas 33/33, 24/24, 32/32 e 12/12. Detalhe em `docs/RD-UX-06/README.md`.
 - Junção (`efc8232`): a RD-UX-08, que estava no clone `Documents/ChatGPT/RAZAODINAMICA/projeto`, recebeu o trabalho feito no mesmo dia em `C:/dev/razao-dinamica` (`mvp/integracao`, `07812fa`). Homologação anterior `3a5bf9f8` (tag `juncao-efc8232`), sem migrações novas. Check 225/225; regressões remotas RC1 33/33, cofre 24/24, cargos 32/32, D3/D4 12/12. Entrou:
   - `a83a3fe`: agenda, painel e O meu trabalho mostram todos os prazos do mês (`periodosComPrazos` em `perfis.js`).
@@ -13,7 +14,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
   - `f82aff7`: acesso revogado não mostra a senha no cofre e a tentativa fica auditada.
   - `9a57eca`: página Regras fiscais (`#/regras-fiscais`), para confirmar cada prazo uma vez; valida quem tiver a permissão `obrigacoes.regras` no cargo.
   - `efc8232`: Regras fiscais segue os ecrãs fixos e a paginação por grupos do cofre (`pgAplicar` em `app.js`); teste de jornada integrada.
-  - Na homologação há 18 regras: 15 por validar, 3 sem data confirmada, 0 validadas.
+  - Na homologação há 18 regras: 15 validadas em 15/12 **só como teste** (nota em cada uma), 3 sem data confirmada. A tabela é imutável: para registar ali a validação real da mesma versão é preciso uma base nova ou repor a D1 no ponto anterior (`wrangler d1 time-travel`, marcador `0000003f-00000000-00005142-e78e72f7b9de9b8b05cf858a34525f92`, prazo limitado; apaga o que foi gravado depois).
 - RD-UX-08 (`d222080`, `a62d14e`): listas em páginas ajustadas à altura (`paginarListas` em `app.js`) e ficha do cliente sem rolagem, a partir de 1180 px. Homologação anterior `cc0394d7` (tag `ux08-a62d14e`), check 205/205, regressões remotas ok. O Luiz confirmou as páginas em 2026-12-15 e pediu que a pesquisa procure em todas e abra na primeira. Detalhe em `docs/RD-UX-08/README.md`.
 - RD-UX-07 (`0597ec1`): ecrãs estáticos a partir de 1180 px; só as listas rolam, dentro do quadro (bloco RD-UX-07 no fim de `backoffice/styles.css`, por `data-ecra` no `<main>`; `posicoesListas` em `app.js` mantém a posição ao repintar). Homologação `6dd38dfa` (substituída). Aprovado pelo Luiz em 2026-12-15, com pedido de ajustes tratado no RD-UX-08. Detalhe em `docs/RD-UX-07/README.md`.
 - RD-UX-06 (`e7a1583`): conferência dos fluxos por perfil e correção dos defeitos claros. Homologação anterior `f0e4be5c` (tag `ux06-e7a1583`), check 205/205, regressões remotas 33/33, 32/32, 12/12 e 24/24. Detalhe e decisões pendentes em `docs/RD-UX-06/README.md`.
@@ -31,7 +32,10 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 0. RD-UX-04 (dashboard O meu trabalho) e RD-UX-05 (busca de credenciais) aprovados pelo Luiz em 15/12.
 1. D5 do RD-QA-01: RC1 não aprovado em 15/12. As 5 decisões da RD-UX-06 estão aplicadas e publicadas; falta a nova validação do PO.
 2. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
-3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
+3. Validação fiscal das regras por contabilista certificado: não feita (a da homologação é de teste); obrigatória antes de produção.
+4. Plano do Luiz (15/12): testar na homologação com dados reais e depois subir para produção. Antes de carregar dados reais: base limpa, proteção de acesso e campos do RGPD preenchidos.
+5. RGPD: minutas aprovadas pelo Luiz em 15/12; faltam os campos "A PREENCHER PELO GABINETE" (`docs/legal/`).
+6. Conta, domínio e local da chave do cofre: o Luiz diz já ter; por indicar. A chave nunca vai por chat.
 
 ## Decisões recentes
 - 2026-12-15: palavra-passe do cofre por utilizador, ligada por omissão (DECISIONS.md).

@@ -21,7 +21,7 @@ Estados: Implementado (código e testes no repositório), Em correção (trabalh
 | Backups e restauro testados | Em correção | `scripts/backup-d1.mjs --cifrar` e `--decifrar` testados só com dados sintéticos (`tests/chaves-backup.test.mjs`). Restauro na produção por fazer e registar (B08). |
 | Infraestrutura | Em correção | Cabeçalhos de segurança em todas as respostas (`worker/index.mjs`); `observability` ligado em `wrangler.preview.jsonc`; logs sem segredos (`registarErro`, teste "logs"). Falta deploy de produção, domínio e alertas. |
 | Migrations | Em correção | Produção só até 0006 (`docs/PRODUCAO.md`); 0008 a 0016 por aplicar. 0015 (C1): `sessoes.reautenticada_ate`, `sessoes.ultimo_uso`, tabela `login_falhas_ip`. |
-| RGPD | Bloqueado | `docs/RGPD.md` e `docs/legal/` em "Por validar"; precisam do responsável e do jurista. |
+| RGPD | Bloqueado | Minutas aprovadas pelo PO em 2026-12-15; faltam os campos do gabinete em `docs/legal/` e a revisão do jurista. |
 | Regras fiscais | Bloqueado | D07: regras só entram depois de validadas por um CC. |
 | Testes | Implementado | `npm run check` (typecheck, `node --test`, build). Resultado no relatório da sprint. |
 | Homologação | Bloqueado | Não existe ambiente de homologação separado (ver B08). |

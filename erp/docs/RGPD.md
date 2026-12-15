@@ -2,6 +2,8 @@ Estado: Por validar (índice; as minutas estão em `docs/legal/`, para aprovaç�
 
 # Tratamento de dados pessoais no ERP
 
+Aprovação: o Luiz (PO) aprovou as minutas em 2026-12-15. Continuam "Proposto" até o gabinete preencher os campos "A PREENCHER PELO GABINETE"; não houve revisão por jurista.
+
 Resumo: lista o que o ERP guarda e as perguntas que o gabinete tem de responder antes de usar dados reais. Não é parecer jurídico.
 
 ## O que é guardado [Facto verificado, pelo esquema da base]

@@ -68,3 +68,6 @@ Decisão do Luiz: as permissões iniciais do Administrativo ficam como implement
 
 ## 2026-12-15: Tela Cargos e permissões aprovada
 O Luiz conferiu a tela com o mockup aprovado e aprovou-a (homologação `3ecbcb1f`, commit `8bed2cb`). A aprovação cobre os cargos e permissões; a aprovação do RC1 (D5 do RD-QA-01) continua pendente.
+
+## 2026-12-15: Auditor consulta o registo de ações; S23 fica só para quem gere
+Decisões do Luiz sobre as opções 3 e 4 do RD-CARGOS-01: (3) sim, o cargo Auditor (antigo) passa a consultar o registo de ações, pela migração `0018_auditor_auditoria.sql`, auditada como `cargo.permissoes_alteradas` (`4b46649`); (4) não, o Administrativo continua sem o ecrã Cargos e permissões no menu. Resolve a D2 do RD-QA-01.

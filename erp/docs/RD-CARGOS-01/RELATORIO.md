@@ -70,7 +70,7 @@ Só aparecem ações que a API suporta. A coluna Eliminar da interface fica "Nã
 | Equipa e cargos | Consultar | Ver a equipa e os cargos (`equipa.consultar`) | Sim | Sim | Não | Não | Não |
 | Equipa e cargos | Específica | Gerir contas da equipa (`equipa.gerir`), só Administrador | Sim | Não | Não | Não | Não |
 | Equipa e cargos | Específica | Criar cargos e editar permissões (`cargos.gerir`), só Administrador | Sim | Não | Não | Não | Não |
-| Auditoria | Consultar | Consultar o registo de ações (`auditoria.consultar`) | Sim | Não | Não | Não | Não |
+| Auditoria | Consultar | Consultar o registo de ações (`auditoria.consultar`) | Sim | Não | Não | Não | Sim (0018) |
 | Todas | | Clientes visíveis | Todos | Todos | Só a carteira | Só a carteira | Todos |
 
 As listas do Administrativo e dos cargos antigos reproduzem o acesso que cada perfil tinha antes (teste B05 em `tests/seguranca.test.mjs` continua a passar). Mudança efetiva: o AD (Administrador) ganha obrigações, tarefas, validação de regras e lugar de responsável. Os lugares de responsável mantêm-se: contabilista antigo só como contabilista, técnico antigo só como técnico, Administrador e Administrativo em ambos; cargos novos com `obrigacoes.editar` em ambos.
@@ -111,10 +111,11 @@ As listas do Administrativo e dos cargos antigos reproduzem o acesso que cada pe
 ## Decisões pendentes para o Luiz
 1. ~~Matriz inicial do Administrativo~~: **confirmada pelo Luiz em 15/12** (DECISIONS.md).
 2. ~~Conferência com o mockup aprovado~~: **feita pelo Luiz em 15/12; tela aprovada.** Nota original: não estava visível nesta sessão; a interface segue a descrição do pedido. Confirmar a disposição.
-3. **Auditor e Auditoria (antiga D2):** o Auditor antigo continua sem `auditoria.consultar`.
-4. **Administrativo e o ecrã de cargos:** a API deixa o Administrativo ver cargos, mas o menu só mostra o S23 a quem gere.
+3. ~~Auditor e Auditoria (antiga D2)~~: **sim, decidido em 15/12.** Migração `0018` acrescenta `auditoria.consultar` ao Auditor (antigo), auditada; `4b46649`, homologação `d7a532f6`.
+4. ~~Administrativo e o ecrã de cargos~~: **não, decidido em 15/12; fica como está.** Nota original: a API deixa o Administrativo ver cargos, mas o menu só mostra o S23 a quem gere.
 
 ## Bloqueadores e riscos restantes
-- Nenhum para os cargos. Decisões 3 e 4 são opcionais e não bloqueiam.
+- Nenhum para os cargos; todas as decisões tomadas.
+- Evidência da 0018: check 194/194; homologação `d7a532f6` (tag `cargos-4b46649`), marcador Time Travel antes da 0018 `0000001c-00000000-00005142-6552e8cd6dc2022f118ed2feca9dc463`; regressão remota 33/33 (expectativa do Auditor na Auditoria passou de 403 a 200); teste remoto de cargos 32/32; assets servidos iguais ao commit.
 - Módulo de leads (oculto no MVP) ainda decide pelo perfil antigo; volta a precisar de permissões se for reativado.
 - Validação fiscal por contabilista certificado continua por fazer (herdada do RC1).

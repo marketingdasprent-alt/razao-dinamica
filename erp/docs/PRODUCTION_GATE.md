@@ -34,7 +34,8 @@ O acesso é decidido pelo cargo, lido a cada pedido. Matriz completa dos cargos 
 |---|---|---|---|---|---|
 | Gerir contas e cargos | Sim, exclusivo | Não | Não | Não | Não |
 | Ver equipa e cargos | Sim | Sim (API) | Não | Não | Não |
-| Registo de ações e registo do cofre | Sim | Não (atribuível) | Não | Não | Não |
+| Registo de ações | Sim | Não (atribuível) | Não | Não | Sim (0018) |
+| Registo do cofre | Sim | Não (atribuível) | Não | Não | Não |
 | Revelar credenciais (com reautenticação) | Sim | Sim | Não | Não | Não |
 | Obrigações: editar, concluir, validar regras | Sim | Sim | Editar e concluir | Só editar | Não |
 | Clientes visíveis | Todos | Todos | Só a carteira | Só a carteira | Todos |

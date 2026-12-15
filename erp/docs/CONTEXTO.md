@@ -16,12 +16,12 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 
 ## Em aberto / próximo passo
 1. Decisões 1 a 4 em `docs/RD-CARGOS-01/RELATORIO.md` (matriz do Administrativo, mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
-2. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 resolvida, D2 está na decisão 4 acima.
+2. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 resolvida, D2 está na decisão 3 acima.
 3. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 4. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
-- 2026-12-15: cargos editáveis como exceção ao congelamento (DECISIONS.md). Cargos antigos preservam o acesso de CC, TC e AU até decisão.
+- 2026-12-15: cargos editáveis como exceção ao congelamento (DECISIONS.md). Equipa real só com Administrador e Administrativo; cargos antigos ficam só com as contas que já os tinham.
 - Cada publicação leva `--tag` e `--message` com o commit, a partir de árvore limpa.
 
 ## Armadilhas conhecidas

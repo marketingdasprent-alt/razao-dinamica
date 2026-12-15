@@ -2280,6 +2280,8 @@ form [role="alert"]:not(.alert), form .err { color: var(--danger); font-size: va
   .content[data-ecra="s19-registo-horas"]:has(form) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 12px; align-content: start; align-items: start; }
   .content[data-ecra="s19-registo-horas"] > :is(.page-head, .toolbar) { grid-column: 1 / -1; }
   .content[data-ecra="s19-registo-horas"] > .mt-4 { margin-top: 0; }
+  .content > .rh-resumo { flex: 0 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: start; }
+  .rh-resumo > .panel { max-height: 100%; min-height: 0; display: flex; flex-direction: column; } .rh-resumo > .panel > .panel-head { flex: none; } .rh-resumo > .panel > .table-wrap { flex: 0 1 auto; min-height: 0; }
   .content[data-ecra="s19-registo-horas"] > .panel { max-height: 100%; display: flex; flex-direction: column; min-height: 0; }
   .content[data-ecra="s19-registo-horas"] > .panel > .panel-head { flex: none; } .content[data-ecra="s19-registo-horas"] > .panel > .table-wrap { flex: 0 1 auto; min-height: 0; }
 
@@ -2429,6 +2431,7 @@ ul + .pg-auto, ol + .pg-auto { padding-top: 4px; }
 /* Regras fiscais */
 .alert.mb-2 { margin-bottom: var(--s-3); }
 .rf-grupo { padding: 0; overflow: hidden; } .rf-grupo:not([data-fora]) ~ .rf-grupo { margin-top: var(--s-3); }
+.rh-resumo td:first-child { white-space: normal; overflow-wrap: anywhere; }
 @media (min-width: 1180px) { .content > .rf-grupos .rf-cab { padding: 8px 18px; } .content > .rf-grupos .rf-row { padding-block: 8px; } }
 .rf-cab { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; padding: 14px 18px; }
 .rf-cab h2 { margin: 0; font-size: 18px; } .rf-cab p { margin: 2px 0 0; }

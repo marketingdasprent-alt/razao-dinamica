@@ -3727,18 +3727,41 @@
     }
     return v;
   }
+  // Resumo do mês: soma por cliente e por tarefa dos registos que o perfil vê.
+  function aSomarHoras(dados, chave) {
+    const m = new Map();
+    for (const h of dados) { const k = chave(h), l = m.get(k) || { client: h.client, task: h.task, user: h.user, n: 0, seg: 0 }; l.n++; l.seg += h.seconds; m.set(k, l); }
+    return [...m.values()].sort((a, b) => b.seg - a.seg);
+  }
+  const aNomeCliente = (id) => id ? C(id)?.name || id : 'Interno';
+  function aExportarHoras() {
+    const { q } = parse(), v = aVistaHoras(q), dados = aHorasDe(v.de, v.ate, v.u);
+    if (!Array.isArray(dados) || !dados.length) { toast('Não há horas para exportar nesta seleção.', { error: true }); return; }
+    const tarefas = new Map(tarefasVisiveis().map((t) => [t.id, t])), mes = v.d.slice(0, 7);
+    const linhas = aSomarHoras(dados, (h) => [h.client, h.task, h.user].join('|'))
+      .sort((a, b) => aNomeCliente(a.client).localeCompare(aNomeCliente(b.client), 'pt') || b.seg - a.seg)
+      .map((l) => { const t = tarefas.get(l.task); return [mes, aNomeCliente(l.client), l.client ? soDigitos(C(l.client)?.nif || '') : '', l.task ? t?.title || 'Tarefa' : 'Sem tarefa', t?.obr ? aObrRotulo(t.obr) : '', U(l.user).name, l.n, fmtHM(l.seg), (l.seg / 3600).toFixed(2).replace('.', ',')]; });
+    baixarCsv('horas-' + mes + '.csv', [['mês', 'cliente', 'nif', 'tarefa', 'obrigação', 'colaborador', 'registos', 'tempo', 'horas decimais'], ...linhas]);
+    toast(`${linhas.length} ${linhas.length > 1 ? 'linhas exportadas' : 'linha exportada'} para CSV.`);
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-a-horas-csv]')) aExportarHoras(); });
+  // Vista, dia, colaborador e intervalo a partir do URL. O resumo abre com todos os colaboradores que o perfil vê.
+  function aVistaHoras(q) {
+    const me = ME(), vista = ['mes', 'resumo'].includes(q.v) ? q.v : 'dia';
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : diaIso(R.TODAY);
+    const u = !podeP('horas.consultar_equipa') ? me : q.u === 'todos' || (!q.u && vista === 'resumo') ? '' : (q.u || me);
+    const [de, ate] = vista === 'dia' ? [d, d] : aMes(d);
+    return { vista, d, u, de, ate };
+  }
   function aRegistoHoras(q) {
     const me = ME(), veOutros = podeP('horas.consultar_equipa');
-    const vista = q.v === 'mes' ? 'mes' : 'dia';
-    const d = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : diaIso(R.TODAY);
-    const u = !veOutros ? me : q.u === 'todos' ? '' : (q.u || me);
-    const [de, ate] = vista === 'dia' ? [d, d] : aMes(d);
+    const { vista, d, u, de, ate } = aVistaHoras(q);
     const dados = aHorasDe(de, ate, u);
     const nav = (delta) => { const x = dia(d); vista === 'dia' ? x.setDate(x.getDate() + delta) : x.setMonth(x.getMonth() + delta, 1); return url('s19-registo-horas', { v: vista, d: diaIso(x), u: q.u || '' }); };
     const rotulo = vista === 'dia' ? fmtD(dia(d)) : MONTHS[dia(d).getMonth()] + ' de ' + dia(d).getFullYear();
     const pessoas = R.users;
     const seletor = veOutros ? `<label class="sr-only" for="a-h-u">Colaborador</label><select class="select" id="a-h-u" data-a-hu><option value="${esc(me)}" ${u === me ? 'selected' : ''}>${esc(U(me).name)} (eu)</option>${pessoas.filter((x) => x.id !== me).map((x) => `<option value="${esc(x.id)}" ${u === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="todos" ${!u ? 'selected' : ''}>Todos os colaboradores</option></select>` : '';
-    const vistas = `<div class="seg" role="group" aria-label="Vista">${[['dia', 'Diária'], ['mes', 'Mensal']].map(([v, l]) => `<a href="${esc(url('s19-registo-horas', { v, d, u: q.u || '' }))}" class="${vista === v ? 'on' : ''}"${vista === v ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
+    const vistas = `<div class="seg" role="group" aria-label="Vista">${[['dia', 'Diária'], ['mes', 'Mensal'], ['resumo', 'Resumo']].map(([v, l]) => `<a href="${esc(url('s19-registo-horas', { v, d, u: q.u || '' }))}" class="${vista === v ? 'on' : ''}"${vista === v ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
     const barra = `<div class="toolbar">${vistas}${seletor}${link(nav(-1), vista === 'dia' ? 'Dia anterior' : 'Mês anterior', 'btn-sm', 'i-left')}<strong>${esc(rotulo)}</strong>${link(nav(1), vista === 'dia' ? 'Dia seguinte' : 'Mês seguinte', 'btn-sm')}${link(url('s19-registo-horas', { v: vista, u: q.u || '' }), 'Hoje', 'btn-sm')}</div>`;
     let corpo;
     if (dados === 'a-carregar') corpo = `<div class="panel">${stateBox('loading')}</div>`;
@@ -3756,6 +3779,15 @@
           { h: 'Origem', f: (h) => h.origin === 'manual' ? 'Manual' : 'Cronómetro' },
           { h: '<span class="sr-only">Ações</span>', f: (h) => podeMexer(h) ? `<button type="button" class="btn btn-ghost btn-sm" data-a-horas="corrigir" data-id="${esc(h.id)}">Corrigir</button><button type="button" class="btn btn-ghost btn-sm" data-a-horas="apagar" data-id="${esc(h.id)}">Apagar</button>` : '' }
         ], dados, { label: 'Registos do dia', emptyTitle: 'Sem horas neste dia', empty: 'Não há tempo registado para esta seleção.' }), '', true);
+      } else if (vista === 'resumo') {
+        const csv = dados.length ? `<button type="button" class="btn btn-sm" data-a-horas-csv>${ic('i-download', 'i-sm')}<span>Exportar CSV</span></button>` : '';
+        const cliente = (id) => id ? clientLink(C(id) || { id, name: id }) : 'Interno';
+        const vazio = { emptyTitle: 'Sem horas neste mês', empty: 'Não há tempo registado para esta seleção.' };
+        const registos = { h: 'Registos', f: (l) => l.n, cls: 'num' }, tempo = { h: 'Tempo', f: (l) => fmtHM(l.seg), cls: 'num' };
+        corpo = `<div class="grid g-2 rh-resumo">` + panel(`Por cliente: ${fmtHM(total)}`, table([{ h: 'Cliente', f: (l) => cliente(l.client) }, registos, tempo],
+          aSomarHoras(dados, (h) => h.client || ''), { label: 'Tempo por cliente', ...vazio }), csv, true) +
+          panel('Por tarefa', table([{ h: 'Tarefa e cliente', f: (l) => `${tarefa(l) || '<span class="muted">Sem tarefa</span>'}<br><span class="sub">${esc(aNomeCliente(l.client))}</span>` }, registos, tempo],
+            aSomarHoras(dados, (h) => [h.client, h.task].join('|')), { label: 'Tempo por tarefa', ...vazio }), '', true) + '</div>';
       } else {
         const porDia = new Map(), porPessoa = new Map();
         for (const h of dados) { const k = diaIso(h.date); porDia.set(k, (porDia.get(k) || 0) + h.seconds); porPessoa.set(h.user, (porPessoa.get(h.user) || 0) + h.seconds); }
@@ -3767,17 +3799,19 @@
             [...porPessoa].sort((a, b) => b[1] - a[1]), { label: 'Tempo por colaborador', emptyTitle: 'Sem horas', empty: 'Ninguém registou tempo neste mês.' }), '', true) : '') + '</div>';
       }
     }
-    const abertas = tarefasVisiveis().filter((t) => t.persisted && t.col !== 'Concluída');
-    const formulario = podeP('horas.registar') ? panel('Registar tempo', `<form data-a-form="a-horas-nova" class="grid g-2" novalidate>
+    // Também se regista tempo em tarefas concluídas, num grupo à parte.
+    const opTarefa = (t) => `<option value="${esc(t.id)}">${esc(t.title)} (${esc(C(t.client)?.name || '')})</option>`;
+    const [abertas, feitas] = [false, true].map((x) => tarefasVisiveis().filter((t) => t.persisted && (t.col === 'Concluída') === x).map(opTarefa).join(''));
+    const formulario = podeP('horas.registar') && vista !== 'resumo' ? panel('Registar tempo', `<form data-a-form="a-horas-nova" class="grid g-2" novalidate>
       <div class="field"><label for="a-hn-dia">Data</label><input class="input" id="a-hn-dia" name="date" type="date" value="${diaIso(R.TODAY)}" max="${diaIso(R.TODAY)}" required></div>
-      <div class="field"><label for="a-hn-tarefa">Tarefa (opcional)</label><select class="select" id="a-hn-tarefa" name="task"><option value="">Sem tarefa</option>${abertas.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} (${esc(C(t.client)?.name || '')})</option>`).join('')}</select></div>
+      <div class="field"><label for="a-hn-tarefa">Tarefa (opcional)</label><select class="select" id="a-hn-tarefa" name="task"><option value="">Sem tarefa</option>${abertas}${feitas ? `<optgroup label="Concluídas">${feitas}</optgroup>` : ''}</select></div>
       <div class="field"><label for="a-hn-cli">Cliente (sem tarefa)</label><select class="select" id="a-hn-cli" name="client"><option value="">Interno (sem cliente)</option>${carteiraVisivel().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><span class="hint">Com tarefa, o cliente é o da tarefa.</span></div>
       <div class="field"><label for="a-hn-act">Atividade</label><select class="select" id="a-hn-act" name="activity">${ATIVIDADES.map((a) => `<option>${a}</option>`).join('')}</select></div>
       <div class="field"><label for="a-hn-dur">Duração</label><input class="input" id="a-hn-dur" name="dur" placeholder="1:30 ou 1,5" required aria-describedby="a-hn-ajuda"><span class="hint" id="a-hn-ajuda">Horas e minutos (1:30) ou horas decimais (1,5).</span></div>
       <div class="field"><label for="a-hn-nota">Nota (opcional)</label><input class="input" id="a-hn-nota" name="note" maxlength="300"></div>
       <p role="alert" class="err" data-a-erro style="grid-column:1/-1"></p><div><button class="btn btn-primary" type="submit">Registar tempo</button></div></form>`) : '';
-    return page('Registo de horas', `Tempo registado por colaborador, por dia e por mês. ${veOutros ? 'Vê o seu tempo e o que o seu perfil permite.' : 'Vê apenas o seu tempo.'}`, '',
-      barra + corpo + `<div class="mt-4">${formulario}</div>`);
+    return page('Registo de horas', `Tempo registado por dia, por mês, por cliente e por tarefa. ${veOutros ? 'Vê o seu tempo e o que o seu perfil permite.' : 'Vê apenas o seu tempo.'}`, '',
+      barra + corpo + (formulario ? `<div class="mt-4">${formulario}</div>` : ''));
   }
   document.addEventListener('change', (e) => {
     if (e.target.matches?.('[data-a-hu]')) { const { q } = parse(); location.hash = url('s19-registo-horas', { v: q.v || 'dia', d: q.d || '', u: e.target.value }); }

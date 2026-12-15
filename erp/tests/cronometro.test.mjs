@@ -97,6 +97,16 @@ test('horas: registo manual por tarefa fica no cliente da tarefa', async () => {
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM horas').first()).n, 1);
 });
 
+test('horas: tarefa concluída aceita tempo manual e continua concluída', async () => {
+  const { env, ck, t1 } = await base();
+  const v = (await get(env, ck.tc1, '/api/arranque')).tarefas.find((t) => t.id === t1.id).versao;
+  assert.equal((await post(env, ck.tc1, '/api/tarefas', { acao: 'concluir', id: t1.id, versao: v })).status, 200);
+  const r = (await (await post(env, ck.tc1, '/api/horas', { id: uuid('H'), activity: 'IVA', seconds: 1800, date: hoje, task: t1.id, origin: 'manual' })).json()).registo;
+  assert.equal(r.task, t1.id);
+  const t = (await get(env, ck.tc1, '/api/arranque')).tarefas.find((x) => x.id === t1.id);
+  assert.deepEqual([t.col, t.seconds], ['Concluída', 1800]);
+});
+
 test('horas: correção só pelo próprio ou SG/AD/AF, com versão e auditoria antes e depois', async () => {
   const { env, ck, t1 } = await base();
   const h = { id: uuid('H'), activity: 'IVA', seconds: 1800, date: hoje, task: t1.id, note: 'a', origin: 'manual' };

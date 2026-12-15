@@ -1977,6 +1977,19 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .crono-flutuante { position: fixed; z-index: 75; top: calc(var(--banner-h, 0px) + 80px); right: 16px; width: 320px; max-width: calc(100vw - 16px);
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-overlay); box-shadow: var(--sh-modal); }
 .crono-flutuante[hidden] { display: none; }
+@media (min-width: 641px) { .crono-flutuante.movido { left: var(--crono-x); top: var(--crono-y); right: auto; } .crono-cab { cursor: move; touch-action: none; user-select: none; } }
+button.ico.crono-mover { border: 0; background: none; padding: 4px; margin-left: -4px; cursor: inherit; border-radius: 4px; }
+/* Cronómetro em janela própria (Picture-in-Picture) */
+.crono-pip { margin: 0; min-height: 100vh; background: var(--surface); color: var(--ink); overflow: auto; }
+.crono-pip main { padding: 8px 14px 12px; }
+.pip-topo { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-13); color: var(--ink-3); }
+.crono-pip .pip-alvo { margin: 0 0 8px; text-align: center; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crono-pip .pip-alvo:empty { display: none; }
+.crono-pip .timer-fields[hidden] { display: none; }
+.crono-pip .pip-aviso { margin: 8px 0 0; font-size: var(--fs-12); } .crono-pip .pip-aviso:empty { display: none; } .crono-pip .pip-aviso.erro { color: var(--danger); }
+.crono-pip.min main { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 8px; padding: 6px 10px; }
+.crono-pip.min :is(.timer-fields, [data-pip-act="save"], [data-pip-act="reset"], [data-pip="estado"]) { display: none; }
+.crono-pip.min .timer-face { font-size: 22px; padding: 0; text-align: left; } .crono-pip.min .pip-topo { order: 3; } .crono-pip.min .timer-btns { order: 2; } .crono-pip.min .timer-btns .btn-primary { min-width: 0; }
+.crono-pip.min :is(.pip-alvo, .pip-aviso) { order: 4; grid-column: 1 / -1; margin: 0; text-align: left; }
 .crono-cab { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
 .crono-cab h2 { margin: 0; font-size: var(--fs-14); }
 .crono-cab .ico { display: grid; color: var(--petrol-700); }

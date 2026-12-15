@@ -377,22 +377,28 @@
   function cronoMontar() {
     const el = cronoPainel(); const min = !!cronoUi.min;
     el.classList.toggle('min', min);
-    el.innerHTML = `<div class="crono-cab"><span class="ico">${ic('i-clock', 'i-sm')}</span><h2 id="crono-titulo">Cronómetro</h2><span class="spacer"></span>
+    el.innerHTML = `<div class="crono-cab"><button type="button" class="ico crono-mover" aria-label="Mover o cronómetro com as setas do teclado" title="Arraste para mover">${ic('i-clock', 'i-sm')}</button><h2 id="crono-titulo">Cronómetro</h2><span class="spacer"></span>
+      ${pipPode() ? '<button type="button" class="btn btn-ghost btn-sm" data-action="crono-pip" title="Abre uma janela que fica por cima dos outros programas">Janela flutuante</button>' : ''}
       <button type="button" class="btn btn-ghost btn-icon btn-sm crono-min" data-action="crono-min" aria-expanded="${!min}" aria-controls="crono-corpo" aria-label="${min ? 'Expandir o cronómetro' : 'Recolher o cronómetro'}" title="${min ? 'Expandir' : 'Recolher'}">${ic('i-down', 'i-sm')}</button>
       <button type="button" class="btn btn-ghost btn-icon btn-sm" data-action="crono-fechar" aria-label="Fechar o cronómetro (o tempo continua a contar)" title="Fechar">${ic('i-x', 'i-sm')}</button></div>
       <div class="crono-corpo" id="crono-corpo">${cronoCorpo()}</div>`;
     el.dataset.dono = app.me || '';
-    tmPaint();
+    cronoPosicionar(); tmPaint();
   }
   // Depois de cada render: mostra o painel só com a barra da equipa visível e refaz o conteúdo se o foco não estiver nele.
   function cronoSincronizar() {
-    const el = cronoPainel(); const visivel = !!cronoUi.aberto && !!$('.crono-topo');
+    if (!$('.crono-topo')) pipFechar();
+    const el = cronoPainel(); const visivel = !!cronoUi.aberto && !pip && !!$('.crono-topo');
     if (visivel && !el.contains(document.activeElement)) cronoMontar();
     el.hidden = !visivel;
     if (!$('.crono-topo')) el.innerHTML = '';
   }
   function cronoAbrir(focar) {
-    if (!podeCrono()) return;
+    if (!podeCrono() || pip) return;
+    if (pipPode()) { pipAbrir(focar); return; }
+    cronoAbrirPainel(focar);
+  }
+  function cronoAbrirPainel(focar) {
     cronoUi.aberto = true; cronoGuardarUi(); cronoMontar(); cronoPainel().hidden = false;
     $('.crono-topo')?.setAttribute('aria-expanded', 'true');
     if (focar) $('#tm-toggle')?.focus();
@@ -401,6 +407,100 @@
     cronoUi.aberto = false; cronoGuardarUi(); cronoPainel().hidden = true;
     const b = $('.crono-topo'); if (b) { b.setAttribute('aria-expanded', 'false'); if (devolverFoco) b.focus(); }
   }
+  /* Janela flutuante (Document Picture-in-Picture, Chrome e Edge): fica por cima dos outros programas e muda de ecrã.
+     Sem suporte, ou se o navegador recusar, abre o painel na página. Fechar a janela não para o tempo. */
+  let pip = null, pipEspera = false, pipAvisoAte = 0, pipDescarte = 0, saindo = false;
+  const pipPode = () => app.real && 'documentPictureInPicture' in window;
+  const PIP_TAM = { normal: [336, 282], min: [280, 110] }; // com a moldura da janela
+  function pipFechar() { if (pip) pip.close(); }
+  async function pipAbrir(focar) {
+    if (pip || pipEspera) return; pipEspera = true;
+    let w;
+    try { w = await documentPictureInPicture.requestWindow({ width: 320, height: 240 }); }
+    catch { cronoAbrirPainel(focar); return; } finally { pipEspera = false; }
+    pip = w; const d = w.document;
+    d.documentElement.lang = 'pt-PT'; d.documentElement.dataset.theme = document.documentElement.dataset.theme || 'dark'; d.title = 'Cronómetro';
+    const css = d.createElement('link'); css.rel = 'stylesheet'; css.href = $('link[rel="stylesheet"]').href; d.head.append(css);
+    d.body.className = 'crono-pip';
+    d.body.innerHTML = `<main aria-label="Cronómetro"><div class="pip-topo"><span data-pip="estado"></span><button type="button" class="btn btn-ghost btn-sm" data-pip-act="min">Reduzir</button></div>
+      <div class="timer-face" data-pip="face" role="timer" aria-live="off">00:00:00</div><p class="pip-alvo" data-pip="alvo"></p>
+      <div class="timer-fields" data-pip="campos"><select class="select" aria-label="Cliente" data-pip-campo="client"><option value="">Cliente (opcional: interno)</option>${carteiraVisivel().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+      <select class="select" aria-label="Atividade" data-pip-campo="activity">${ATIVIDADES.map((a) => `<option>${a}</option>`).join('')}</select></div>
+      <div class="timer-btns"><button type="button" class="btn btn-primary btn-sm" data-pip-act="toggle">Iniciar</button><button type="button" class="btn btn-sm" data-pip-act="save">Finalizar</button><button type="button" class="btn btn-ghost btn-sm" data-pip-act="reset">Descartar</button></div>
+      <p class="pip-aviso" data-pip="aviso" role="status"></p></main>`;
+    d.addEventListener('click', (e) => { const x = e.target.closest('[data-pip-act]'); if (x && !x.disabled) pipAcao(x.dataset.pipAct); });
+    d.addEventListener('change', (e) => { const k = e.target.dataset.pipCampo; if (k) aSel[k] = e.target.value; });
+    // Relógio da própria janela: o da página abranda quando o separador está escondido.
+    w.setInterval(pipPintar, 1000);
+    // O navegador reabre no último tamanho e a pessoa pode redimensionar: a vista reduzida segue a altura real.
+    const ajustar = () => { if (pip === w && w.innerHeight) pipReduzir(w.innerHeight < 150); };
+    w.addEventListener('resize', ajustar); ajustar();
+    w.addEventListener('pagehide', () => { pip = null; if (!saindo) { cronoUi.aberto = false; cronoGuardarUi(); $('.crono-topo')?.setAttribute('aria-expanded', 'false'); } });
+    cronoUi.aberto = true; cronoGuardarUi(); cronoPainel().hidden = true; $('.crono-topo')?.setAttribute('aria-expanded', 'true');
+    pipPintar();
+  }
+  window.addEventListener('pagehide', () => { saindo = true; pipFechar(); });
+  window.addEventListener('pageshow', () => { saindo = false; });
+  function pipReduzir(min) {
+    pip.document.body.classList.toggle('min', min); $('[data-pip-act="min"]', pip.document).textContent = min ? 'Expandir' : 'Reduzir';
+  }
+  function pipAcao(a) {
+    const c = aCrono.estado;
+    if (a === 'min') {
+      const min = !pip.document.body.classList.contains('min'); pipReduzir(min);
+      try { pip.resizeTo(...PIP_TAM[min ? 'min' : 'normal']); } catch { /* o navegador pode recusar: fica só o conteúdo reduzido */ }
+      return;
+    }
+    if (a === 'reset' && c) {
+      if (Date.now() > pipDescarte) { pipDescarte = Date.now() + 5000; pipPintar(); return; }
+      pipDescarte = 0; aCronoAcao('descartar'); return;
+    }
+    pipDescarte = 0;
+    if (a === 'toggle') aCronoAcao(c ? (c.running ? 'pausar' : 'retomar') : 'iniciar', c ? {} : { client: aSel.client || null, activity: aSel.activity });
+    if (a === 'save' && c) aCronoAcao('finalizar', { registo: c.registo });
+  }
+  function pipAviso(msg, erro) {
+    if (!pip) return; const el = $('[data-pip="aviso"]', pip.document);
+    el.textContent = msg; el.classList.toggle('erro', !!erro); pipAvisoAte = Date.now() + 8000;
+  }
+  function pipPintar() {
+    if (!pip) return; if (!$('.crono-topo')) { pipFechar(); return; }
+    const d = pip.document, c = aCrono.estado, q = (k) => $(`[data-pip="${k}"]`, d), act = (k) => $(`[data-pip-act="${k}"]`, d);
+    const por = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
+    const tema = document.documentElement.dataset.theme; if (tema && d.documentElement.dataset.theme !== tema) d.documentElement.dataset.theme = tema;
+    por(q('face'), tmFmt(aCronoSeg() * 1000)); q('face').classList.toggle('on', !!c?.running);
+    por(q('estado'), c ? (c.running ? 'A contar' : 'Em pausa') : 'Parado');
+    const tarefa = c?.task && tarefasVisiveis().find((x) => x.id === c.task);
+    por(q('alvo'), c ? [tarefa?.title, c.client ? C(c.client)?.name : 'Interno', tarefa ? '' : c.activity].filter(Boolean).join(' · ') : '');
+    q('campos').hidden = !!c;
+    for (const k of ['client', 'activity']) { const el = $(`[data-pip-campo="${k}"]`, d); if (d.activeElement !== el) el.value = aSel[k]; }
+    por(act('toggle'), c ? (c.running ? 'Pausar' : 'Retomar') : 'Iniciar');
+    act('toggle').disabled = aCrono.ocupado; act('save').disabled = act('reset').disabled = !c || aCrono.ocupado;
+    por(act('reset'), c && Date.now() < pipDescarte ? 'Confirmar descarte' : 'Descartar');
+    if (pipAvisoAte && Date.now() > pipAvisoAte) { pipAvisoAte = 0; por(q('aviso'), ''); }
+  }
+  /* Painel na página: arrasta-se pelo cabeçalho ou move-se com as setas; a posição fica guardada nesta sessão. */
+  function cronoPosicionar() {
+    const el = cronoPainel(); const pos = Number.isFinite(cronoUi.x) && Number.isFinite(cronoUi.y);
+    el.classList.toggle('movido', pos); if (!pos) return;
+    const lim = (v, max) => Math.max(8, Math.min(v, Math.max(8, max)));
+    el.style.setProperty('--crono-x', lim(cronoUi.x, innerWidth - (el.offsetWidth || 320) - 8) + 'px'); el.style.setProperty('--crono-y', lim(cronoUi.y, innerHeight - (el.offsetHeight || 60) - 8) + 'px');
+  }
+  function cronoMover(x, y) { cronoUi.x = x; cronoUi.y = y; cronoPosicionar(); }
+  document.addEventListener('pointerdown', (e) => {
+    const cab = e.button === 0 && e.target.closest?.('.crono-cab'); if (!cab || e.target.closest('[data-action]') || innerWidth <= 640) return;
+    const r = cronoPainel().getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    e.preventDefault(); cab.setPointerCapture(e.pointerId);
+    const mover = (m) => cronoMover(m.clientX - dx, m.clientY - dy);
+    const fim = () => { cab.removeEventListener('pointermove', mover); cronoGuardarUi(); };
+    cab.addEventListener('pointermove', mover); cab.addEventListener('lostpointercapture', fim, { once: true });
+  });
+  document.addEventListener('keydown', (e) => {
+    const d = e.target.closest?.('.crono-mover') && { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key]; if (!d) return;
+    const r = cronoPainel().getBoundingClientRect(); e.preventDefault(); cronoMover(r.left + d[0], r.top + d[1]);
+    const n = cronoPainel().getBoundingClientRect(); cronoUi.x = n.left; cronoUi.y = n.top; cronoGuardarUi();
+  });
+  window.addEventListener('resize', cronoPosicionar);
   // Atividade sugerida ao cronometrar a partir de uma obrigação.
   const atividadeDe = (o) => ['ivad', 'ivap', 'recap'].includes(o) ? 'IVA' : ['dmr', 'ret', 'ssdr', 'ssp'].includes(o) ? 'Salários' : o === 'fecho' ? 'Fecho' : o === 'efat' ? 'Lançamentos' : '';
 
@@ -2238,7 +2338,7 @@
       case 'nav-close': closeNavigation(); break;
       case 'nav-toggle': navState.recolhida = !navState.recolhida; guardarPreferencia(navStateKey, navState); render(); $('.desktop-menu')?.focus(); break;
       case 'tema': { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('rd-tema', t); } catch {} break; }
-      case 'sair': try { sessionStorage.removeItem('rd-crono-ui'); } catch { /* sem armazenamento */ } pedir('auth/sair', {}).catch(() => {}).finally(() => { app.me = null; location.hash = '#/s01-login'; location.reload(); }); break;
+      case 'sair': pipFechar(); try { sessionStorage.removeItem('rd-crono-ui'); } catch { /* sem armazenamento */ } pedir('auth/sair', {}).catch(() => {}).finally(() => { app.me = null; location.hash = '#/s01-login'; location.reload(); }); break;
       case 'acesso-novo': abrirAcesso(); break;
       case 'acesso-editar': abrirAcesso(a.dataset.id); break;
       case 'cv-ver': case 'cv-copiar': case 'cv-copiar-u': acaoCofre(a.dataset.action, a); break;
@@ -2298,7 +2398,8 @@
       case 'mudar-tarefa': mudarTarefa(a); break;
       case 'regras-validar': abrirValidacaoRegras(); break;
       case 'recarregar-dados': falhados.clear(); Promise.all(refPeriodos().map(([y, m]) => carregarPeriodo(y, m))).then(render, () => { render(); toast('Continua sem ligação ao servidor.', { error: true }); }); break;
-      case 'crono': if (cronoUi.aberto && !cronoPainel().hidden) cronoFechar(); else cronoAbrir(true); break;
+      case 'crono': if (pip) pipFechar(); else if (cronoUi.aberto && !cronoPainel().hidden) cronoFechar(); else cronoAbrir(true); break;
+      case 'crono-pip': pipAbrir(true); break;
       case 'crono-min': cronoUi.min = !cronoUi.min; cronoGuardarUi(); cronoMontar(); $('.crono-min')?.focus(); break;
       case 'crono-fechar': cronoFechar(true); break;
       case 'tm-contexto': {
@@ -2386,6 +2487,7 @@
       const e = cronoEstado(); const txt = e.ativo ? tmFmt(e.ms) : '';
       document.querySelectorAll('[data-crono-mini]').forEach((m) => { m.textContent = txt; const b = m.closest('button'); b.classList.toggle('on', e.conta); b.classList.toggle('pausa', e.ativo && !e.conta); const rot = e.ativo ? (e.conta ? 'Cronómetro, a contar' : 'Cronómetro, em pausa') : 'Cronómetro'; if (b.getAttribute('aria-label') !== rot) b.setAttribute('aria-label', rot); });
     }
+    pipPintar();
     if (app.real) { aTmPaint(); return; } /* A: cronómetro do servidor */
     const face = document.getElementById('tm-face'); if (!face) return;
     const t = tmGet(); const ms = tmMs(t);
@@ -3519,6 +3621,11 @@
     const t = reg?.task && (fluxo.tarefas || []).find((x) => x.id === reg.task);
     if (t) t.seconds = (t.seconds || 0) + delta;
   }
+  const aFormularioAMeio = () => $$('#conteudo form :is(input, textarea, select)').some((el) => {
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+    if (el.tagName === 'SELECT') return el.selectedIndex !== Math.max(0, [...el.options].findIndex((o) => o.defaultSelected));
+    return el.type === 'file' ? el.files.length > 0 : el.value !== el.defaultValue;
+  });
   async function aCronoAcao(acao, extra = {}, foco) {
     if (aCrono.ocupado) return; aCrono.ocupado = true;
     let msg = '', erro = false;
@@ -3531,16 +3638,19 @@
       if (x.status === 404 || x.status === 409) await aCarregarCrono();
       msg = x.status ? x.message : 'Servidor indisponível. Tente novamente.'; erro = true;
     } finally { aCrono.ocupado = false; }
-    aRepintar(foco); tmPaint();
-    if (msg) toast(msg, { error: erro });
+    // Com um formulário a meio, atualiza só os botões do cronómetro: redesenhar apagava o que foi escrito.
+    if (aFormularioAMeio()) $$('[data-a-crono-caixa]').forEach((el) => { const t = tarefasVisiveis().find((x) => x.id === el.dataset.aCronoCaixa); if (t) el.outerHTML = aCronoBotoes(t); });
+    else aRepintar(foco);
+    tmPaint();
+    if (msg) { toast(msg, { error: erro }); pipAviso(msg, erro); }
   }
   // Botões do cronómetro de uma tarefa (linha da lista, quadro e detalhe).
   function aCronoBotoes(t) {
     if (!aPodeCronometrar() || !t.persisted) return '';
     const c = aCrono.estado;
     const b = (acao, rot, extra = '') => `<button type="button" class="btn btn-sm${acao === 'iniciar' || acao === 'retomar' ? '' : ' btn-ghost'}" data-a-crono="${acao}" data-tarefa="${esc(t.id)}" ${extra}>${acao === 'iniciar' ? ic('i-clock', 'i-sm') : ''}${esc(rot)}</button>`;
-    if (c && c.task === t.id) return `<span class="nowrap"><span class="timer-face on" data-a-face role="timer" aria-live="off">${tmFmt(aCronoSeg() * 1000)}</span> ${c.running ? b('pausar', 'Pausar') : b('retomar', 'Retomar')}${b('finalizar', 'Finalizar')}</span>`;
-    return b('iniciar', 'Cronometrar', c ? `disabled title="Já tem um cronómetro ativo. Finalize-o primeiro." aria-label="Cronometrar ${esc(t.title)} (indisponível: já tem um cronómetro ativo)"` : `aria-label="Cronometrar ${esc(t.title)}"`);
+    if (c && c.task === t.id) return `<span class="nowrap" data-a-crono-caixa="${esc(t.id)}"><span class="timer-face on" data-a-face role="timer" aria-live="off">${tmFmt(aCronoSeg() * 1000)}</span> ${c.running ? b('pausar', 'Pausar') : b('retomar', 'Retomar')}${b('finalizar', 'Finalizar')}</span>`;
+    return `<span data-a-crono-caixa="${esc(t.id)}">${b('iniciar', 'Cronometrar', c ? `disabled title="Já tem um cronómetro ativo. Finalize-o primeiro." aria-label="Cronometrar ${esc(t.title)} (indisponível: já tem um cronómetro ativo)"` : `aria-label="Cronometrar ${esc(t.title)}"`)}</span>`;
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a-crono]'); if (!b || b.disabled) return;

@@ -99,6 +99,14 @@
     { id: 'm30', short: 'Modelo 30', name: 'Declaração Modelo 30 (não residentes)', ref: 'OB-15', ent: 'AT', due: [2, 0], phases: ['prep', 'sub', 'aceit'], applies: (c) => c.naoRes },
     { id: 'fecho', short: 'Fecho', name: 'Fecho mensal (prazo interno do gabinete)', ref: 'M09', ent: 'Interno', due: [1, 15], phases: ['prep'], applies: (c) => c.contab === 'Organizada' }
   ];
+  // Anuais, só em modo real (o protótipo mantém os dados sintéticos): iguais às regras de worker/obrigacoes.mjs. meses = mês de referência (0-11).
+  const anual = (id, short, name, ref, mes, dia, phases) => ({ id, short, name, ref, ent: 'AT', due: [0, dia], meses: [mes], phases, applies: (c, m) => c.type === 'Coletiva' && m === mes });
+  const OBRIGACOES_ANUAIS = [
+    anual('pc1', 'IRC 1.º PPC', 'IRC, 1.º pagamento por conta', 'OB-20', 6, 31, ['prep', 'pag']),
+    anual('pc2', 'IRC 2.º PPC', 'IRC, 2.º pagamento por conta', 'OB-20', 8, 30, ['prep', 'pag']),
+    anual('pc3', 'IRC 3.º PPC', 'IRC, 3.º pagamento por conta', 'OB-20', 11, 15, ['prep', 'pag']),
+    anual('ies', 'IES', 'IES (informação empresarial simplificada)', 'OB-23', 6, 15, ['prep', 'sub', 'aceit'])
+  ];
   const PHASES = ['prep', 'sub', 'aceit', 'pag'];
   const PHASE_LABEL = { prep: 'Preparação', sub: 'Submissão', aceit: 'Aceitação', pag: 'Pagamento' };
 
@@ -230,5 +238,5 @@
     { name: 'Assinatura digital qualificada', cls: 'Fora do âmbito inicial', note: '' }
   ];
 
-  window.RD = { TODAY, STATES, TRANSITIONS, NEEDS_REASON, ROLES, FUNCOES, users, clients, OBLIGATIONS, PHASES, PHASE_LABEL, phasesFor, derive, getMonth, dueDate, tasks, fees, docs, requests, hours, leads, accesses, ACCESS_TYPES, audit, integrations };
+  window.RD = { TODAY, STATES, TRANSITIONS, NEEDS_REASON, ROLES, FUNCOES, users, clients, OBLIGATIONS, OBRIGACOES_ANUAIS, PHASES, PHASE_LABEL, phasesFor, derive, getMonth, dueDate, tasks, fees, docs, requests, hours, leads, accesses, ACCESS_TYPES, audit, integrations };
 })();

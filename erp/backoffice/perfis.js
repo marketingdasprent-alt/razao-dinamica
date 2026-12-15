@@ -119,6 +119,9 @@
   // Período de trabalho: mês de referência anterior ao atual (prazos de M caem em M+1 e M+2).
   const periodoPadrao = (hoje) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
 
+  // Meses de referência com prazos no mês de hoje: do próprio mês (IRC, IES) até três antes (IVA de junho vence em setembro).
+  const periodosComPrazos = (hoje) => [3, 2, 1, 0].map((n) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - n, 1); return [d.getFullYear(), d.getMonth()]; });
+
   // Até n itens alternando entre grupos já ordenados (um tipo de urgência não esconde os outros).
   function intercalar(grupos, n) {
     const g = grupos.map((x) => x.slice()); const out = [];
@@ -126,7 +129,7 @@
     return out;
   }
 
-  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
+  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

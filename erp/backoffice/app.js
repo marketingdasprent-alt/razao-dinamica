@@ -37,7 +37,7 @@
   const referencia = window.RDUI.periodoPadrao(R.TODAY);
   app.map.y = referencia.y; app.map.m = referencia.m;
   const rotuloPeriodo = (y, m) => MONTHS[m].toLowerCase() + ' de ' + y;
-  const refPeriodos = () => { const p = new Date(referencia.y, referencia.m - 1, 1); return [[p.getFullYear(), p.getMonth()], [referencia.y, referencia.m]]; };
+  const refPeriodos = () => window.RDUI.periodosComPrazos(R.TODAY);
   const filtroCarteira = (item) => {
     return carteiraVisivel().some(cliente => cliente.id === item.client);
   };
@@ -422,9 +422,10 @@
     const tarefas = tarefasVisiveis().filter(t => meu(t.owner) && filtroCarteira(t) && t.col !== 'Concluída')
       .map(t => item('Tarefa', t.title, t.client, t.due, t.col, url('s13-detalhe-tarefa', { id: t.id, ...ctx }),
         { tarefa: t, owner: t.owner, atraso: qtdDias(t.due) < 0 }));
-    // Os dois períodos com prazos em curso (o IVA de M vence em M+2).
+    // Do mês corrente entra só o que vence nos próximos 30 dias; o resto ainda não é trabalho em aberto.
+    const mesAtual = (y, m) => y === R.TODAY.getFullYear() && m === R.TODAY.getMonth();
     const obrigacoes = refPeriodos().flatMap(([y, m]) => aSemFecho(periodo(y, m)).flatMap(({ client, cells }) =>
-      Object.entries(cells).filter(([, cell]) => cell.due && !['ok', 'su', 'na'].includes(cell.st) && meu(cell.owner))
+      Object.entries(cells).filter(([, cell]) => cell.due && !['ok', 'su', 'na'].includes(cell.st) && meu(cell.owner) && (!mesAtual(y, m) || qtdDias(cell.due) <= 30))
         .map(([o, cell]) => item('Obrigação', OB(o).name, client.id, cell.due, cell.st,
           url('s09-detalhe-obrigacao', { y, m, c: client.id, o, ...ctx }),
           { cell, o, y, m, periodoTxt: MONTHS[m].toLowerCase(), owner: cell.owner, espera: cell.st === 'ad', bloqueio: cell.st === 'bl', atraso: cell.shown === 'at' }))));
@@ -448,7 +449,7 @@
     const peso = (it) => (it.atraso ? 0 : it.bloqueio ? 1 : 2);
     const items = todos.filter(it => passa(it, filtro)).sort((a, b) => peso(a) - peso(b) || a.prazo - b.prazo);
     const estado = estadoDados();
-    const periodosTxt = refPeriodos().map(([y, m]) => MONTHS[m].toLowerCase()).join(' e ');
+    const periodosTxt = refPeriodos().map(([y, m]) => MONTHS[m].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1');
 
     const prazoCel = (it) => {
       const d = qtdDias(it.prazo);
@@ -1046,7 +1047,8 @@
   const isDueSoon = (cell) => cell.due && cell.due >= R.TODAY && cell.due <= new Date(R.TODAY.getTime() + 7 * 86400000) && !['ok', 'na', 'su'].includes(cell.st);
   const diaIso = d => d ? [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') : '';
   function colunasMapa() {
-    return R.OBLIGATIONS.filter(o => app.map.obligation ? o.id === app.map.obligation : !app.map.hidden.has(o.id));
+    // As anuais só ocupam coluna no mês em que existem.
+    return R.OBLIGATIONS.filter(o => app.map.obligation ? o.id === app.map.obligation : !app.map.hidden.has(o.id) && (!o.meses || o.meses.includes(app.map.m)));
   }
   const celulaCorresponde = (cell) => { const f = app.map; return (!f.due || diaIso(cell.due) === f.due) && (!f.st || cell.shown === f.st) && (!f.soon || isDueSoon(cell)) && (!f.risk || ['at', 'bl'].includes(cell.shown)); };
   function mapRows() {
@@ -1282,7 +1284,7 @@
   /* ---------- Calendário fiscal (S11) ---------- */
   S['s10-calendario-fiscal'] = () => {
     const y = R.TODAY.getFullYear(), m = R.TODAY.getMonth(); const first = new Date(y, m, 1); const start = (first.getDay() + 6) % 7; const days = new Date(y, m + 1, 0).getDate();
-    const ev = {}; // eventos por dia: agrega obrigações de outubro e novembro com prazo em dezembro
+    const ev = {}; // eventos por dia: agrega as obrigações dos períodos carregados com prazo neste mês
     refPeriodos().forEach(([yy, mm]) => aSemFecho(periodo(yy, mm)).forEach((r) => Object.entries(r.cells).forEach(([oid, c]) => {
       if (!c.due || c.due.getMonth() !== m || c.due.getFullYear() !== y) return;
       const d = c.due.getDate();
@@ -2539,7 +2541,7 @@
     const documentos = allowed('s17-documentos') ? R.docs.filter(filtroCarteira).map(d =>
       ({ label: d.name, grp: 'Documentos', chave: C(d.client).name, href: url('s17-documentos', { c: d.client, doc: d.id }) })) : [];
     const obrigacoes = allowed('s08-mapa-mensal') ? R.OBLIGATIONS.map(o =>
-      ({ label: o.name, grp: 'Obrigações', chave: o.short + ' ' + o.ref, href: url('s08-mapa-mensal', { ...referencia, obligation: o.id }) })) : [];
+      ({ label: o.name, grp: 'Obrigações', chave: o.short + ' ' + o.ref, href: url('s08-mapa-mensal', { ...(o.meses ? { y: R.TODAY.getFullYear(), m: o.meses[0] } : referencia), obligation: o.id }) })) : [];
     const acoes = atalhosPermitidos().map(([href, , label]) => ({ href, label, grp: 'Ações' }));
     const items = [...clientes, ...obrigacoes, ...tarefas, ...documentos, ...modulos, ...acoes];
     $('#layer').innerHTML = `<div class="scrim" data-action="close-layer"></div><div class="cmdk" role="dialog" aria-modal="true" aria-label="Procurar"><input type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" placeholder="Procurar por nome, NIF ou referência" aria-label="Procurar ecrã ou cliente"><ul id="cmdk-list" role="listbox"></ul><div class="cmdk-foot">Setas para escolher, Enter para abrir, Esc para fechar</div></div>`;
@@ -2795,6 +2797,7 @@
     for (const k of ['users', 'clients', 'tasks', 'fees', 'docs', 'requests', 'hours', 'leads', 'accesses', 'audit']) R[k].splice(0, R[k].length);
     R.users.push(...d.utilizadores); R.clients.push(...d.clientes);
     R.getMonth = linhasReais;
+    R.OBLIGATIONS.push(...R.OBRIGACOES_ANUAIS.filter((o) => !OB(o.id)));
     R.TODAY = UI.hojeEm(UI.FUSO);
     Object.assign(referencia, UI.periodoPadrao(R.TODAY)); app.map.y = referencia.y; app.map.m = referencia.m;
     R.accesses.splice(0, R.accesses.length, ...(d.acessos || []).map(paraAcesso));

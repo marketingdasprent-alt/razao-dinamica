@@ -1967,3 +1967,67 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
   .c1-matriz td { border: 0; padding: 4px 12px; display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
   .c1-matriz td::before { content: attr(data-col); color: var(--ink-3); font-size: 12px; padding-top: 6px; }
 }
+
+/* Cronómetro global (2026-12-15): ícone na barra do topo e painel flutuante acima do conteúdo. */
+.crono-topo { gap: 6px; padding-inline: 9px; min-width: var(--ctl-h); font-variant-numeric: tabular-nums; }
+.crono-topo .crono-mini { font-size: var(--fs-13); font-weight: 600; }
+.crono-topo .crono-mini:empty { display: none; }
+.crono-topo.on { color: var(--petrol-700); background: var(--surface-2); }
+[data-theme="dark"] .crono-topo.on { color: var(--green-lum); }
+.crono-topo.on svg { animation: crono-pulso 2s ease-in-out infinite; }
+.crono-topo.pausa .crono-mini { color: var(--ink-3); }
+@keyframes crono-pulso { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .crono-topo.on svg { animation: none; } }
+.crono-flutuante { position: fixed; z-index: 75; top: calc(var(--banner-h, 0px) + 80px); right: 16px; width: 320px; max-width: calc(100vw - 16px);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-overlay); box-shadow: var(--sh-modal); }
+.crono-flutuante[hidden] { display: none; }
+.crono-cab { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
+.crono-cab h2 { margin: 0; font-size: var(--fs-14); }
+.crono-cab .ico { display: grid; color: var(--petrol-700); }
+[data-theme="dark"] .crono-cab .ico { color: var(--green-lum); }
+.crono-cab .spacer { flex: 1; }
+.crono-min svg { transform: rotate(180deg); }
+.crono-flutuante.min .crono-min svg { transform: none; }
+.crono-corpo { padding: 12px; }
+.crono-flutuante .timer-face { font-size: 34px; }
+.crono-flutuante.min .crono-cab { border-bottom: 0; }
+.crono-flutuante.min .timer-fields, .crono-flutuante.min .timer-today, .crono-flutuante.min #tm-reset { display: none; }
+.crono-flutuante.min .crono-corpo { display: flex; align-items: center; gap: 8px; padding: 0 12px 10px; }
+.crono-flutuante.min .timer-face { font-size: 20px; padding: 0; }
+.crono-flutuante.min .timer-btns { flex-wrap: nowrap; margin-left: auto; }
+.crono-flutuante.min .timer-btns .btn-primary { flex: 0 0 auto; min-width: 0; }
+@media (max-width: 640px) {
+  .crono-flutuante { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-width: none; }
+  .crono-topo { padding-inline: 0; width: var(--ctl-h); }
+  .crono-topo .crono-mini { display: none; } /* sem espaço na barra: o tempo vê-se no painel */
+}
+
+/* O meu trabalho (2026-12-15): fila única com coluna lateral de avisos e atividade. */
+.mt-grelha { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s-4); align-items: start; }
+.mt-fila .panel-head { flex-wrap: wrap; gap: var(--s-2); }
+.mt-fila .panel-head .pill { font-size: var(--fs-12); padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); }
+.mt-fila .mt-filtros { margin: 0; gap: 6px; }
+.mt-fila .table-wrap { border: 0; border-radius: 0; }
+.mt-lado { display: grid; gap: var(--s-4); }
+.mt-avisos-lista { list-style: none; margin: 0; padding: 0 var(--s-4) var(--s-2); }
+.mt-avisos-lista li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 40px; border-top: 1px solid var(--line); }
+.mt-avisos-lista li:first-child { border-top: 0; }
+.mt-avisos-lista a { color: var(--ink); text-decoration: none; font-size: var(--fs-13); }
+.mt-avisos-lista a:hover { text-decoration: underline; }
+.mt-avisos-lista .pill { min-width: 2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); }
+.mt-avisos-lista li.risco .pill { color: #fff; background: var(--danger); border-color: var(--danger); }
+.mt-avisos-lista li.aviso .pill { border-color: var(--rd-gold-700, #B7791F); }
+.mt-avisos-lista li.zero a, .mt-avisos-lista li.zero .pill { color: var(--ink-3); }
+@media (max-width: 1100px) { .mt-grelha { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .mt-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mt-tabela .mt-proxima { margin-top: 2px; }
+.mt-tabela td.mt-col-acao { width: 1%; white-space: nowrap; }
+.mt-tabela .mt-acao { justify-content: flex-end; }
+.mt-tabela { table-layout: fixed; width: 100%; }
+.mt-tabela th:nth-child(1) { width: 46%; } .mt-tabela th:nth-child(2) { width: 18%; } .mt-tabela th:nth-child(3) { width: 22%; } .mt-tabela th:nth-child(4) { width: 14%; }
+.mt-tabela td, .mt-tabela th { overflow-wrap: anywhere; }
+.mt-tabela .mt-marca { margin-top: 3px; }
+.mt-tabela td.mt-col-acao { width: auto; white-space: normal; }
+.mt-tabela .mt-acao { flex-wrap: wrap; }
+.crono-flutuante .timer-fields { margin-top: 10px; }
+@media (min-width: 701px) { .mt-tabela tbody td { padding-block: 8px; } }

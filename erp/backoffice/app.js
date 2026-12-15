@@ -281,6 +281,7 @@
           <nav class="crumbs" aria-label="Localização" ${['s03-dashboard', 's04-clientes', 's06-ficha-cliente'].includes(slug) ? 'hidden' : ''}>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<span class="cur" aria-current="page">${esc(c[0])}</span>` : `<a href="${c[1]}">${esc(c[0])}</a><span aria-hidden="true">/</span>`).join('')}</nav>
           <button type="button" class="search-global" data-action="cmdk" aria-label="Procurar cliente, NIF, documento ou tarefa (Ctrl K)">${ic('i-search')}<span>Procurar cliente, NIF, documento ou tarefa...</span><kbd>Ctrl K</kbd></button>
           <span class="spacer"></span>
+          ${cronoBotaoTopo()}
           <button type="button" class="btn btn-ghost btn-icon theme-toggle" data-action="tema" aria-label="Alternar entre tema claro e escuro" title="Tema claro / escuro">${ic('i-sun')}${ic('i-moon')}</button>
           ${app.real ? '' : `<button type="button" class="btn btn-ghost btn-icon bell" data-action="toast" data-msg="Sem notificações novas (simulação)." aria-label="Notificações">${ic('i-bell')}<span class="bell-dot" aria-hidden="true"></span></button>`}
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(R.ROLES.find((r) => r.id === app.role).label)}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
@@ -345,18 +346,58 @@
     ? stateBox('error', { title: 'Não foi possível carregar o trabalho', text: 'O servidor não respondeu. Tente novamente; se persistir, avise o administrador.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-dados' }) })
     : estado === 'sem-clientes' ? stateBox('empty', { title: semClientesTexto(), text: 'Sem clientes não há obrigações nem tarefas para acompanhar.', actions: acaoSemClientes() })
       : stateBox('loading');
-  // Cronómetro partilhado (painel e O meu trabalho); compacto fica recolhido até ser usado.
-  function cronometroHtml(compacto) {
-    const t = tmGet(); const ativo = app.real ? !!aCrono.estado : t.run || tmMs(t) > 0;
+  // Cronómetro global (2026-12-15): ícone na barra do topo abre um painel flutuante fora do #app,
+  // por isso continua aberto ao mudar de ecrã; fechado, o tempo continua a contar.
+  const podeCrono = () => !app.real || aPodeCronometrar();
+  const cronoUi = (() => { try { return JSON.parse(sessionStorage.getItem('rd-crono-ui')) || {}; } catch { return {}; } })();
+  const cronoGuardarUi = () => { try { sessionStorage.setItem('rd-crono-ui', JSON.stringify(cronoUi)); } catch { /* sem armazenamento: só nesta página */ } };
+  const cronoEstado = () => { if (app.real) { const c = aCrono.estado; return { ativo: !!c, conta: !!c?.running, ms: aCronoSeg() * 1000 }; } const t = tmGet(); const ms = tmMs(t); return { ativo: t.run || ms > 0, conta: t.run, ms }; };
+  function cronoBotaoTopo() {
+    if (!podeCrono()) return '';
+    return `<button type="button" class="btn btn-ghost crono-topo" data-action="crono" aria-controls="crono-painel" aria-expanded="${!!cronoUi.aberto}" aria-label="Cronómetro" title="Cronómetro">${ic('i-clock')}<span class="crono-mini" data-crono-mini aria-hidden="true"></span></button>`;
+  }
+  function cronoCorpo() {
     const face = '<div class="timer-face" id="tm-face" role="timer" aria-live="off">00:00:00</div>';
     const botoes = `<div class="timer-btns"><button type="button" class="btn btn-primary btn-sm" data-tm-act="toggle" id="tm-toggle">${ic('i-clock', 'i-sm')}<span>Iniciar</span></button><button type="button" class="btn btn-sm" data-tm-act="save" id="tm-save" disabled>${app.real ? 'Finalizar' : 'Guardar'}</button><button type="button" class="btn btn-ghost btn-sm" data-tm-act="reset" id="tm-reset" disabled>${app.real ? 'Descartar' : 'Repor'}</button></div>`;
     const campos = `<div class="timer-fields"><label class="sr-only" for="tm-cli">Cliente</label><select class="select" id="tm-cli" data-tm="client"><option value="">Cliente (opcional: interno)</option>${carteiraVisivel().map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
       <label class="sr-only" for="tm-act">Atividade</label><select class="select" id="tm-act" data-tm="activity">${(app.real ? ATIVIDADES : ['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Outra']).map((a) => `<option>${a}</option>`).join('')}</select></div>
       <p class="muted timer-today" id="tm-today"></p>`;
-    if (compacto) return `<details class="card timer timer-discreto" ${ativo ? 'open' : ''}><summary>${ic('i-clock', 'i-sm')}<span>Cronómetro</span>${face}</summary><div class="tm-row">${botoes}</div>${campos}</details>`;
-    return `<section class="card timer" aria-label="Cronómetro de atividade"><div class="tm-row"><span class="ico">${ic('i-clock')}</span>${face}
-      ${botoes}</div>
-      ${campos}</section>`;
+    return face + botoes + campos;
+  }
+  function cronoPainel() {
+    let el = document.getElementById('crono-painel');
+    if (!el) {
+      el = document.createElement('section'); el.id = 'crono-painel'; el.className = 'crono-flutuante'; el.hidden = true;
+      el.setAttribute('aria-labelledby', 'crono-titulo'); document.body.appendChild(el);
+    }
+    return el;
+  }
+  function cronoMontar() {
+    const el = cronoPainel(); const min = !!cronoUi.min;
+    el.classList.toggle('min', min);
+    el.innerHTML = `<div class="crono-cab"><span class="ico">${ic('i-clock', 'i-sm')}</span><h2 id="crono-titulo">Cronómetro</h2><span class="spacer"></span>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm crono-min" data-action="crono-min" aria-expanded="${!min}" aria-controls="crono-corpo" aria-label="${min ? 'Expandir o cronómetro' : 'Recolher o cronómetro'}" title="${min ? 'Expandir' : 'Recolher'}">${ic('i-down', 'i-sm')}</button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" data-action="crono-fechar" aria-label="Fechar o cronómetro (o tempo continua a contar)" title="Fechar">${ic('i-x', 'i-sm')}</button></div>
+      <div class="crono-corpo" id="crono-corpo">${cronoCorpo()}</div>`;
+    el.dataset.dono = app.me || '';
+    tmPaint();
+  }
+  // Depois de cada render: mostra o painel só com a barra da equipa visível e refaz o conteúdo se o foco não estiver nele.
+  function cronoSincronizar() {
+    const el = cronoPainel(); const visivel = !!cronoUi.aberto && !!$('.crono-topo');
+    if (visivel && !el.contains(document.activeElement)) cronoMontar();
+    el.hidden = !visivel;
+    if (!$('.crono-topo')) el.innerHTML = '';
+  }
+  function cronoAbrir(focar) {
+    if (!podeCrono()) return;
+    cronoUi.aberto = true; cronoGuardarUi(); cronoMontar(); cronoPainel().hidden = false;
+    $('.crono-topo')?.setAttribute('aria-expanded', 'true');
+    if (focar) $('#tm-toggle')?.focus();
+  }
+  function cronoFechar(devolverFoco) {
+    cronoUi.aberto = false; cronoGuardarUi(); cronoPainel().hidden = true;
+    const b = $('.crono-topo'); if (b) { b.setAttribute('aria-expanded', 'false'); if (devolverFoco) b.focus(); }
   }
   // Atividade sugerida ao cronometrar a partir de uma obrigação.
   const atividadeDe = (o) => ['ivad', 'ivap', 'recap'].includes(o) ? 'IVA' : ['dmr', 'ret', 'ssdr', 'ssp'].includes(o) ? 'Salários' : o === 'fecho' ? 'Fecho' : o === 'efat' ? 'Lançamentos' : '';
@@ -406,32 +447,33 @@
     const prazoCel = (it) => {
       const d = qtdDias(it.prazo);
       const marca = d < 0 ? tone(`Atrasado ${-d} d`, 'danger', 'st-at') : d === 0 ? tone('Hoje', 'warning', 'i-clock') : '';
-      return `<span class="mt-prazo">${fmtD(it.prazo)}</span>${marca ? ' ' + marca : ''}`;
+      return `<span class="mt-prazo">${fmtD(it.prazo)}</span>${marca ? '<div class="mt-marca">' + marca + '</div>' : ''}`;
     };
-    const estadoCel = (it) => it.tipo === 'Obrigação' ? badge(it.cell.shown) + (it.cell.shown === 'at' ? `<div class="sub">${esc(ST(it.cell.st).label)}</div>` : '')
+    const motivoBloqueio = (it) => eventosDaCelula(it.y, it.m, it.cliente, it.o).filter(e => e.st === 'bl' && e.motivo).at(-1)?.motivo || '';
+    const estadoCel = (it) => it.tipo === 'Obrigação' ? badge(it.cell.shown === 'at' ? it.cell.st : it.cell.shown) + (it.bloqueio && motivoBloqueio(it) ? `<div class="sub">${esc(motivoBloqueio(it))}</div>` : '')
       : tone(it.estado, it.espera ? 'warning' : 'neutral', it.espera ? 'st-ad' : '');
     const cronoBtn = (it) => it.tipo === 'Pedido' || (app.real && !aPodeCronometrar()) ? '' : btn('', { cls: 'btn-ghost btn-sm btn-icon', icon: 'i-clock', action: 'tm-contexto',
       attrs: `data-cli="${esc(it.cliente)}" ${it.tarefa && app.real ? `data-tarefa="${esc(it.tarefa.id)}"` : ''} data-act="${esc(it.o ? atividadeDe(it.o) : '')}" aria-label="Cronometrar: ${esc(it.titulo)}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}, ${esc(C(it.cliente).name)}" title="Cronometrar"` });
     const acaoCel = (it) => {
-      const texto = UI.proximaAcao(it.tipo, it.tipo === 'Obrigação' ? it.cell.st : it.estado);
       const concluir = it.tarefa && podeAlterarTarefa(it.tarefa) ? btn('Concluir', { cls: 'btn-sm', action: 'mudar-tarefa', attrs: `data-id="${esc(it.tarefa.id)}" data-acao="concluir"` }) : '';
-      return `<div class="mt-acao"><span>${esc(texto)}</span>${concluir}${cronoBtn(it)}</div>`;
+      return `<div class="mt-acao">${concluir}${cronoBtn(it)}</div>`;
     };
-    const trabalhoCel = (it) => `<a href="${esc(it.href)}">${esc(it.titulo)}</a><div class="sub">${it.tipo}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}${ambito === 'carteira' && it.owner ? ' · ' + esc(U(it.owner).name) : ''}</div>`;
+    // Fila compacta: cliente na linha de baixo do trabalho e a próxima ação junto do estado.
+    const trabalhoCel = (it) => `<a href="${esc(it.href)}">${esc(it.titulo)}</a><div class="sub">${esc(C(it.cliente)?.name || '')} · ${it.tipo}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}${ambito === 'carteira' && it.owner ? ' · ' + esc(U(it.owner).name) : ''}</div>`;
+    const proximaCel = (it) => `<div class="sub mt-proxima">${esc(UI.proximaAcao(it.tipo, it.tipo === 'Obrigação' ? it.cell.st : it.estado))}</div>`;
 
     let corpo;
-    if (estado !== 'ok') corpo = `<div class="panel">${caixaEstado(estado)}</div>`;
+    if (estado !== 'ok') corpo = `<div class="panel-body">${caixaEstado(estado)}</div>`;
     else if (!todos.length) {
-      corpo = `<div class="panel">${stateBox('empty', ambito === 'eu'
+      corpo = `<div class="panel-body">${stateBox('empty', ambito === 'eu'
         ? { title: 'Sem trabalho atribuído a si', text: `Não há tarefas nem obrigações em aberto em seu nome nos períodos de ${periodosTxt}.`, actions: link(url('meu-trabalho', { f: filtro, a: 'carteira' }), 'Ver toda a carteira') }
         : { title: 'Sem trabalho em aberto na carteira', text: `Todas as obrigações dos períodos de ${periodosTxt} estão submetidas, concluídas ou não se aplicam.`, actions: '' })}</div>`;
     } else {
       corpo = table([
         { h: 'Trabalho', f: trabalhoCel },
-        { h: 'Cliente', f: it => clientLink(C(it.cliente)) },
         { h: 'Prazo', f: prazoCel },
-        { h: 'Estado', f: estadoCel },
-        { h: 'Próxima ação', f: acaoCel }
+        { h: 'Estado e próxima ação', f: (it) => estadoCel(it) + proximaCel(it) },
+        { h: '<span class="sr-only">Ações</span>', f: acaoCel, cls: 'mt-col-acao' }
       ], items, {
         label: 'Trabalho prioritário', cls: 'mt-tabela',
         rowAttr: (it) => `data-href="${esc(it.href)}" class="${it.atraso ? 'linha-atraso' : it.bloqueio ? 'linha-bloqueio' : ''}"`,
@@ -451,32 +493,6 @@
     // Filtros que o resumo não cobre ficam como ligações secundárias.
     const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'todas'].map((id) =>
       `<a class="btn btn-sm${filtro === id ? ' btn-primary' : ''}" href="${url('meu-trabalho', { f: id, a: ambito })}"${filtro === id ? ' aria-current="page"' : ''}>${filtros[id]}${contagem(id)}</a>`).join('') + '</nav>';
-    // Até cinco prioridades: atrasos, bloqueios e o que vence hoje. Só na vista inicial, para não duplicar a fila filtrada.
-    const motivoDe = (it) => {
-      const d = qtdDias(it.prazo);
-      if (it.bloqueio) {
-        const ev = eventosDaCelula(it.y, it.m, it.cliente, it.o).filter(e => e.st === 'bl' && e.motivo).at(-1);
-        return 'Bloqueada' + (ev ? ': ' + ev.motivo : '') + (d < 0 ? ` (atrasada ${-d} d)` : '');
-      }
-      if (d < 0 || it.atraso) return d < 0 ? `Atrasado ${-d} ${-d === 1 ? 'dia' : 'dias'}` : 'Fora do prazo interno';
-      if (d === 0) return 'Vence hoje';
-      return '';
-    };
-    // Alterna atraso, bloqueio e vence hoje, para que um tipo não esconda os outros.
-    const prioritarios = [];
-    if (estado === 'ok' && filtro === 'todas') {
-      const cat = (it) => it.bloqueio ? 1 : (qtdDias(it.prazo) < 0 || it.atraso) ? 0 : 2;
-      const grupos = [[], [], []];
-      todos.map(it => ({ it, motivo: motivoDe(it) })).filter(x => x.motivo).sort((a, b) => a.it.prazo - b.it.prazo).forEach(x => grupos[cat(x.it)].push(x));
-      prioritarios.push(...UI.intercalar(grupos, 5));
-    }
-    const totalPrio = estado !== 'ok' || filtro !== 'todas' ? 0 : todos.filter(it => motivoDe(it)).length;
-    const prioridades = estado !== 'ok' || filtro !== 'todas' ? '' : `<section class="panel mt-prio" aria-labelledby="h-prio"><div class="panel-head"><h2 id="h-prio">Comece por aqui</h2><span class="spacer"></span>${totalPrio > 5 ? `<span class="muted">5 de ${totalPrio}</span>` : ''}</div>
-      ${prioritarios.length ? `<ol class="mt-prio-lista">${prioritarios.map(({ it, motivo }) => `<li class="${it.bloqueio ? 'bloq' : it.atraso || qtdDias(it.prazo) < 0 ? 'risco' : 'hoje'}">
-        <div class="mt-prio-o"><a href="${esc(it.href)}">${esc(it.titulo)}</a><span class="sub">${esc(C(it.cliente).name)}${it.periodoTxt ? ' · ' + it.tipo.toLowerCase() + ' de ' + it.periodoTxt : ''}</span></div>
-        <div class="mt-prio-m"><span class="mt-prazo">${fmtD(it.prazo)}</span><span class="motivo">${esc(motivo)}</span></div>
-        <a class="mt-prio-a" href="${esc(it.href)}">${esc(UI.proximaAcao(it.tipo, it.tipo === 'Obrigação' ? it.cell.st : it.estado))}${ic('i-right', 'i-sm')}</a></li>`).join('')}</ol>`
-        : `<p class="muted mt-prio-vazio">${ic('i-check', 'i-sm')} Nada em atraso, bloqueado ou a vencer hoje${ambito === 'eu' ? ' em seu nome' : ' na carteira'}. Siga a fila abaixo.</p>`}</section>`;
     const ambitos = `<div class="seg mt-ambito" role="group" aria-label="Âmbito">${[['eu', 'Atribuído a mim'], ['carteira', 'Toda a carteira']].map(([id, label]) =>
       `<a href="${url('meu-trabalho', { f: filtro, a: id })}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
     const sub = (ambito === 'eu' ? 'Trabalho atribuído a si' : 'Todo o trabalho em aberto') + ' na carteira autorizada' +
@@ -488,9 +504,10 @@
       (podeCredenciais ? link('#/s07-cofre-acessos', 'Consultar credenciais', 'btn-sm', 'i-key') : '') +
       (podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : '');
     const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
+    // Composição simples (2026-12-15): indicadores que filtram, uma fila única ordenada e, ao lado, avisos e atividade.
+    const fila = `<section class="panel mt-fila" aria-labelledby="h-fila"><div class="panel-head"><h2 id="h-fila">${filtro === 'todas' ? 'A fazer' : esc(filtros[filtro])}</h2>${estado === 'ok' ? `<span class="pill">${items.length}</span>` : ''}<span class="spacer"></span>${chips}</div>${corpo}</section>`;
     return page('O meu trabalho', sub, atalhosMt,
-      `<div class="mt-topo">${ambitos}</div>` + resumo + aPendencias() + prioridades + `<div class="mt-barra">${chips}${filtro !== 'todas' && !['semana'].includes(filtro) ? `<span class="mt-filtro-ativo" role="status">Filtro: ${filtros[filtro]} · <a href="${url('meu-trabalho', { f: 'todas', a: ambito })}">ver todas</a></span>` : ''}</div>` + (!app.real || aPodeCronometrar() ? cronometroHtml(true) : '') + corpo +
-      (recent.length ? '<div class="mt-4">' + panel('A sua atividade recente', timeline(recent.map(entradaHistorico))) + '</div>' : ''));
+      `<div class="mt-topo">${ambitos}</div>` + resumo + `<div class="mt-grelha">${fila}${aLadoTrabalho(recent)}</div>`);
   };
   S['s03-dashboard'] = () => {
     const rows = aSemFecho(periodo(referencia.y, referencia.m)); const n = countMonth(rows);
@@ -570,7 +587,6 @@
     const recentAcc = R.audit.filter((a) => a.action === 'Pediu revelação de acesso' && filtroCarteira({ client: a.client })).sort((x, y) => y.at - x.at).slice(0, 4).map((a) => { const ac = R.accesses.find((x) => x.client === a.client && x.platform !== 'Banco (consulta)'); return ac ? { a, plat: ac.platform } : null; }).filter(Boolean);
     const acessosCard = allowed('s07-cofre-acessos') ? `<section class="card acc-card" aria-labelledby="h-acc"><div class="card-head"><span class="ico">${ic('i-key')}</span><div><h2 id="h-acc">Consulta de acessos</h2><div class="sub">Últimos acessos de clientes à plataforma</div></div><a class="more" href="#/s07-cofre-acessos">Ver todos →</a></div>
       <ul class="acc-recent" aria-label="Últimos acessos">${recentAcc.map(({ a, plat }) => `<li><span class="ic">${ic('i-user')}</span><a href="#/s06-ficha-cliente?id=${a.client}">${esc(C(a.client).name)}</a><span class="pill">${esc(plat)}</span><span class="when">${whenTxt(a.at)}</span></li>`).join('') || '<li class="muted">Sem consultas recentes.</li>'}</ul></section>` : '';
-    const cronometro = !app.real || aPodeCronometrar() ? cronometroHtml() : '';
     // Responsáveis com obrigações em risco no período: onde o Administrador precisa de intervir.
     const porResp = new Map();
     rows.forEach((r) => Object.values(r.cells).forEach((c) => {
@@ -583,7 +599,7 @@
     const quickBar = `<nav class="quick-bar" aria-label="Ações rápidas">${quickA.map((a) => `<a class="btn btn-sm" href="${a[0]}">${ic(a[1], 'i-sm')}${a[2]}</a>`).join('')}</nav>`;
     return `<div class="dash">
       <div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${hello}, <strong>${esc(me.name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">${estadoDados() === 'ok' ? 'O que está em risco no período de ' + rotuloPeriodo(referencia.y, referencia.m) + '.' : 'Resumo da operação do gabinete.'}</p></div>${link('#/meu-trabalho', 'O meu trabalho', 'btn-sm', 'i-tasks')}</div>
-        ${quickBar}<div class="dash-meta">${cronometro}</div></div>
+        ${quickBar}</div>
       ${estadoDados() !== 'ok' ? `<div class="panel">${caixaEstado(estadoDados())}</div></div>` : `<div class="dash-top">${kpis}${aPendencias()}</div>
       <div class="dash-mid">${mapa}${agenda}${tasks}</div>
       <div class="dash-bot" style="grid-template-columns:${verHonorarios ? 'minmax(0,3fr) minmax(0,1fr)' : 'minmax(0,1fr)'}">${app.real ? respCard : acessosCard}${verHonorarios ? fin : ''}</div></div>`}`;
@@ -2055,6 +2071,7 @@
     const pos = lerPreferencia(mapPositionKey, {});
     window.scrollTo(0, slug === 's08-mapa-mensal' && pos.key === chavePosicao() ? pos.page : 0);
     if (app.aviso) { toast(app.aviso); app.aviso = null; }
+    cronoSincronizar();
   }
   window.addEventListener('hashchange', () => { wizStep = /s06/.test(location.hash) ? wizStep : 1; revStep = 1; render(); });
 
@@ -2091,7 +2108,7 @@
       case 'nav-close': closeNavigation(); break;
       case 'nav-toggle': navState.recolhida = !navState.recolhida; guardarPreferencia(navStateKey, navState); render(); $('.desktop-menu')?.focus(); break;
       case 'tema': { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('rd-tema', t); } catch {} break; }
-      case 'sair': pedir('auth/sair', {}).catch(() => {}).finally(() => { app.me = null; location.hash = '#/s01-login'; location.reload(); }); break;
+      case 'sair': try { sessionStorage.removeItem('rd-crono-ui'); } catch { /* sem armazenamento */ } pedir('auth/sair', {}).catch(() => {}).finally(() => { app.me = null; location.hash = '#/s01-login'; location.reload(); }); break;
       case 'acesso-novo': abrirAcesso(); break;
       case 'acesso-editar': abrirAcesso(a.dataset.id); break;
       case 'cv-ver': case 'cv-copiar': case 'cv-copiar-u': acaoCofre(a.dataset.action, a); break;
@@ -2150,14 +2167,17 @@
       case 'new-task': abrirNovaTarefa(a.dataset.id); break;
       case 'mudar-tarefa': mudarTarefa(a); break;
       case 'recarregar-dados': falhados.clear(); Promise.all(refPeriodos().map(([y, m]) => carregarPeriodo(y, m))).then(render, () => { render(); toast('Continua sem ligação ao servidor.', { error: true }); }); break;
+      case 'crono': if (cronoUi.aberto && !cronoPainel().hidden) cronoFechar(); else cronoAbrir(true); break;
+      case 'crono-min': cronoUi.min = !cronoUi.min; cronoGuardarUi(); cronoMontar(); $('.crono-min')?.focus(); break;
+      case 'crono-fechar': cronoFechar(true); break;
       case 'tm-contexto': {
         // Cronómetro a partir de uma linha: aproveita cliente e atividade; não troca um que já esteja a contar.
-        if (app.real) { aCronoAcao('iniciar', a.dataset.tarefa ? { task: a.dataset.tarefa, activity: a.dataset.act || 'Outra' } : { client: a.dataset.cli || null, activity: a.dataset.act || 'Outra' }); break; }
+        if (app.real) { cronoAbrir(false); aCronoAcao('iniciar', a.dataset.tarefa ? { task: a.dataset.tarefa, activity: a.dataset.act || 'Outra' } : { client: a.dataset.cli || null, activity: a.dataset.act || 'Outra' }); break; }
         const t = tmGet();
         if (t.run) { toast('O cronómetro já está a contar. Pause ou guarde antes de começar outro.', { error: true }); break; }
         if (tmMs(t) > 0 && (t.client !== a.dataset.cli)) { toast('Há tempo por guardar no cronómetro. Guarde ou reponha primeiro.', { error: true }); break; }
         t.client = a.dataset.cli || ''; if (a.dataset.act) t.activity = a.dataset.act; t.start = Date.now(); t.run = true; tmSet(t);
-        const d = $('.timer-discreto'); if (d) d.open = true; tmPaint();
+        cronoAbrir(false); tmPaint();
         toast('Cronómetro iniciado para ' + C(t.client).name + '.');
         break;
       }
@@ -2231,6 +2251,10 @@
   const tmFmt = (ms) => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, '0')).join(':'); };
   const tmLog = () => { try { return JSON.parse(localStorage.getItem(TM_LOG)) || []; } catch { return []; } };
   function tmPaint() {
+    if (podeCrono()) {
+      const e = cronoEstado(); const txt = e.ativo ? tmFmt(e.ms) : '';
+      document.querySelectorAll('[data-crono-mini]').forEach((m) => { m.textContent = txt; const b = m.closest('button'); b.classList.toggle('on', e.conta); b.classList.toggle('pausa', e.ativo && !e.conta); const rot = e.ativo ? (e.conta ? 'Cronómetro, a contar' : 'Cronómetro, em pausa') : 'Cronómetro'; if (b.getAttribute('aria-label') !== rot) b.setAttribute('aria-label', rot); });
+    }
     if (app.real) { aTmPaint(); return; } /* A: cronómetro do servidor */
     const face = document.getElementById('tm-face'); if (!face) return;
     const t = tmGet(); const ms = tmMs(t);
@@ -2435,6 +2459,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if ($('.main') && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdk(); return; }
+    if (e.key === 'Escape' && e.target.closest?.('#crono-painel')) { cronoFechar(true); return; }
     if (e.key === 'Escape') { if (app.pop) { closePop(true); return; } if ($('#sidebar.open')) { closeNavigation(); return; } closeLayer(); return; }
     const cb = e.target.closest && e.target.closest('.cellbtn');
     if (cb && e.key === 'Enter') { e.preventDefault(); openCellPop(cb); return; }
@@ -3253,11 +3278,28 @@
   // Pendências no painel e em O meu trabalho: pedidos de documentos (Agente B) e acessos a expirar em 30 dias.
   const aPedidos = () => (R.pedidos || []).filter((p) => (p.estado || p.status) === 'aberto');
   const aPrazoPedido = (p) => { const v = p.prazo || p.due; return v instanceof Date ? v : v ? dia(String(v).slice(0, 10)) : null; };
-  function aPendencias() {
-    if (!app.real) return '';
+  function aAvisosDados() {
     const abertos = aPedidos(), atrasados = abertos.filter((p) => { const d = aPrazoPedido(p); return d && d < R.TODAY; });
     const limite = new Date(R.TODAY.getTime() + 30 * 86400000);
     const expirar = R.accesses.filter((a) => a.valid && a.valid >= R.TODAY && a.valid <= limite && a.state !== 'revogado' && filtroCarteira(a)).sort((x, y) => x.valid - y.valid);
+    return { abertos, atrasados, expirar };
+  }
+  // O meu trabalho: avisos compactos (pedidos e acessos) e a atividade recente, numa coluna ao lado da fila.
+  function aLadoTrabalho(recent) {
+    const blocos = [];
+    if (app.real) {
+      const { abertos, atrasados, expirar } = aAvisosDados();
+      const linha = (href, rotulo, n, cls) => `<li class="${n ? cls || '' : 'zero'}"><a href="${esc(href)}">${rotulo}</a><span class="pill">${n}</span></li>`;
+      const itens = (allowed('s18-pedidos-documentos') ? linha('#/s18-pedidos-documentos?f=abertos', 'Pedidos ao cliente em aberto', abertos.length) + linha('#/s18-pedidos-documentos?e=aberto&at=1', 'Pedidos com prazo ultrapassado', atrasados.length, 'risco') : '') +
+        (allowed('s07-cofre-acessos') ? linha(urlCofre({}), 'Acessos a expirar em 30 dias', expirar.length, 'aviso') : '');
+      if (itens) blocos.push(`<section class="panel mt-avisos" aria-labelledby="h-avisos"><div class="panel-head"><h2 id="h-avisos">Avisos</h2></div><ul class="mt-avisos-lista">${itens}</ul></section>`);
+    }
+    if (recent.length) blocos.push(panel('A sua atividade recente', timeline(recent.map(entradaHistorico))));
+    return blocos.length ? `<aside class="mt-lado" aria-label="Avisos e atividade recente">${blocos.join('')}</aside>` : '';
+  }
+  function aPendencias() {
+    if (!app.real) return '';
+    const { abertos, atrasados, expirar } = aAvisosDados();
     const cartoes = [];
     if (allowed('s18-pedidos-documentos')) cartoes.push(`<section class="card" aria-labelledby="a-h-ped"><div class="card-head"><span class="ico">${ic('i-inbox')}</span><div><h2 id="a-h-ped">Pendências de documentos</h2><div class="sub">Pedidos ao cliente em aberto</div></div></div>
       <ul class="acc-recent sem-ic"><li><a href="#/s18-pedidos-documentos?f=abertos">Em aberto</a><span class="pill">${abertos.length}</span></li><li><a href="#/s18-pedidos-documentos?e=aberto&at=1">Com prazo ultrapassado</a><span class="pill">${atrasados.length}</span>${atrasados.length ? ' ' + tone('Atrasados', 'danger', 'st-at') : ''}</li></ul></section>`);
@@ -3437,7 +3479,7 @@
       <div class="field"><label for="a-hn-nota">Nota (opcional)</label><input class="input" id="a-hn-nota" name="note" maxlength="300"></div>
       <p role="alert" class="err" data-a-erro style="grid-column:1/-1"></p><div><button class="btn btn-primary" type="submit">Registar tempo</button></div></form>`) : '';
     return page('Registo de horas', `Tempo registado por colaborador, por dia e por mês. ${veOutros ? 'Vê o seu tempo e o que o seu perfil permite.' : 'Vê apenas o seu tempo.'}`, '',
-      barra + (aPodeCronometrar() ? cronometroHtml(true) : '') + corpo + `<div class="mt-4">${formulario}</div>`);
+      barra + corpo + `<div class="mt-4">${formulario}</div>`);
   }
   document.addEventListener('change', (e) => {
     if (e.target.matches?.('[data-a-hu]')) { const { q } = parse(); location.hash = url('s19-registo-horas', { v: q.v || 'dia', d: q.d || '', u: e.target.value }); }

@@ -402,15 +402,18 @@
   // Atividade sugerida ao cronometrar a partir de uma obrigação.
   const atividadeDe = (o) => ['ivad', 'ivap', 'recap'].includes(o) ? 'IVA' : ['dmr', 'ret', 'ssdr', 'ssp'].includes(o) ? 'Salários' : o === 'fecho' ? 'Fecho' : o === 'efat' ? 'Lançamentos' : '';
 
+  const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'; };
   S['meu-trabalho'] = (q) => {
-    const filtros = { hoje: 'Vence hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', tarefas: 'Tarefas abertas', todas: 'Todas' };
-    const filtro = Object.hasOwn(filtros, q.f) ? q.f : 'todas';
+    const filtros = { hoje: 'Vence hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', tarefas: 'Tarefas abertas', proximos: 'Próximos prazos', todas: 'Todas' };
+    // Sem filtro no endereço: dashboard do dia. Com filtro: lista completa.
+    const resumoDia = !Object.hasOwn(filtros, q.f);
+    const filtro = resumoDia ? 'todas' : q.f;
     const ambito = q.a === 'carteira' ? 'carteira' : 'eu';
     const dia = 86400000;
     const hoje = R.TODAY.getTime();
     const me = ME();
     const qtdDias = date => Math.round((date - hoje) / dia);
-    const ctx = { origem: 'trabalho', f: filtro, a: ambito };
+    const ctx = { origem: 'trabalho', f: resumoDia ? 'dia' : filtro, a: ambito };
     const meu = (owner) => ambito === 'carteira' || owner === me;
     const item = (tipo, titulo, cliente, prazo, estado, href, extra) =>
       ({ tipo, titulo, cliente, prazo, estado, href, espera: false, bloqueio: false, atraso: false, ...extra });
@@ -435,6 +438,7 @@
       if (f === 'atraso') return d < 0 || it.atraso;
       if (f === 'espera') return it.espera;
       if (f === 'tarefas') return it.tipo === 'Tarefa';
+      if (f === 'proximos') return d >= 0;
       return true;
     };
     const todos = [...tarefas, ...obrigacoes, ...pendencias];
@@ -466,7 +470,7 @@
     if (estado !== 'ok') corpo = `<div class="panel-body">${caixaEstado(estado)}</div>`;
     else if (!todos.length) {
       corpo = `<div class="panel-body">${stateBox('empty', ambito === 'eu'
-        ? { title: 'Sem trabalho atribuído a si', text: `Não há tarefas nem obrigações em aberto em seu nome nos períodos de ${periodosTxt}.`, actions: link(url('meu-trabalho', { f: filtro, a: 'carteira' }), 'Ver toda a carteira') }
+        ? { title: 'Sem trabalho atribuído a si', text: `Não há tarefas nem obrigações em aberto em seu nome nos períodos de ${periodosTxt}.`, actions: link(url('meu-trabalho', { f: resumoDia ? '' : filtro, a: 'carteira' }), 'Ver toda a carteira') }
         : { title: 'Sem trabalho em aberto na carteira', text: `Todas as obrigações dos períodos de ${periodosTxt} estão submetidas, concluídas ou não se aplicam.`, actions: '' })}</div>`;
     } else {
       corpo = table([
@@ -491,10 +495,10 @@
       return `<a class="mt-ind ${cls} ${n ? '' : 'zero'}${ativo ? ' on' : ''}" href="${url('meu-trabalho', { f: ativo ? 'todas' : id, a: ambito })}"${ativo ? ' aria-current="page"' : ''} aria-label="${label}: ${n}${ativo ? ', filtro ativo; clique para ver todas' : ''}">${ic(icon)}<span class="v">${n}</span><span class="l">${label}</span></a>`;
     }).join('')}</nav>`;
     // Filtros que o resumo não cobre ficam como ligações secundárias.
-    const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'todas'].map((id) =>
+    const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'proximos', 'todas'].map((id) =>
       `<a class="btn btn-sm${filtro === id ? ' btn-primary' : ''}" href="${url('meu-trabalho', { f: id, a: ambito })}"${filtro === id ? ' aria-current="page"' : ''}>${filtros[id]}${contagem(id)}</a>`).join('') + '</nav>';
     const ambitos = `<div class="seg mt-ambito" role="group" aria-label="Âmbito">${[['eu', 'Atribuído a mim'], ['carteira', 'Toda a carteira']].map(([id, label]) =>
-      `<a href="${url('meu-trabalho', { f: filtro, a: id })}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
+      `<a href="${url('meu-trabalho', { f: resumoDia ? '' : filtro, a: id })}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
     const sub = (ambito === 'eu' ? 'Trabalho atribuído a si' : 'Todo o trabalho em aberto') + ' na carteira autorizada' +
       (app.real ? ` (${carteiraVisivel().length} ${carteiraVisivel().length === 1 ? 'cliente' : 'clientes'}). Hoje, ${fmtD(R.TODAY)}; períodos de ${periodosTxt}.` : `. Dados de demonstração de ${fmtD(R.TODAY)}.`);
     // Atalhos só com o que o perfil pode fazer: o cofre lê-se com SG/AF e as tarefas criam-se com SG, CC, TC e AF (worker).
@@ -503,10 +507,44 @@
     const atalhosMt = (allowed('s04-clientes') ? link('#/s04-clientes', 'Consultar clientes', 'btn-sm', 'i-building') : '') +
       (podeCredenciais ? link('#/s07-cofre-acessos', 'Consultar credenciais', 'btn-sm', 'i-key') : '') +
       (podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : '');
+    if (resumoDia) {
+      // Dashboard de operação (2026-12-15): mesmo modelo do Painel, só com o trabalho de quem entra.
+      const lista = (f) => url('meu-trabalho', { f, a: ambito });
+      const kpi = (cls, icon, label, f) => `<a class="kpi-card ${cls}" href="${lista(f)}"><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${conta(f)}</span></span></a>`;
+      const cab = `<div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${saudacao()}, <strong>${esc(U(me).name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">${ambito === 'eu' ? 'O seu trabalho' : 'O trabalho da carteira'} para hoje, ${R.TODAY.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}.</p></div></div>
+        <div class="od-acoes">${ambitos}${podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}</div></div>`;
+      if (estado !== 'ok' || !todos.length) return `<div class="dash dash-op">${cab}<div class="panel">${corpo}</div></div>`;
+      const atrasado = (it) => it.atraso || qtdDias(it.prazo) < 0;
+      const porPrazo = [...todos].sort((a, b) => a.prazo - b.prazo);
+      const curto = (it) => it.o ? OB(it.o).short : it.titulo;
+      // Alterna atraso, bloqueio e vence hoje, para que um tipo não esconda os outros; sobra espaço, entra o que vem a seguir.
+      const grupos = [[], [], [], []];
+      porPrazo.forEach((it) => grupos[it.bloqueio ? 1 : atrasado(it) ? 0 : qtdDias(it.prazo) === 0 ? 2 : 3].push(it));
+      const urgentes = grupos[0].length + grupos[1].length + grupos[2].length;
+      const prio = [...UI.intercalar(grupos.slice(0, 3), 6), ...grupos[3]].slice(0, 6).sort((a, b) => peso(a) - peso(b) || a.prazo - b.prazo);
+      const situacao = (it) => it.bloqueio ? badge('bl') : atrasado(it) ? badge('at') : qtdDias(it.prazo) === 0 ? tone('Hoje', 'warning', 'i-clock') : it.tipo === 'Obrigação' ? badge(it.cell.shown) : tone(it.estado, it.espera ? 'warning' : 'neutral', it.espera ? 'st-ad' : '');
+      const prioCard = `<section class="card" aria-labelledby="h-op-prio"><div class="card-head"><span class="ico">${ic('i-alert')}</span><div><h2 id="h-op-prio">Prioridades</h2><div class="sub">${urgentes ? `${urgentes} ${urgentes === 1 ? 'trabalho urgente' : 'trabalhos urgentes'}: em atraso, bloqueados ou para hoje` : 'Nada urgente. O que vem a seguir'}</div></div></div>
+        <div class="table-scroll"><table class="mini-table od-prio"><thead><tr><th scope="col">Cliente</th><th scope="col">Trabalho</th><th scope="col">Estado</th><th scope="col">Prazo</th><th scope="col"><span class="sr-only">Cronometrar</span></th></tr></thead><tbody>${prio.map((it) => `<tr><td><span class="od-corta" title="${esc(C(it.cliente).name)}">${esc(C(it.cliente).name)}</span></td><td><a class="od-corta" href="${esc(it.href)}" title="${esc(it.titulo)}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}">${esc(curto(it))}</a></td><td>${situacao(it)}</td><td>${fmtDs(it.prazo)}</td><td>${cronoBtn(it)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="card-foot"><a href="${lista('todas')}">Ver todo o trabalho (${todos.length}) →</a></div></section>`;
+      // Próximos prazos agrupados por dia e obrigação.
+      const ag = new Map();
+      porPrazo.filter((it) => qtdDias(it.prazo) >= 0 && it.tipo !== 'Tarefa').forEach((it) => { const k = fmtD(it.prazo) + (it.o ? it.o + it.m : it.titulo + it.cliente); const e = ag.get(k) || { it, n: 0 }; e.n++; ag.set(k, e); });
+      const dias = [...ag.values()].slice(0, 5);
+      const agendaCard = `<section class="card" aria-labelledby="h-op-ag"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-op-ag">Próximos prazos</h2></div></div>
+        <ol class="agenda">${dias.map(({ it, n }) => `<li><span class="dot" aria-hidden="true"></span><span class="when">${qtdDias(it.prazo) === 0 ? 'Hoje' : `${it.prazo.getDate()} ${MONTHS[it.prazo.getMonth()].slice(0, 3).toLowerCase()}`}</span><span class="what"><a href="${esc(n === 1 ? it.href : lista('proximos'))}">${esc(curto(it))}</a>${n > 1 ? ` (${n} clientes)` : ''}</span></li>`).join('') || '<li class="muted">Sem prazos por vencer.</li>'}</ol>
+        <div class="card-foot"><a href="${lista('proximos')}">Ver próximos →</a></div></section>`;
+      const minhas = porPrazo.filter((it) => it.tipo === 'Tarefa');
+      const tarefasCard = `<section class="card" aria-labelledby="h-op-tar"><div class="card-head"><span class="ico">${ic('i-tasks')}</span><div><h2 id="h-op-tar">Tarefas</h2></div></div>
+        <ul class="task-list">${minhas.slice(0, 5).map((it) => `<li>${podeAlterarTarefa(it.tarefa) ? `<button type="button" class="box" data-action="mudar-tarefa" data-id="${esc(it.tarefa.id)}" data-acao="concluir" aria-label="Concluir: ${esc(it.titulo)}" title="Concluir"></button>` : ''}<a href="${esc(it.href)}" title="${esc(it.titulo)}, ${esc(C(it.cliente)?.name || '')}">${esc(it.titulo)}</a><span class="od-prazo${atrasado(it) ? ' risco' : ''}">${qtdDias(it.prazo) === 0 ? 'Hoje' : fmtDs(it.prazo)}</span></li>`).join('') || '<li class="muted">Sem tarefas em aberto.</li>'}</ul>
+        <div class="card-foot"><a href="${lista('tarefas')}">Ver tarefas (${minhas.length}) →</a></div></section>`;
+      return `<div class="dash dash-op">${cab}
+        <div class="dash-top"><div class="kpi-row">${kpi('danger', 'i-alert', 'Em atraso', 'atraso')}${kpi('doc', 'i-clock', 'Vence hoje', 'hoje')}${kpi('doc', 'st-ad', 'A aguardar terceiros', 'espera')}${kpi('ok', 'i-tasks', 'Tarefas abertas', 'tarefas')}</div></div>
+        <div class="dash-mid">${prioCard}${agendaCard}${tarefasCard}</div>${aAvisosDia()}</div>`;
+    }
     const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
     // Composição simples (2026-12-15): indicadores que filtram, uma fila única ordenada e, ao lado, avisos e atividade.
     const fila = `<section class="panel mt-fila" aria-labelledby="h-fila"><div class="panel-head"><h2 id="h-fila">${filtro === 'todas' ? 'A fazer' : esc(filtros[filtro])}</h2>${estado === 'ok' ? `<span class="pill">${items.length}</span>` : ''}<span class="spacer"></span>${chips}</div>${corpo}</section>`;
-    return page('O meu trabalho', sub, atalhosMt,
+    return page('O meu trabalho', sub, link(url('meu-trabalho', { a: ambito }), 'Voltar ao resumo', 'btn-sm') + atalhosMt,
       `<div class="mt-topo">${ambitos}</div>` + resumo + `<div class="mt-grelha">${fila}${aLadoTrabalho(recent)}</div>`);
   };
   S['s03-dashboard'] = () => {
@@ -521,8 +559,7 @@
     const missing = R.requests.filter(q => filtroCarteira(q) && q.status !== 'Respondido').length;
     const newReq = R.requests.filter(q => filtroCarteira(q) && q.status === 'Enviado').length;
     const me = U(ME());
-    const hour = new Date().getHours();
-    const hello = hour < 12 ? 'Bom dia' : hour < 20 ? 'Boa tarde' : 'Boa noite';
+    const hello = saudacao();
     const dateTxt = R.TODAY.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const applicable = Object.values(n).reduce((a, b) => a + b, 0) - n.na;
     const pct = applicable ? Math.round(((n.su + n.ok) / applicable) * 100) : 0;
@@ -3284,7 +3321,16 @@
     const expirar = R.accesses.filter((a) => a.valid && a.valid >= R.TODAY && a.valid <= limite && a.state !== 'revogado' && filtroCarteira(a)).sort((x, y) => x.valid - y.valid);
     return { abertos, atrasados, expirar };
   }
-  // O meu trabalho: avisos compactos (pedidos e acessos) e a atividade recente, numa coluna ao lado da fila.
+  // Dashboard de operação: só os avisos que pedem ação; sem nada por tratar, não ocupam espaço.
+  function aAvisosDia() {
+    if (!app.real) return '';
+    const { abertos, atrasados, expirar } = aAvisosDados();
+    const aviso = (href, icon, txt) => `<a class="btn btn-sm" href="${esc(href)}">${ic(icon, 'i-sm')}${txt}</a>`;
+    const itens = (allowed('s18-pedidos-documentos') && abertos.length ? aviso(atrasados.length ? '#/s18-pedidos-documentos?e=aberto&at=1' : '#/s18-pedidos-documentos?f=abertos', 'i-inbox', `Pedidos ao cliente em aberto: ${abertos.length}${atrasados.length ? `, ${atrasados.length} fora do prazo` : ''}`) : '') +
+      (allowed('s07-cofre-acessos') && expirar.length ? aviso(urlCofre({}), 'i-key', `Acessos a expirar em 30 dias: ${expirar.length}`) : '');
+    return itens ? `<nav class="od-avisos" aria-label="Avisos">${itens}</nav>` : '';
+  }
+  // Lista de O meu trabalho: avisos compactos (pedidos e acessos) e a atividade recente, numa coluna ao lado da fila.
   function aLadoTrabalho(recent) {
     const blocos = [];
     if (app.real) {

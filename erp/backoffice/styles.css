@@ -2030,4 +2030,41 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .mt-tabela td.mt-col-acao { width: auto; white-space: normal; }
 .mt-tabela .mt-acao { flex-wrap: wrap; }
 .crono-flutuante .timer-fields { margin-top: 10px; }
-@media (min-width: 701px) { .mt-tabela tbody td { padding-block: 8px; } }
+@media (min-width: 701px) { .mt-tabela tbody td { padding-block: 8px; white-space: normal; } }
+
+/* O meu trabalho, dashboard de operação (2026-12-15): blocos do Painel com o trabalho de quem entra. */
+.dash-op .od-acoes { display: flex; align-items: center; gap: var(--s-3); margin-left: auto; flex-wrap: wrap; }
+.dash-op .seg { margin-left: 0; }
+.dash-op .od-prio { table-layout: fixed; }
+.dash-op .od-prio td { height: 36px; }
+.dash-op .od-prio th:nth-child(1) { width: 34%; } .dash-op .od-prio th:nth-child(3) { width: 104px; } .dash-op .od-prio th:nth-child(4) { width: 56px; } .dash-op .od-prio th:nth-child(5) { width: 40px; }
+.dash-op .od-corta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-op .od-prio a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.dash-op .od-prio a:hover, .dash-op .agenda a:hover { text-decoration: underline; }
+.dash-op .agenda a { color: inherit; text-decoration: none; }
+.dash-op .agenda li { width: 100%; margin-inline: 0; flex: 0 0 auto; }
+.dash-op .task-list button.box { position: relative; padding: 0; background: transparent; cursor: pointer; }
+.dash-op .task-list button.box::after { content: ""; position: absolute; inset: -7px; }
+.dash-op .task-list button.box:hover { border-color: var(--success); background: var(--success-bg); }
+.dash-op .od-prazo { flex: none; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.dash-op .od-prazo.risco { color: var(--danger); font-weight: 600; }
+.dash-op .od-avisos { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.dash-op .dash-mid > .card { padding-inline: 16px; }
+.dash-op .card-head { gap: 10px; flex-wrap: nowrap; }
+.dash-op .card-head .ico, .dash-op .card-head .ico svg { width: 26px; height: 26px; }
+.dash-op .card-head h2 { font-size: 18px; }
+.dash-op .agenda .dot, .dash-op .agenda li::before { display: none !important; }
+.dash-op .agenda li { gap: 10px; }
+.dash-op .agenda .what { font-size: 14px; }
+@media (min-width: 1180px) { .dash-op .dash-mid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.05fr) minmax(0, 1.15fr) !important; } }
+@media (max-width: 700px) {
+  .dash-op .od-acoes { margin-left: 0; }
+  /* Linha em dois andares: trabalho por cima, cliente por baixo. */
+  .dash-op .od-prio, .dash-op .od-prio tbody { display: block; }
+  .dash-op .od-prio thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dash-op .od-prio tr { display: grid; grid-template-columns: minmax(0, 1fr) auto 42px 34px; column-gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .dash-op .od-prio tr:last-child { border-bottom: 0; }
+  .dash-op .od-prio td { display: block; height: auto; padding: 0; border: 0; grid-row: 1 / span 2; }
+  .dash-op .od-prio td:nth-child(1) { grid-area: 2 / 1; font-size: 13px; color: var(--ink-3); }
+  .dash-op .od-prio td:nth-child(2) { grid-area: 1 / 1; }
+}

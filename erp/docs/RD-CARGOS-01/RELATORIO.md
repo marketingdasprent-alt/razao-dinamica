@@ -1,6 +1,6 @@
 Estado: Por validar
 # RD-CARGOS-01: cargos e permissões editáveis
-Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, **não pronta para aprovação** enquanto as decisões 1 a 3 abaixo estiverem por tomar.
+Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, **não pronta para aprovação** enquanto as decisões 1 e 2 abaixo estiverem por tomar.
 
 ## Resumo de 5 linhas
 - Os cargos substituem os perfis fixos: Administrador (sistema, imutável) e Administrativo, mais três cargos antigos que preservam o acesso das contas CC, TC e AU.
@@ -102,14 +102,19 @@ As listas do Administrativo e dos cargos antigos reproduzem o acesso que cada pe
 - **`rd-erp-preview` (dados reais, fora do ar):** não foi tocada. Tem 1 SG ativo e 7 CC/TC desativados. Se um dia receber a 0017, o SG fica Administrador e os 7 ficam nos cargos antigos, desativados, sem perder histórico.
 - A coluna `utilizadores.perfil` fica para o histórico; ao mudar de cargo recebe o código equivalente (AD, AF, CC, TC, ou AU para cargos novos, que não dá acesso por si). O registo das obrigações mantém o código nos cargos iniciais e passa a guardar o nome nos cargos novos.
 
+## Decisão do Luiz sobre a equipa real (2026-12-15)
+- Só Administrador e Administrativo no início; outros cargos e ajustes de permissões depois, pelo painel. Gestão de cargos exclusiva do Administrador.
+- Contas antigas da preview preservadas; preview não reativada; nada convertido ou ativado automaticamente.
+- Entrada de pessoas reais: confirmar identidade e atribuir um dos dois cargos, sem presumir quem é Administrador.
+- Aplicado no Worker (`8bed2cb`, homologação `3ecbcb1f`): cargos antigos não se atribuem a contas novas nem a outras contas (422). Check 194/194, regressão remota 33/33, teste remoto de cargos 32/32.
+
 ## Decisões pendentes para o Luiz
-1. **Contas reais antigas (preview):** (a) manter nos cargos antigos, recomendado e sem ação; (b) passar as que forem reativadas para Administrativo; (c) criar cargos "Contabilista" e "Técnico" com âmbito da carteira e mover as contas. Nenhuma conta real foi alterada.
-2. **Matriz inicial do Administrativo:** reproduz o AF anterior, incluindo revelar credenciais, validar regras fiscais, avença e contas do portal. As marcas do mockup eram ilustrativas; confirmar ou indicar o que retirar.
-3. **Conferência com o mockup aprovado:** não estava visível nesta sessão; a interface segue a descrição do pedido (separador, botão Adicionar cargo, nome e matriz). Confirmar a disposição.
-4. **Auditor e Auditoria (antiga D2):** o Auditor antigo continua sem `auditoria.consultar`; basta marcar no cargo se for para ver.
-5. **Administrativo e o ecrã de cargos:** a API deixa o Administrativo ver cargos (equipa.consultar), mas o menu só mostra o S23 a quem gere. Manter assim ou mostrar só leitura.
+1. **Matriz inicial do Administrativo:** reproduz o AF anterior, incluindo revelar credenciais, validar regras fiscais, avença e contas do portal. As marcas do mockup eram ilustrativas; confirmar ou indicar o que retirar.
+2. **Conferência com o mockup aprovado:** não estava visível nesta sessão; a interface segue a descrição do pedido. Confirmar a disposição.
+3. **Auditor e Auditoria (antiga D2):** o Auditor antigo continua sem `auditoria.consultar`.
+4. **Administrativo e o ecrã de cargos:** a API deixa o Administrativo ver cargos, mas o menu só mostra o S23 a quem gere.
 
 ## Bloqueadores e riscos restantes
-- Decisões 1 a 3 acima: a homologação **não está pronta para aprovação**.
+- Decisões 1 e 2 acima: a homologação **não está pronta para aprovação**.
 - Módulo de leads (oculto no MVP) ainda decide pelo perfil antigo; volta a precisar de permissões se for reativado.
 - Validação fiscal por contabilista certificado continua por fazer (herdada do RC1).

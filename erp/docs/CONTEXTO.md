@@ -1,20 +1,21 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `38691fc` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `8bed2cb` (docs no commit seguinte)
 
 ## Objetivo atual
-Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Não pronto para aprovação: faltam decisões sobre contas antigas, matriz do Administrativo e conferência com o mockup. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
+Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Não pronto para aprovação: faltam confirmar a matriz do Administrativo e a conferência com o mockup. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
 - Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.
 - Divergência do AD corrigida: AD é Administrador em obrigações, tarefas e carteira.
 - S23 com separadores Utilizadores e Cargos e permissões (`backoffice/app.js`, fim do ficheiro); menu e atalhos seguem as permissões (`backoffice/perfis.js`: `papelDoCargo`, `REQUER_PERM`).
-- `npm run check`: 193/193, typecheck e build ok. Homologação `6eafa503` (tag `cargos-38691fc`); regressão remota 33/33; teste remoto de cargos `.local/qa/cargos/remoto-cargos.mjs` 31/31.
+- `npm run check`: 194/194, typecheck e build ok. Homologação `3ecbcb1f` (tag `cargos-8bed2cb`); regressão remota 33/33; teste remoto de cargos `.local/qa/cargos/remoto-cargos.mjs` 32/32.
+- Equipa real (decisão de 15/12): só Administrador e Administrativo; cargos antigos não se atribuem (422); contas da preview preservadas, preview não reativada; ao autorizar pessoas reais, confirmar identidade e atribuir um dos dois cargos.
 - Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-1. Decisões 1 a 5 em `docs/RD-CARGOS-01/RELATORIO.md` (contas reais antigas, matriz do Administrativo, mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
+1. Decisões 1 a 4 em `docs/RD-CARGOS-01/RELATORIO.md` (matriz do Administrativo, mockup, Auditor na Auditoria, S23 só leitura para o Administrativo).
 2. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 resolvida, D2 está na decisão 4 acima.
 3. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 4. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.

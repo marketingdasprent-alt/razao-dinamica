@@ -74,3 +74,6 @@ Decisões do Luiz sobre as opções 3 e 4 do RD-CARGOS-01: (3) sim, o cargo Audi
 
 ## 2026-12-15: D3 rotas por URL e D4 pedido concluído sem anexo
 Decisões do PO sobre o RD-QA-01. D3: em modo real, um ecrã fora do menu do cargo não abre por URL (mostra "Sem permissão" com volta ao início); a autorização continua no Worker em cada operação. D4: validar um pedido exige documentos ligados; sem documentos, só pela ação explícita "Concluir sem anexo", que deixa o pedido como "Concluído sem anexo" (estado `validado` com `sem_anexo = 1`, migração 0019), aceita uma nota opcional e fica na auditoria como `pedido.concluido_sem_anexo`. Reabrir limpa a marca. Commit `c7c2a75`, homologação `087d61cd`.
+
+## 2026-12-15: O meu trabalho simplificado e cronómetro global
+Pedido do Luiz: O meu trabalho deixa de empilhar cartões e passa a indicadores, uma fila única e avisos ao lado. O cronómetro sai dos ecrãs e passa a um ícone junto do tema, com painel flutuante disponível em qualquer ecrã da equipa. Sai o bloco "Comece por aqui" do RD-UX-03, por repetir a fila. Commit `bfe1069`, homologação `cf3bba8d`. Detalhe em `docs/RD-UX-04/README.md`.

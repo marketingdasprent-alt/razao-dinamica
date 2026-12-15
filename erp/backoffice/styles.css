@@ -2048,7 +2048,6 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .dash-op .task-list button.box:hover { border-color: var(--success); background: var(--success-bg); }
 .dash-op .od-prazo { flex: none; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .dash-op .od-prazo.risco { color: var(--danger); font-weight: 600; }
-.dash-op .od-avisos { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .dash-op .dash-mid > .card { padding-inline: 16px; }
 .dash-op .card-head { gap: 10px; flex-wrap: nowrap; }
 .dash-op .card-head .ico, .dash-op .card-head .ico svg { width: 26px; height: 26px; }
@@ -2070,7 +2069,6 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 }
 
 /* Busca rápida de credenciais (2026-12-15), abaixo dos cartões de O meu trabalho. */
-.dash-op .od-avisos { margin-bottom: 16px; }
 .dash-op .od-vazio { margin-bottom: 16px; }
 .dash-op .bc .card-head { flex-wrap: wrap; }
 .dash-op .bc .card-head > div { flex: 1 1 280px; }

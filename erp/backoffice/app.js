@@ -539,7 +539,7 @@
         <div class="card-foot"><a href="${lista('tarefas')}">Ver tarefas (${minhas.length}) →</a></div></section>`;
       return `<div class="dash dash-op">${cab}
         <div class="dash-top"><div class="kpi-row">${kpi('danger', 'i-alert', 'Em atraso', 'atraso')}${kpi('doc', 'i-clock', 'Vence hoje', 'hoje')}${kpi('doc', 'st-ad', 'A aguardar terceiros', 'espera')}${kpi('ok', 'i-tasks', 'Tarefas abertas', 'tarefas')}</div></div>
-        <div class="dash-mid">${prioCard}${agendaCard}${tarefasCard}</div>${aAvisosDia()}${bcPainel()}</div>`;
+        <div class="dash-mid">${prioCard}${agendaCard}${tarefasCard}</div>${bcPainel()}</div>`;
     }
     const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
     // Composição simples (2026-12-15): indicadores que filtram, uma fila única ordenada e, ao lado, avisos e atividade.
@@ -3320,15 +3320,6 @@
     const limite = new Date(R.TODAY.getTime() + 30 * 86400000);
     const expirar = R.accesses.filter((a) => a.valid && a.valid >= R.TODAY && a.valid <= limite && a.state !== 'revogado' && filtroCarteira(a)).sort((x, y) => x.valid - y.valid);
     return { abertos, atrasados, expirar };
-  }
-  // Dashboard de operação: só os avisos que pedem ação; sem nada por tratar, não ocupam espaço.
-  function aAvisosDia() {
-    if (!app.real) return '';
-    const { abertos, atrasados, expirar } = aAvisosDados();
-    const aviso = (href, icon, txt) => `<a class="btn btn-sm" href="${esc(href)}">${ic(icon, 'i-sm')}${txt}</a>`;
-    const itens = (allowed('s18-pedidos-documentos') && abertos.length ? aviso(atrasados.length ? '#/s18-pedidos-documentos?e=aberto&at=1' : '#/s18-pedidos-documentos?f=abertos', 'i-inbox', `Pedidos ao cliente em aberto: ${abertos.length}${atrasados.length ? `, ${atrasados.length} fora do prazo` : ''}`) : '') +
-      (allowed('s07-cofre-acessos') && expirar.length ? aviso(urlCofre({}), 'i-key', `Acessos a expirar em 30 dias: ${expirar.length}`) : '');
-    return itens ? `<nav class="od-avisos" aria-label="Avisos">${itens}</nav>` : '';
   }
   // Lista de O meu trabalho: avisos compactos (pedidos e acessos) e a atividade recente, numa coluna ao lado da fila.
   function aLadoTrabalho(recent) {

@@ -69,10 +69,10 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 | 2 | Carteira e ficha | Validado em QA (RD-QA-01), aguarda PO | B, C2 e D integrados; RC1 corrige B-1 e D-2 | P3 abertos D-8, D-12 | Nenhum |
 | 3 | Obrigações fiscais | Bloqueado para dados reais; QA técnico aprovado | A integrado; RC1 corrige A-1, A-6, C1-7 | Decisão D1 (AD) | Validação fiscal pelo CC não feita |
 | 4 | Tarefas e horas | Validado em QA (RD-QA-01), aguarda PO | A integrado; RC1 corrige A-2, A-4, A-7b, D-5 | A-7a (auditoria duplicada) | Nenhum |
-| 5 | Documentação | Em testes | B e C2 integrados; upload e download reais no Supabase íntegros; RC1 corrige B-2, B-7, D-3 | Exclusão pelo painel do fornecedor e B-6 | Login do Luiz no painel Supabase |
+| 5 | Documentação | Validado em QA (RD-QA-01), aguarda PO | B e C2 integrados; upload, download e exclusão no fornecedor validados no Supabase real; RC1 corrige B-2, B-6, B-7, D-3 | Exclusão pela aplicação não existe (fora do âmbito) | Nenhum |
 | 6 | Cofre de acessos | Validado em QA (RD-QA-01), aguarda PO | C1 integrado; reautenticação de 15 min verificada no remoto; RC1 corrige C1-1, C1-4, D-4 | Revelar pela interface não percorrido | Nenhum |
 | 7 | Comunicação | Validado em QA (RD-QA-01), aguarda PO | B integrado; jornada da ficha validada pela API | D-7 (acessibilidade dos erros) | Nenhum |
 | 8 | Portal do cliente | Validado em QA (RD-QA-01), aguarda PO | C2 integrado; ciclo de vida e isolamento validados no remoto; RC1 corrige C2-1 a C2-3 | Reativação de conta (fora do âmbito), C1-5 | Nenhum |
 
-Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar. Atualização de 2026-12-15: RD-QA-01 concluído sobre a homologação; candidato RC1 `3234801` (versão `2fd4fcff`). Evidências em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
+Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar. Atualização de 2026-12-15: RD-QA-01 concluído sobre a homologação; candidato RC1 `be5da15` (versão `0ab86794`). Evidências em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

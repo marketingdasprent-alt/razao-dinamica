@@ -1,22 +1,21 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `3234801` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `be5da15` (docs no commit seguinte)
 
 ## Objetivo atual
 Candidato RD-MVP-RC1 em homologação para aprovação do PO (Luiz). Escopo congelado; dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
 - RD-QA-01 executado por cinco frentes (A, B, C1, C2, D) sobre a homologação `42906d1a`: sem P0, 1 P1 (D-3), 11 P2. Relatório e evidências em `docs/RD-QA-01/RELATORIO.md`; capturas em `docs/RD-QA-01/screenshots/` (prefixo `rc1-`/`rc1b-` para o candidato).
-- 24 defeitos corrigidos em `1907bb7` e `3234801`; regressões em `tests/qa01.test.mjs`. `npm run check`: 181/181, 0 TODO, typecheck e build ok.
-- RC1 publicado só em `rd-erp-homolog`: versão `2fd4fcff`, tag `rc1-3234801`. Assets servidos iguais ao commit (sha256); regressão remota `.local/qa/maestro/regressao-rc1.mjs` 33/33.
+- 25 defeitos corrigidos em `1907bb7`, `3234801` e `be5da15`; regressões em `tests/qa01.test.mjs`. `npm run check`: 182/182, 0 TODO, typecheck e build ok.
+- RC1 publicado só em `rd-erp-homolog`: versão `0ab86794`, tag `rc1-be5da15`. Assets servidos iguais ao commit (sha256); regressão remota `.local/qa/maestro/regressao-rc1.mjs` 33/33.
 - Matriz de entregas (`docs/MVP_SCOPE.md`) e checklist de 20 passos (`docs/MVP_QA.md`) atualizadas.
-- Exclusão pela aplicação não existe; `armazenamento.delete` só limpa após falha na D1. Limpeza real provocada numa corrida (pedido `p_3bafaa930878d4fa`), não confirmada no bucket.
+- Exclusão pela aplicação não existe; `armazenamento.delete` só limpa após falha na D1. Em 15/12 o objeto sintético `d_59465b6ad4872bb98178.csv` foi apagado no painel Supabase; o download passou a 404 após corrigir B-6. Corrida de limpeza sem órfãos no bucket.
 
 ## Em aberto / próximo passo
-1. Luiz entra no painel Supabase (`RD-ERP-STORAGE`) e apaga `c_1d3ed1ac5cd90854/2026/d_59465b6ad4872bb98178.csv`; depois correr `python reconferir-exclusao.py` em `.local/qa/B` (esperado 404; 503 confirma B-6 em `worker/armazenamento.mjs`).
-2. Decisões D1 a D5 no fim do relatório (AD em obrigações e tarefas, AU na Auditoria, rotas por URL, pedido validado sem documentos, aprovação do RC1).
-3. P3 abertos: A-7a, C1-5, C2-4, D-7 a D-14 (lista no relatório).
-4. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
+1. Decisões D1 a D5 no fim do relatório (AD em obrigações e tarefas, AU na Auditoria, rotas por URL, pedido validado sem documentos, aprovação do RC1).
+2. P3 abertos: A-7a, C1-5, C2-4, D-7 a D-14 (lista no relatório).
+3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
 - Correções do QA só de defeitos; reativação de conta do portal e descarga pelo cliente ficaram registadas como fora do âmbito.
@@ -31,4 +30,4 @@ Candidato RD-MVP-RC1 em homologação para aprovação do PO (Luiz). Escopo cong
 - Checkout `C:/dev/razao-dinamica` mantém merge interrompido; não substituir. Nunca copiar `.local` ou a D1 da preview real.
 
 ## Pendente do cliente
-- Login no painel Supabase para o teste de exclusão; decisões D1 a D5; validação fiscal pelo CC.
+- Decisões D1 a D5; validação fiscal pelo CC.

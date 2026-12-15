@@ -60,7 +60,7 @@ Levantamento do Agente D em 2026-12-14 no ensaio local (`node scripts/ensaio-ux.
 | 19 | Concluir tarefa e obrigação | Validado pela API remota (A) |
 | 20 | Painel e ficha refletem estados e horas | Validado: totais de horas (A); ecrãs (D) |
 
-Estado em 2026-12-15 após RD-QA-01 (homologação `42906d1a` e candidato `2fd4fcff`); detalhe em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
+Estado em 2026-12-15 após RD-QA-01 (homologação `42906d1a` e candidato `0ab86794`); detalhe em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
 
 Cobertura automática ao nível da API: `tests/jornada.test.mjs` cobre a jornada completa com armazenamento em memória. Os passos acima continuam por validar no ambiente remoto e no navegador.
 

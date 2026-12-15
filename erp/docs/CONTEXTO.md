@@ -1,6 +1,6 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/juncao-ux08` (worktree `C:/dev/razao-dinamica/.claude/worktrees/juncao-ux08`) · último commit de código `efc8232` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` em `C:/dev/razao-dinamica` · último commit de código `efc8232` (docs no commit seguinte)
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 **não aprovado** pelo Luiz em 15/12 (D5): pediu ajustes de UI/UX e conferência de todos os fluxos, só em computador (telemóvel suspenso até ordem dele); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
@@ -52,7 +52,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git). O teste remoto de cargos deixou duas tarefas "QA cargos: ..." no primeiro cliente.
 - Fins de linha mistos (`app.js`, `styles.css`, vários `worker/*.mjs`): editar sem converter (o `sed -i` do Git Bash converte).
 - O Cloudflare devolve 403 (1010) ao User-Agent padrão do Python; os scripts de QA usam UA próprio.
-- Há dois clones com um ramo `mvp/integracao` diferente em cada um; nenhum tem a junção. Continuar a partir de `mvp/juncao-ux08`, para não publicar uma versão sem parte do trabalho. Nunca copiar `.local` ou a D1 da preview real.
+- Há dois clones com um ramo `mvp/integracao`. Só o de `C:/dev/razao-dinamica` tem a junção: trabalhar e publicar a partir dele. O de `Documents/ChatGPT/RAZAODINAMICA/projeto` parou em `6879d3e`, mas guarda em `.local` as contas e os scripts de regressão remota. O ramo anterior à junção está em `backup/integracao-antes-juncao-2026-12-15`. Nunca copiar `.local` ou a D1 da preview real.
 
 ## Pendente do cliente
 - Decisões do RD-CARGOS-01 e do RD-QA-01; validação fiscal pelo CC.

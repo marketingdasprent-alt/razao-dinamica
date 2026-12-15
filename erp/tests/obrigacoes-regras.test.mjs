@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { ambiente, pedido, falha } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 import { OBRIGACOES, prazo, feriados, diaUtilSeguinte, estadoRegras, validarRegra, pendencias, confirmarRegime, gerarPeriodo, versaoRegra } from '../worker/obrigacoes.mjs';
+import { CARGO_DO_PERFIL, INICIAIS, acessoDe } from '../worker/permissoes.mjs';
 
 const r = (id) => OBRIGACOES.find((x) => x.id === id);
+// Sessão construída como no Worker: permissões do cargo inicial correspondente ao perfil.
+const S = (id, perfil) => { const k = CARGO_DO_PERFIL[perfil], c = INICIAIS[k]; return { id, perfil, ...acessoDe({ id: k, ...c, permissoes: JSON.stringify(c.permissoes) }) }; };
 
 test('feriados nacionais 2026 e 2027 incluem os móveis', () => {
   const f26 = feriados(2026), f27 = feriados(2027);
@@ -49,17 +52,17 @@ test('regras sem fonte confirmada não geram e não podem ser validadas', async 
   await gerarPeriodo(env.DB, 2026, 4);
   const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM obrigacoes WHERE def IN ('mod22','mod3','rcbe')").first()).n;
   assert.equal(n, 0);
-  await assert.rejects(validarRegra(env.DB, { id: ids.af, perfil: 'AF' }, 'mod22'), { status: 422 });
+  await assert.rejects(validarRegra(env.DB, S(ids.af, 'AF'), 'mod22'), { status: 422 });
 });
 
 test('nada aparece validado sem aprovação registada; só SG e AF aprovam; alterar a regra invalida', async () => {
   const { env, ids } = await ambiente();
   assert.ok((await estadoRegras(env.DB)).every((x) => x.estado === 'por validar'));
-  await assert.rejects(validarRegra(env.DB, { id: ids.tc1, perfil: 'TC' }, 'dmr'), { status: 403 });
-  await assert.rejects(validarRegra(env.DB, { id: ids.au, perfil: 'AU' }, 'dmr'), { status: 403 });
-  const v = await validarRegra(env.DB, { id: ids.af, perfil: 'AF' }, 'dmr');
+  await assert.rejects(validarRegra(env.DB, S(ids.tc1, 'TC'), 'dmr'), { status: 403 });
+  await assert.rejects(validarRegra(env.DB, S(ids.au, 'AU'), 'dmr'), { status: 403 });
+  const v = await validarRegra(env.DB, S(ids.af, 'AF'), 'dmr');
   assert.equal(v.estado, 'validada'); assert.equal(v.validadoPor, 'Pessoa af');
-  assert.equal((await validarRegra(env.DB, { id: ids.sg, perfil: 'SG' }, 'ret')).estado, 'validada');
+  assert.equal((await validarRegra(env.DB, S(ids.sg, 'SG'), 'ret')).estado, 'validada');
   const estado = await estadoRegras(env.DB);
   assert.equal(estado.filter((x) => x.estado === 'validada').length, 2);
   // aprovação de versão antiga não vale para a regra alterada
@@ -74,7 +77,7 @@ test('API do período expõe o estado das regras e das células', async () => {
   let p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   assert.ok(p.regras.length === OBRIGACOES.length && p.regras.every((x) => x.estado === 'por validar'));
   assert.equal(p.linhas[0].celulas.dmr.regra, 'por validar');
-  await validarRegra(env.DB, { id: ids.af, perfil: 'AF' }, 'dmr');
+  await validarRegra(env.DB, S(ids.af, 'AF'), 'dmr');
   p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   assert.equal(p.linhas[0].celulas.dmr.regra, 'validada'); assert.equal(p.linhas[0].celulas.ret.regra, 'por validar');
   assert.ok(ck.sg);
@@ -90,21 +93,21 @@ test('clientes com regime por definir ficam em pendências e não geram IVA', as
   assert.ok(ob(b.id).includes('ivad'));
   assert.deepEqual(p.pendencias.map((x) => x.c), [a.id]);
   // AF vê todas as pendências; TC de outra carteira não vê
-  assert.equal((await pendencias(env.DB, { id: ids.af, perfil: 'AF' })).length, 1);
-  assert.deepEqual((await pendencias(env.DB, { id: ids.tc2, perfil: 'TC' })), []);
+  assert.equal((await pendencias(env.DB, S(ids.af, 'AF'))).length, 1);
+  assert.deepEqual((await pendencias(env.DB, S(ids.tc2, 'TC'))), []);
 });
 
 test('definir o regime ou confirmá-lo resolve a pendência e liberta o IVA', async () => {
   const { env, ids, mk, api } = await ambiente();
   const a = await mk({ name: 'P1', nif: '502000007' }); const b = await mk({ name: 'P2', nif: '503000000' });
   await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1').run();
-  await assert.rejects(confirmarRegime(env.DB, { id: ids.tc1, perfil: 'TC' }, a.id), { status: 403 });
-  await confirmarRegime(env.DB, { id: ids.af, perfil: 'AF' }, a.id);
+  await assert.rejects(confirmarRegime(env.DB, S(ids.tc1, 'TC'), a.id), { status: 403 });
+  await confirmarRegime(env.DB, S(ids.af, 'AF'), a.id);
   await env.DB.prepare("UPDATE clientes SET regime = 'trimestral' WHERE id = ?").bind(b.id).run(); // trigger
   const p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   assert.deepEqual(p.pendencias, []);
   assert.equal(p.linhas.length, 2); assert.ok('ivad' in p.linhas.find((l) => l.c === a.id).celulas);
-  await assert.rejects(confirmarRegime(env.DB, { id: ids.af, perfil: 'AF' }, a.id), { status: 404 });
+  await assert.rejects(confirmarRegime(env.DB, S(ids.af, 'AF'), a.id), { status: 404 });
 });
 
 test('geração para vários clientes ativos é idempotente e os suspensos ficam de fora', async () => {

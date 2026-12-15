@@ -2,10 +2,10 @@
 import { Falha, aleatorio, hex } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { exigir } from './permissoes.mjs';
 import { classificar } from './documentos-nome.mjs';
 import { armazenamento } from './armazenamento.mjs';
 
-export const ESCRITA = ['SG', 'AD', 'AF', 'CC', 'TC']; // o auditor (AU) só consulta
 export const MAXIMO = 15 * 1024 * 1024;
 // Extensão -> [tipo MIME, assinatura inicial esperada]. A assinatura evita um .pdf que é outra coisa.
 export const FORMATOS = {
@@ -18,7 +18,7 @@ export const FORMATOS = {
 
 export async function carteira(db, sessao) {
   const { results } = await db.prepare('SELECT id, nome, nif, cc, tc FROM clientes').all();
-  return results.filter((c) => podeLer(sessao.perfil, sessao.id, c));
+  return results.filter((c) => podeLer(sessao, c));
 }
 
 export const paraFront = (d) => ({
@@ -75,13 +75,11 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
 }
 
 export async function carregar(db, env, sessao, nomeCodificado, corpo) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta documentos.');
+  exigir(sessao, 'documentos.criar', 'O seu cargo só consulta documentos.');
   semArmazenamento(env);
   const f = validarFicheiro(decodificarNome(nomeCodificado), corpo);
   const r = classificar(f.nome, await carteira(db, sessao));
   if (r.erro) throw new Falha(422, r.erro);
-  const cli = await db.prepare('SELECT cc, tc FROM clientes WHERE id = ?').bind(r.cliente).first();
-  if (sessao.perfil === 'TC' && cli.tc !== sessao.id) throw new Falha(403, 'Cliente fora da sua carteira.');
   const id = await guardar(db, env, { f, r, criadoPor: sessao.id });
   await auditar(db, sessao.id, 'documento.carregado', 'documento', id, { cliente: r.cliente, tipo: r.rotulo });
   return paraFront(await db.prepare('SELECT * FROM documentos WHERE id = ?').bind(id).first());
@@ -95,7 +93,7 @@ export async function listar(db, sessao) {
 
 export async function descarregar(db, env, sessao, id) {
   const d = await db.prepare('SELECT d.*, c.cc, c.tc FROM documentos d JOIN clientes c ON c.id = d.cliente WHERE d.id = ?').bind(String(id || '')).first();
-  if (!d || !podeLer(sessao.perfil, sessao.id, d)) throw new Falha(404, 'Documento indisponível.');
+  if (!d || !podeLer(sessao, d)) throw new Falha(404, 'Documento indisponível.');
   semArmazenamento(env);
   const obj = await armazenamento(env).get(d.chave);
   if (!obj) throw new Falha(404, 'Ficheiro indisponível.');

@@ -1,8 +1,8 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { tem, exigir, carregarAcesso } from './permissoes.mjs';
 
-const PERFIS = ['SG', 'CC', 'TC', 'AF'];
 const PRIORIDADES = ['Baixa', 'Normal', 'Alta'];
 export const ESTADOS = ['A fazer', 'Em curso', 'Concluída'];
 const ID = /^A-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -14,7 +14,7 @@ const paraFront = (r, segundos = 0) => ({ id: r.id, client: r.cliente, title: r.
 
 async function clientesVisiveis(db, sessao) {
   const { results } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
-  return new Map(results.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map((c) => [c.id, c]));
+  return new Map(results.filter((c) => podeLer(sessao, c)).map((c) => [c.id, c]));
 }
 
 const COM_OBRIGACAO = 'SELECT t.*, o.ano, o.mes, o.def FROM tarefas t LEFT JOIN obrigacoes o ON o.id = t.obrigacao';
@@ -33,16 +33,18 @@ export async function listar(db, sessao) {
 // Tarefa visível ao perfil (para horas e cronómetro). 404 em vez de 403 para não revelar que existe.
 export async function visivel(db, sessao, id) {
   const t = typeof id === 'string' ? await db.prepare('SELECT t.*, c.cc, c.tc FROM tarefas t JOIN clientes c ON c.id = t.cliente WHERE t.id = ?').bind(id).first() : null;
-  if (!t || !podeLer(sessao.perfil, sessao.id, t)) throw new Falha(404, 'Tarefa indisponível.');
+  if (!t || !podeLer(sessao, t)) throw new Falha(404, 'Tarefa indisponível.');
   return t;
 }
 
 const prazoOk = (s) => typeof s === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
-// Responsável: Sócio, Administrativo ou a equipa do cliente (utilizadores ativos).
+// Responsável: conta ativa que vê o cliente e pode trabalhar tarefas (cargo lido no momento).
 async function responsavelOk(db, c, uid) {
-  const resp = await db.prepare('SELECT id,perfil FROM utilizadores WHERE id = ? AND ativo = 1').bind(uid ?? '').first();
-  return !!resp && (['SG', 'AF'].includes(resp.perfil) || resp.id === c.cc || resp.id === c.tc);
+  const resp = await db.prepare('SELECT id,cargo FROM utilizadores WHERE id = ? AND ativo = 1').bind(uid ?? '').first();
+  if (!resp) return false;
+  const a = { id: resp.id, ...(await carregarAcesso(db, resp)) };
+  return tem(a, 'tarefas.editar') && podeLer(a, c);
 }
 // Obrigação opcional: tem de existir e ser do mesmo cliente da tarefa.
 async function obrigacaoOk(db, cliente, id) {
@@ -63,8 +65,8 @@ async function emLote(db, stmts) {
 }
 
 export async function operar(db, sessao, p) {
-  if (!PERFIS.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para alterar tarefas.');
   if (!p || !['criar', 'editar', 'estado', 'concluir', 'reabrir'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  exigir(sessao, p.acao === 'criar' ? 'tarefas.criar' : 'tarefas.editar', 'Sem permissão para alterar tarefas.');
   const vis = await clientesVisiveis(db, sessao);
   const atual = typeof p.id === 'string' ? await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(p.id).first() : null;
   const agora = Date.now();
@@ -94,7 +96,7 @@ export async function operar(db, sessao, p) {
     return paraFront(await ler(db, p.id));
   }
   if (!atual || !vis.has(atual.cliente)) throw new Falha(404, 'Tarefa indisponível.');
-  if (!['SG', 'AF'].includes(sessao.perfil) && sessao.id !== atual.responsavel && sessao.id !== atual.autor) throw new Falha(403, 'Só o responsável ou o autor pode alterar esta tarefa.');
+  if (!tem(sessao, 'tarefas.editar_todas') && sessao.id !== atual.responsavel && sessao.id !== atual.autor) throw new Falha(403, 'Só o responsável ou o autor pode alterar esta tarefa.');
 
   if (p.acao === 'editar') {
     const c = vis.get(atual.cliente);

@@ -1941,3 +1941,29 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .fc-card-head h2 { overflow-wrap: break-word; }
 .crumbs a, .crumbs span, .crumbs kbd, .topbar kbd { white-space: nowrap; }
 .fc-tk li { flex-wrap: wrap; row-gap: 4px; } /* D-16: estado e data quebram linha em vez de sair do cartão */
+
+/* Cargos e permissões (S23): matriz por área e ação; em ecrã estreito cada área vira um bloco. */
+.c1-matriz th[scope="row"] { font-weight: 600; }
+.c1-matriz { table-layout: fixed; width: 100%; }
+.c1-matriz td, .c1-matriz th { vertical-align: top; white-space: normal; height: auto; padding-top: 8px; padding-bottom: 8px; }
+.c1-matriz th:nth-child(1) { width: 15%; } .c1-matriz th:nth-child(2) { width: 12%; } .c1-matriz th:nth-child(3), .c1-matriz th:nth-child(4) { width: 19%; }
+.c1-matriz th:nth-child(5) { width: 9%; } .c1-matriz th:nth-child(6) { width: 26%; }
+.c1-op { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; min-height: 32px; }
+.c1-op input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--ink); }
+.c1-op input:disabled + span { color: var(--ink-3); }
+.c1-op span, .c1-incl { display: flex; flex-direction: column; font-size: 13px; line-height: 1.35; }
+.c1-op small, .c1-incl small { color: var(--ink-3); font-size: 12px; }
+.c1-incl { flex-direction: row; flex-wrap: wrap; gap: 4px; align-items: center; color: var(--ink-2, var(--ink)); }
+.c1-incl small { flex-basis: 100%; }
+.c1-incl .i { width: 16px; height: 16px; color: var(--success); }
+.c1-na { color: var(--ink-3); font-size: 12px; }
+.c1-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#c1-cargo-titulo:focus { outline: none; }
+@media (max-width: 720px) {
+  .c1-matriz thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .c1-matriz, .c1-matriz tbody, .c1-matriz tr, .c1-matriz th, .c1-matriz td { display: block; width: 100% !important; }
+  .c1-matriz tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .c1-matriz th[scope="row"] { white-space: normal; padding-bottom: 4px; border: 0; }
+  .c1-matriz td { border: 0; padding: 4px 12px; display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+  .c1-matriz td::before { content: attr(data-col); color: var(--ink-3); font-size: 12px; padding-top: 6px; }
+}

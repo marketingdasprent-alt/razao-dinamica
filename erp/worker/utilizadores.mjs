@@ -1,9 +1,10 @@
 // Gestão de contas da equipa (B04): só o Administrador; tudo auditado, sem segredos no registo.
 import { Falha, aleatorio, derivar, sha256, ITERACOES } from './util.mjs';
 import { auditar, criarUtilizador, palavraTemporaria } from './auth.mjs';
-import { ADMINISTRA, VE_EQUIPA } from './perfis.mjs';
+import { exigir, tem } from './permissoes.mjs';
+import { restaAdministrador } from './cargos.mjs';
 
-const exigirAdmin = (sessao) => { if (!ADMINISTRA.includes(sessao.perfil)) throw new Falha(403, 'Só o administrador gere contas da equipa.'); };
+const exigirAdmin = (sessao) => exigir(sessao, 'equipa.gerir', 'Só o Administrador gere contas da equipa.');
 
 async function alvo(db, id) {
   const u = typeof id === 'string' ? await db.prepare('SELECT id,nome,perfil,ativo FROM utilizadores WHERE id = ?').bind(id).first() : null;
@@ -12,17 +13,17 @@ async function alvo(db, id) {
 }
 
 export async function listar(db, sessao) {
-  if (!VE_EQUIPA.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para esta ação.');
-  if (!ADMINISTRA.includes(sessao.perfil)) {
-    const { results } = await db.prepare('SELECT id,email,nome,perfil,ativo,ultimo_acesso FROM utilizadores ORDER BY nome').all();
+  exigir(sessao, 'equipa.consultar');
+  if (!tem(sessao, 'equipa.gerir')) {
+    const { results } = await db.prepare('SELECT u.id,u.email,u.nome,u.perfil,u.cargo,g.nome AS cargo_nome,u.ativo,u.ultimo_acesso FROM utilizadores u LEFT JOIN cargos g ON g.id = u.cargo ORDER BY u.nome').all();
     return { utilizadores: results };
   }
   // O Administrador vê também sessões abertas e bloqueio, para decidir as ações.
   const agora = Date.now();
-  const { results } = await db.prepare(`SELECT u.id,u.email,u.nome,u.perfil,u.ativo,u.ultimo_acesso,u.deve_mudar_pw,
+  const { results } = await db.prepare(`SELECT u.id,u.email,u.nome,u.perfil,u.cargo,g.nome AS cargo_nome,g.sistema AS cargo_sistema,u.ativo,u.ultimo_acesso,u.deve_mudar_pw,
       CASE WHEN u.bloqueado_ate > ? THEN 1 ELSE 0 END AS bloqueado,
       (SELECT COUNT(*) FROM sessoes s WHERE s.utilizador = u.id AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ?) AS sessoes
-    FROM utilizadores u ORDER BY u.nome`).bind(agora, agora, agora - 30 * 60 * 1000).all();
+    FROM utilizadores u LEFT JOIN cargos g ON g.id = u.cargo ORDER BY u.nome`).bind(agora, agora, agora - 30 * 60 * 1000).all();
   return { utilizadores: results };
 }
 
@@ -30,8 +31,10 @@ export async function criar(db, pepper, sessao, b) {
   exigirAdmin(sessao);
   // Sem palavra indicada, o servidor gera uma temporária e devolve-a uma única vez.
   const gerada = b?.palavra ? null : palavraTemporaria();
-  const id = await criarUtilizador(db, pepper, { email: b?.email, nome: b?.nome, perfil: b?.perfil, palavra: gerada || b.palavra, deveMudar: true });
-  await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { perfil: b.perfil });
+  // Contas novas recebem sempre um cargo; o perfil antigo deixa de ser aceite pela API.
+  if (typeof b?.cargo !== 'string') throw new Falha(422, 'Escolha um cargo válido.');
+  const id = await criarUtilizador(db, pepper, { email: b?.email, nome: b?.nome, cargo: b.cargo, palavra: gerada || b.palavra, deveMudar: true });
+  await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { cargo: b.cargo });
   return gerada ? { id, palavra: gerada } : { id };
 }
 
@@ -39,6 +42,7 @@ export async function desativar(db, sessao, b) {
   exigirAdmin(sessao);
   const u = await alvo(db, b?.id);
   if (u.id === sessao.id) throw new Falha(422, 'Não pode desativar a sua própria conta.');
+  if (!(await restaAdministrador(db, u.id))) throw new Falha(409, 'O gabinete ficaria sem Administrador ativo.');
   await db.prepare('UPDATE utilizadores SET ativo = 0 WHERE id = ?').bind(u.id).run();
   const { meta } = await db.prepare('DELETE FROM sessoes WHERE utilizador = ?').bind(u.id).run();
   await auditar(db, sessao.id, 'utilizador.desativado', 'utilizador', u.id, { sessoesTerminadas: meta?.changes ?? 0 });

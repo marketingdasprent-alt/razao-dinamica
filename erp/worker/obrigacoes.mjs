@@ -1,6 +1,7 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { tem, exigir, rotuloAutor } from './permissoes.mjs';
 
 // Regras de obrigações. Fontes e estado em docs/OBRIGACOES-REGRAS.md. Todas [por validar] até haver aprovação registada
 // (tabela obrigacoes_regras_validacao). "confirmado: false" = prazo não confirmado em fonte oficial: não gera obrigações.
@@ -35,8 +36,6 @@ export const versaoRegra = (r) => `${r.due.join(',')}|${r.agosto ? r.agosto.join
 const TRANSICOES = { pe: ['ad', 'ex', 'bl', 'na'], ad: ['pe', 'ex', 'bl', 'na'], ex: ['ad', 'rv', 'bl'], rv: ['ex', 'ps', 'bl'], ps: ['ex', 'su', 'bl'], su: ['ex', 'ok'], ok: ['ex'], bl: ['prev'], na: ['pe'] };
 const exigeMotivo = (de, para) => para === 'bl' || para === 'na' || de === 'na' || (para === 'ex' && ['rv', 'ps', 'su', 'ok'].includes(de));
 const destinos = (st, prev) => (TRANSICOES[st] || []).map((d) => d === 'prev' ? prev : d).filter(Boolean);
-const ESCRITA = ['SG', 'AF', 'CC', 'TC']; // equipa real: SG (administrador) e AF (administrativo, todas as carteiras)
-const VALIDADORES = ['SG', 'AF'];
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const somaDias = (d, n) => new Date(d.getTime() + n * 86400000);
@@ -99,7 +98,7 @@ export async function estadoRegras(db) {
 
 // Só SG ou AF (a Beatriz, administrativa, é a validadora designada) aprovam, e só regras com fonte confirmada; a aprovação fica ligada à versão da regra e é auditada.
 export async function validarRegra(db, sessao, id, nota = '') {
-  if (!VALIDADORES.includes(sessao.perfil)) throw new Falha(403, 'Só o administrador ou o administrativo validam regras.');
+  exigir(sessao, 'obrigacoes.regras', 'Sem permissão para validar regras.');
   const r = OBRIGACOES.find((x) => x.id === id);
   if (!r) throw new Falha(404, 'Regra desconhecida.');
   if (!r.confirmado) throw new Falha(422, 'Esta regra não tem fonte confirmada e não pode ser validada.');
@@ -112,12 +111,12 @@ export async function validarRegra(db, sessao, id, nota = '') {
 // Clientes com regime de IVA por definir (visíveis ao perfil): não geram IVA até serem resolvidos.
 export async function pendencias(db, sessao) {
   const { results } = await db.prepare("SELECT id,nome,cc,tc FROM clientes WHERE regime_por_definir = 1 AND estado <> 'Suspenso' ORDER BY nome").all();
-  return results.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map((c) => ({ c: c.id, nome: c.nome, motivo: 'Regime de IVA por definir' }));
+  return results.filter((c) => podeLer(sessao, c)).map((c) => ({ c: c.id, nome: c.nome, motivo: 'Regime de IVA por definir' }));
 }
 
 // Confirma o regime atual de um cliente (mesmo valor) e liberta a geração de IVA.
 export async function confirmarRegime(db, sessao, clienteId) {
-  if (!VALIDADORES.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para confirmar o regime de IVA.');
+  exigir(sessao, 'obrigacoes.regras', 'Sem permissão para confirmar o regime de IVA.');
   const r = await db.prepare('UPDATE clientes SET regime_por_definir = 0 WHERE id = ? AND regime_por_definir = 1').bind(clienteId).run();
   if (!r.meta.changes) throw new Falha(404, 'Cliente sem pendência de regime.');
   await auditar(db, sessao.id, 'obrigacoes.regime_confirmado', 'cliente', clienteId, {});
@@ -130,7 +129,7 @@ const evento = (e) => ({ y: e.ano, m: e.mes, c: e.cliente, o: e.def, from: e.de,
 export async function periodo(db, sessao, y, m) {
   await gerarPeriodo(db, y, m);
   const { results: cl } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
-  const visiveis = new Set(cl.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map((c) => c.id));
+  const visiveis = new Set(cl.filter((c) => podeLer(sessao, c)).map((c) => c.id));
   const { results } = await db.prepare('SELECT * FROM obrigacoes WHERE ano = ? AND mes = ?').bind(y, m).all();
   const linhas = new Map();
   for (const o of results) {
@@ -148,7 +147,7 @@ export async function periodo(db, sessao, y, m) {
 const texto = (v, max) => { if (v == null) return ''; if (typeof v !== 'string' || v.length > max) throw new Falha(400, 'Verifique o comprimento dos campos.'); return v.trim(); };
 
 export async function alterar(db, sessao, pedidos) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil tem acesso só de leitura.');
+  exigir(sessao, 'obrigacoes.editar', 'O seu cargo tem acesso só de leitura.');
   if (!Array.isArray(pedidos) || !pedidos.length || pedidos.length > 100) throw new Falha(400, 'Indique as obrigações a alterar.');
   const agora = Date.now(); const stmts = []; const saida = [];
   for (const p of pedidos) if (!p || typeof p !== 'object' || !periodoOk(p.y, p.m)) throw new Falha(400, 'Pedido inválido.');
@@ -158,8 +157,8 @@ export async function alterar(db, sessao, pedidos) {
     if (!o) throw new Falha(404, 'Obrigação indisponível.');
     const st = p.st;
     // Fora da carteira responde como inexistente, como o resto da API (RD-QA-01 C1-7).
-    if (!podeLer(sessao.perfil, sessao.id, o)) throw new Falha(404, 'Obrigação indisponível.');
-    if (sessao.perfil === 'TC' && ['su', 'ok', 'na'].includes(st)) throw new Falha(403, 'Sem permissão para esta obrigação ou operação.');
+    if (!podeLer(sessao, o)) throw new Falha(404, 'Obrigação indisponível.');
+    if (!tem(sessao, 'obrigacoes.concluir') && ['su', 'ok', 'na'].includes(st)) throw new Falha(403, 'Sem permissão para esta obrigação ou operação.');
     if (p.ver !== o.ver) throw new Falha(409, 'A obrigação foi alterada. Reveja o estado e tente novamente.');
     const comentario = texto(p.comentario, 500), motivo = texto(p.motivo, 500), undo = p.anular === true;
     let anterior = null;
@@ -178,9 +177,9 @@ export async function alterar(db, sessao, pedidos) {
     // O evento só entra se a versão ainda for a lida: a subconsulta devolve NULL e viola o NOT NULL, o que desfaz o lote todo.
     stmts.push(db.prepare(`INSERT INTO obrigacoes_eventos (obrigacao,ver,em,utilizador,perfil,tipo,de,para,prev,evid,motivo,comentario,evid_anterior,prev_anterior)
       VALUES ((SELECT id FROM obrigacoes WHERE id = ? AND ver = ?),?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(o.id, o.ver, ver, agora, sessao.id, sessao.perfil, tipo, o.estado, st, prev, evid, motivo, comentario, o.evid || '', o.prev));
+      .bind(o.id, o.ver, ver, agora, sessao.id, rotuloAutor(sessao), tipo, o.estado, st, prev, evid, motivo, comentario, o.evid || '', o.prev));
     stmts.push(db.prepare('UPDATE obrigacoes SET estado = ?, prev = ?, evid = ?, ver = ver + 1 WHERE id = ? AND ver = ?').bind(st, prev, evid, o.id, o.ver));
-    saida.push({ y: p.y, m: p.m, c: p.c, o: p.o, from: o.estado, st, prev, evid, motivo, comentario, tipo, role: sessao.perfil, evidAnterior: o.evid || '', prevAnterior: o.prev,
+    saida.push({ y: p.y, m: p.m, c: p.c, o: p.o, from: o.estado, st, prev, evid, motivo, comentario, tipo, role: rotuloAutor(sessao), evidAnterior: o.evid || '', prevAnterior: o.prev,
       actor: sessao.nome, at: new Date(agora).toISOString(), ver });
   }
   try { await db.batch(stmts); } catch (e) {

@@ -1,5 +1,5 @@
-// Fonte única dos perfis e das capacidades transversais (auth, cofre, auditoria, utilizadores).
-// Regras de negócio por módulo (carteira, obrigações, tarefas) continuam nos módulos; a matriz está em docs/PRODUCTION_GATE.md.
+// Perfis antigos (coluna utilizadores.perfil). O acesso passou a ser decidido pelo cargo (worker/permissoes.mjs, 2026-12-15);
+// as listas abaixo ficam como referência da matriz anterior, que os testes usam para provar que os cargos iniciais a preservam.
 export const PERFIS = ['SG', 'CC', 'TC', 'AF', 'AD', 'AU'];
 
 // SG e AD são ambos Administrador (o menu já os junta); AF é o Administrativo (DECISIONS 2026-12-14).

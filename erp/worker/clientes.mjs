@@ -1,11 +1,11 @@
 import { Falha, aleatorio } from './util.mjs';
 import { auditar } from './auth.mjs';
+import { tem, exigir, podeLer as leCarteira, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 const ESTADOS = ['Ativo', 'Em onboarding', 'Suspenso'];
 const REGIMES = ['mensal', 'trimestral', 'isento53'];
 const TIPOS = ['Coletiva', 'Singular', 'Sem fins lucrativos'];
 const COLUNAS = { nome: 'name', nif: 'nif', tipo: 'type', estado: 'status', regime: 'regime', cc: 'cc', tecnico: 'tc', cae: 'cae', email: 'email', telefone: 'phone', servicos: 'tags' };
-const ESCRITA = ['SG', 'AD', 'CC', 'AF'];
 
 export const nifLimpo = (v) => String(v ?? '').replace(/[ .-]/g, '');
 // NIF português: prefixos válidos e dígito de controlo módulo 11.
@@ -17,8 +17,9 @@ export function nifValido(nif) {
   return Number(nif[8]) === (c >= 10 ? 0 : c);
 }
 
-export const podeLer = (perfil, uid, c) => perfil === 'TC' ? c.tc === uid : perfil === 'CC' ? c.cc === uid : true;
-const podeEditar = (perfil, uid, c) => ESCRITA.includes(perfil) && podeLer(perfil, uid, c);
+// Âmbito do cargo (todos os clientes ou só a carteira); permissoes.mjs decide.
+export const podeLer = (sessao, c) => leCarteira(sessao, c);
+const podeEditar = (sessao, c) => tem(sessao, 'clientes.editar') && podeLer(sessao, c);
 
 // Forma esperada pelo front-end (nomes curtos herdados do protótipo).
 export const paraFront = (l) => ({
@@ -47,7 +48,7 @@ function extra(entrada, anterior) {
 
 export async function listar(db, sessao) {
   const { results } = await db.prepare('SELECT * FROM clientes ORDER BY nome COLLATE NOCASE').all();
-  return results.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map(paraFront);
+  return results.filter((c) => podeLer(sessao, c)).map(paraFront);
 }
 
 // Um cliente pode ter vários emails (geral, RH, contas): até 5, separados por "; ".
@@ -66,11 +67,16 @@ async function validar(db, sessao, entrada, anterior) {
   if (!nifValido(nif)) throw new Falha(422, 'NIF inválido. Verifique os nove algarismos.');
   if (!TIPOS.includes(tipo) || !ESTADOS.includes(estado) || !REGIMES.includes(regime)) throw new Falha(422, 'Verifique o tipo, o estado e o regime de IVA.');
   // O responsável pode vir como id (formulário) ou como email (folhas CSV).
-  // Equipa real: SG e AF podem ser responsáveis, além de CC e TC antigos.
-  const achar = async (v, perfis) => (await db.prepare(`SELECT id FROM utilizadores WHERE (id = ? OR email = ?) AND perfil IN (${perfis.map(() => '?').join(',')}) AND ativo = 1`).bind(v, v.toLowerCase(), ...perfis).first())?.id;
-  const cc = await achar(cc0, ['CC', 'SG', 'AF']), tc = await achar(tc0, ['TC', 'SG', 'AF']);
+  // Responsável: conta ativa cujo cargo trabalha obrigações (permissoes.lugarResponsavel); cargos antigos mantêm o seu lugar.
+  const achar = async (v, lugar) => {
+    const u = await db.prepare('SELECT id, cargo FROM utilizadores WHERE (id = ? OR email = ?) AND ativo = 1').bind(v, v.toLowerCase()).first();
+    const l = u ? lugarResponsavel(await carregarAcesso(db, u)) : '';
+    return l === 'ambos' || l === lugar ? u.id : undefined;
+  };
+  const cc = await achar(cc0, 'cc'), tc = await achar(tc0, 'tc');
   if (!cc || !tc) throw new Falha(422, 'Selecione um contabilista e um técnico válidos.');
-  if (!podeEditar(sessao.perfil, sessao.id, { cc, tc }) || (anterior && !podeEditar(sessao.perfil, sessao.id, anterior))) throw new Falha(403, 'Sem permissão para alterar esta carteira.');
+  const podeGravar = (c) => anterior ? podeEditar(sessao, c) : tem(sessao, 'clientes.criar') && podeLer(sessao, c);
+  if (!podeGravar({ cc, tc }) || (anterior && !podeEditar(sessao, anterior))) throw new Falha(403, 'Sem permissão para alterar esta carteira.');
   if (cae && !/^\d{5}$/.test(cae)) throw new Falha(422, 'O CAE deve ter cinco algarismos.');
   if (telefone && !/^[+\d ().-]{5,40}$/.test(telefone)) throw new Falha(422, 'Verifique o telefone.');
   // Enquadramento fiscal (decide as obrigações aplicáveis). Em folhas CSV vem omitido e assume os valores de origem.
@@ -79,9 +85,9 @@ async function validar(db, sessao, entrada, anterior) {
   const contab = entrada?.contab ?? anterior?.contab ?? 'Por definir';
   if (!['Organizada', 'Simplificado', 'Por definir'].includes(contab)) throw new Falha(422, 'Verifique o tipo de contabilidade.');
   const bool = (k, antigo) => entrada?.[k] === undefined ? (antigo ?? 0) : (entrada[k] === true || entrada[k] === 'true' || entrada[k] === 1 || entrada[k] === 'on' ? 1 : 0);
-  // Avença: Administrador (SG/AD) e Administrativo (AF) alteram; os restantes preservam o valor.
+  // Avença: só quem tem a permissão própria altera; os restantes preservam o valor.
   const feeIn = entrada?.fee;
-  const honorario = ['SG', 'AD', 'AF'].includes(sessao.perfil) && feeIn !== undefined && feeIn !== '' ? Number(feeIn) : (anterior?.honorario ?? 0);
+  const honorario = tem(sessao, 'clientes.avenca') && feeIn !== undefined && feeIn !== '' ? Number(feeIn) : (anterior?.honorario ?? 0);
   if (!Number.isFinite(honorario) || honorario < 0 || honorario > 100000) throw new Falha(422, 'A avença deve estar entre 0 e 100 000 €.');
   const desde = entrada?.since === undefined || entrada.since === '' ? (anterior?.desde ?? new Date().getFullYear()) : Number(entrada.since);
   if (!Number.isInteger(desde) || desde < 1900 || desde > new Date().getFullYear()) throw new Falha(422, 'Indique o ano de início como cliente.');
@@ -90,11 +96,11 @@ async function validar(db, sessao, entrada, anterior) {
 }
 
 export async function gravar(db, sessao, entrada) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil tem acesso só de leitura à carteira.');
   if (!entrada || typeof entrada !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
+  exigir(sessao, entrada.id ? 'clientes.editar' : 'clientes.criar', 'O seu cargo tem acesso só de leitura à carteira.');
   const agora = Date.now();
   const anterior = entrada.id ? await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(entrada.id).first() : null;
-  if (entrada.id && (!anterior || !podeEditar(sessao.perfil, sessao.id, anterior))) throw new Falha(404, 'Cliente indisponível.');
+  if (entrada.id && (!anterior || !podeEditar(sessao, anterior))) throw new Falha(404, 'Cliente indisponível.');
   if (anterior && entrada.ver !== anterior.ver) throw new Falha(409, 'O cliente foi alterado. Volte à ficha e tente novamente.');
   const c = await validar(db, sessao, entrada, anterior);
   const repetido = await db.prepare('SELECT id FROM clientes WHERE nif = ? AND id <> ?').bind(c.nif, anterior?.id ?? '').first();
@@ -137,7 +143,7 @@ function lerCsv(texto) {
 
 // Prévia: valida tudo e não grava. A importação definitiva reutiliza este resultado.
 export async function prever(db, sessao, csv) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para preparar importações.');
+  exigir(sessao, 'clientes.criar', 'Sem permissão para preparar importações.');
   const [cab, ...regs] = lerCsv(csv);
   const campos = cab?.row.map((c) => c.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
   if (!campos || !regs.length || !['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico'].every((c) => campos.includes(c)) || campos.some((c) => !Object.hasOwn(COLUNAS, c)) || new Set(campos).size !== campos.length) {

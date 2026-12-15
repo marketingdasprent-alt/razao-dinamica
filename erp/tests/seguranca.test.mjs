@@ -137,7 +137,7 @@ test('B04: desativar, reativar, repor e terminar sessões; só Administrador, nu
   await post(env, ck.sg, '/api/utilizadores/sessoes/terminar', { id: ids.sg });
   assert.equal((await get(env, ck.sg, '/api/auth/eu')).status, 200);
   // Criar sem palavra: temporária gerada; a lista do Administrador traz sessões e estado.
-  const criado = await (await post(env, ck.sg, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Pessoa Nova', perfil: 'AF' })).json();
+  const criado = await (await post(env, ck.sg, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Pessoa Nova', cargo: 'administrativo' })).json();
   assert.equal(criado.palavra.length, 20);
   const lista = (await (await get(env, ck.sg, '/api/utilizadores')).json()).utilizadores;
   assert.ok('sessoes' in lista[0] && 'bloqueado' in lista[0]);

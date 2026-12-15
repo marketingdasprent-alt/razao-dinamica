@@ -47,7 +47,7 @@
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
       { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's20-rentabilidade'] },
-      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's24-relatorios', 's26-integracoes', 's27-configuracoes'] }
+      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
     ],
     // Administrador: painel de risco como entrada, operação e gestão.
     AD: [
@@ -65,6 +65,10 @@
   const SO_GESTAO = ['s07-cofre-acessos', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's26-integracoes'];
   const VEDADOS = { CC: SO_GESTAO, TC: SO_GESTAO, AU: SO_GESTAO };
   const papelDe = (perfil) => MENU_DE[perfil] || 'AF';
+  // Cargos (2026-12-15): o cargo de sistema usa o menu do Administrador; os outros, o do Administrativo filtrado pelas permissões.
+  const papelDoCargo = (cargo) => (cargo?.sistema ? 'AD' : 'AF');
+  // Ecrãs cuja abertura depende de permissões (basta uma). Os restantes seguem o papel do menu.
+  const REQUER_PERM = { 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'] };
 
   const ecraPai = (slug) => {
     if (ECRAS[slug]) return slug;
@@ -73,15 +77,20 @@
   };
   // Ecrãs fora do menu (índice, guia, portal) não têm regra aqui e ficam abertos, como antes.
   // perfil (opcional): perfil real do servidor; sem ele (protótipo) vale só o papel do menu.
-  const permitido = (slug, papel, perfil) => { const p = ecraPai(slug); return p ? ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p) : true; };
+  // perm (opcional, modo real): permissões do cargo; quando existe, substitui as regras por perfil.
+  const permitido = (slug, papel, perfil, perm) => {
+    const p = ecraPai(slug); if (!p) return true;
+    if (perm) return REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel);
+    return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
+  };
   const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);
   const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
-  const visivelNoMenu = (slug, papel, real, perfil) => permitido(slug, papel, perfil) && disponivel(slug, real);
+  const visivelNoMenu = (slug, papel, real, perfil, perm) => permitido(slug, papel, perfil, perm) && disponivel(slug, real);
 
   // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
-  function navegacao(papel, real, perfil) {
+  function navegacao(papel, real, perfil, perm) {
     return (GRUPOS[papel] || GRUPOS.AF).map((g) => {
-      const items = g.items.filter((s) => visivelNoMenu(s, papel, real, perfil)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
+      const items = g.items.filter((s) => visivelNoMenu(s, papel, real, perfil, perm)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);
   }
@@ -115,7 +124,7 @@
     return out;
   }
 
-  const api = { papelDe, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
+  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,12 +1,11 @@
 import { Falha } from './util.mjs';
-import { ADMINISTRA } from './perfis.mjs';
+import { exigir } from './permissoes.mjs';
 
-// Registo geral de ações, só para o Administrador. Só leitura: ninguém edita nem apaga eventos.
-export const CONSULTA = ADMINISTRA;
+// Registo geral de ações (permissão auditoria.consultar). Só leitura: ninguém edita nem apaga eventos.
 const CHAVES_SENSIVEIS = /palavra|senha|password|segredo|cifra|token|hash|sal$/i;
 
 export async function listar(db, sessao, { utilizador = '', acao = '', de = '', ate = '' } = {}) {
-  if (!CONSULTA.includes(sessao.perfil)) throw new Falha(403, 'Só o administrador consulta o registo de ações.');
+  exigir(sessao, 'auditoria.consultar', 'Sem permissão para consultar o registo de ações.');
   const onde = []; const args = [];
   if (utilizador) { onde.push('a.utilizador = ?'); args.push(utilizador); }
   if (acao) { onde.push('a.acao LIKE ?'); args.push(acao.replace(/[%_]/g, '') + '%'); }

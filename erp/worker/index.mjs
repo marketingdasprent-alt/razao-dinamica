@@ -14,7 +14,8 @@ import * as portal from './portal.mjs';
 import * as utilizadores from './utilizadores.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, confirmar, publico } from './auth.mjs';
 import { accessAtivo, isento, verificarAccess } from './access.mjs';
-import { VE_EQUIPA } from './perfis.mjs';
+import * as cargos from './cargos.mjs';
+import { tem, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 // D03: módulos fora do âmbito do MVP. A API responde 404 e o arranque omite-os; retirar daqui reverte.
 // POST /api/publico/lead (formulário do site) mantém-se ativo.
@@ -51,7 +52,12 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }
   if (sessao.deve_mudar_pw) throw new Falha(403, 'Altere a palavra-passe temporária antes de continuar.');
   if (rota === 'POST /api/auth/confirmar') return json(200, await confirmar(db, env.PEPPER, sessao, await corpo(req)));
-  // O Administrativo vê a equipa; gerir contas é só do Administrador (worker/perfis.mjs).
+  // Ver a equipa: equipa.consultar; gerir contas e cargos: só o Administrador (worker/permissoes.mjs).
+  if (rota === 'GET /api/cargos') return json(200, await cargos.listar(db, sessao));
+  if (rota === 'POST /api/cargos') return json(201, await cargos.criar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/cargos/editar') return json(200, await cargos.editar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/cargos/eliminar') return json(200, await cargos.eliminar(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/utilizadores/cargo') return json(200, await cargos.atribuir(db, sessao, await corpo(req)));
   if (rota === 'GET /api/utilizadores') return json(200, await utilizadores.listar(db, sessao));
   if (rota === 'POST /api/utilizadores') return json(201, await utilizadores.criar(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/utilizadores/desativar') return json(200, await utilizadores.desativar(db, sessao, await corpo(req)));
@@ -59,9 +65,12 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/utilizadores/repor') return json(200, await utilizadores.repor(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/utilizadores/sessoes/terminar') return json(200, await utilizadores.terminarSessoes(db, sessao, await corpo(req)));
   if (rota === 'GET /api/arranque') {
-    const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
+    const { results } = await db.prepare('SELECT id,nome,perfil,email,cargo FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
+    // Por pessoa, só o necessário para as listas de responsáveis (o servidor volta a validar ao gravar).
+    const acc = new Map(); for (const u of results) acc.set(u.id, { id: u.id, ...(await carregarAcesso(db, u)) });
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: VE_EQUIPA.includes(sessao.perfil) ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
+    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
+      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
   }
   if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });

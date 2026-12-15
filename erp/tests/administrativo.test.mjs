@@ -15,7 +15,7 @@ test('Administrativo altera a avença e vê a equipa, mas não cria contas', asy
   const r = (await (await post(env, ck.af, '/api/clientes', { cliente: { ...c, fee: 320 } })).json()).cliente;
   assert.equal(r.fee, 320);
   assert.equal((await get(env, ck.af, '/api/utilizadores')).status, 200);
-  assert.equal(await falha(post(env, ck.af, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Novo', perfil: 'SG', palavra: 'Palavra-Segura-123' })), 403);
+  assert.equal(await falha(post(env, ck.af, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Novo', cargo: 'administrador', palavra: 'Palavra-Segura-123' })), 403);
   assert.equal(await falha(get(env, ck.tc1, '/api/utilizadores')), 403);
 });
 

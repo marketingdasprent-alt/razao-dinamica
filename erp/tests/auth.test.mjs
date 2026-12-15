@@ -10,6 +10,7 @@ function d1() {
   const s = new DatabaseSync(':memory:');
   s.exec(readFileSync(new URL('../migrations/0001_base.sql', import.meta.url), 'utf8'));
   s.exec(readFileSync(new URL('../migrations/0015_seguranca.sql', import.meta.url), 'utf8')); // sessões (C1)
+  s.exec(readFileSync(new URL('../migrations/0017_cargos.sql', import.meta.url), 'utf8')); // cargos
   const ops = (sql, a) => ({
     first: async () => s.prepare(sql).get(...a) ?? null,
     all: async () => ({ results: s.prepare(sql).all(...a) }),
@@ -67,10 +68,10 @@ test('só Sócio/Administrador gere utilizadores', async () => {
   const tc = await entrar(env, 'tc@teste.pt', 'Palavra-Segura-456');
   assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores', null, tc.cookie), env)), 403);
   const sg = await entrar(env, 'sg@teste.pt', 'Palavra-Segura-123');
-  const c = await tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', perfil: 'AF', palavra: 'Outra-Palavra-12' }, sg.cookie), env);
+  const c = await tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', cargo: 'administrativo', palavra: 'Outra-Palavra-12' }, sg.cookie), env);
   assert.equal(c.status, 201);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', perfil: 'AF', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 409);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'b@teste.pt', nome: 'B', perfil: 'XX', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 400);
+  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', cargo: 'administrativo', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 409);
+  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'b@teste.pt', nome: 'B', cargo: 'xx', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 422);
 });
 
 test('palavra temporária obriga a alterar antes de usar a API', async () => {

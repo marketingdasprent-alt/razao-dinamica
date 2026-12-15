@@ -1,13 +1,11 @@
 import { Falha } from './util.mjs';
 import { auditar, exigirReautenticacao } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
-import { REVELA, GUARDA_COFRE, ADMINISTRA } from './perfis.mjs';
+import { exigir } from './permissoes.mjs';
 
 const enc = new TextEncoder(); const dec = new TextDecoder();
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const LER = REVELA; // Administrador (SG, AD) e Administrativo (AF), todos os clientes
-const ESCREVER = GUARDA_COFRE;
 // Teto anti-extração em massa, folgado para o uso normal (consulta rápida sem justificação). env.LIMITE_REVELACOES_HORA sobrepõe.
 const LIMITE_HORA = 300;
 // Alerta de anomalia: mais de 30 revelações em 10 min auditam cofre.anomalia (uma vez por janela). env.ANOMALIA_REVELACOES_10MIN sobrepõe.
@@ -36,12 +34,12 @@ const limpar = (v, n) => (typeof v === 'string' ? v.trim() : '').slice(0, n);
 async function acessoVisivel(db, sessao, id) {
   const a = typeof id === 'string' ? await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(id).first() : null;
   const c = a ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(a.cliente).first() : null;
-  if (!a || !c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Acesso indisponível.');
+  if (!a || !c || !podeLer(sessao, c)) throw new Falha(404, 'Acesso indisponível.');
   return a;
 }
 
 export async function guardar(db, env, sessao, p) {
-  if (!ESCREVER.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para guardar credenciais.');
+  exigir(sessao, 'acessos.editar', 'Sem permissão para guardar credenciais.');
   const a = await acessoVisivel(db, sessao, p?.id);
   const valores = { u: limpar(p.utilizador, 200), p: limpar(p.senha, 200), c: limpar(p.codigo, 200) };
   if (!valores.u && !valores.p && !valores.c) throw new Falha(422, 'Indique pelo menos um valor.');
@@ -54,7 +52,7 @@ export async function guardar(db, env, sessao, p) {
 
 // Consulta rápida (decisão de 14/12): sem justificação; cada carregamento fica auditado com quem, o quê e como (ver/copiar).
 export async function revelar(db, env, sessao, p) {
-  if (!LER.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para revelar credenciais.');
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para revelar credenciais.');
   exigirReautenticacao(sessao);
   const a = await acessoVisivel(db, sessao, p?.id);
   const just = limpar(p.justificacao, 300);
@@ -75,12 +73,12 @@ export async function revelar(db, env, sessao, p) {
 
 // Utilizadores (nunca senhas nem códigos) dos acessos visíveis, para a lista do cofre. Um registo por consulta.
 export async function utilizadores(db, env, sessao) {
-  if (!LER.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para consultar o cofre.');
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
   exigirReautenticacao(sessao);
   const { results } = await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
   const saida = {};
   for (const r of results) {
-    if (!podeLer(sessao.perfil, sessao.id, { id: r.cid, cc: r.cc, tc: r.tc })) continue;
+    if (!podeLer(sessao, { id: r.cid, cc: r.cc, tc: r.tc })) continue;
     try { const v = await decifrar(env, r.acesso, r); if (v.u) saida[r.acesso] = v.u; } catch { /* segredo ilegível: fica sem utilizador na lista */ }
   }
   await auditar(db, sessao.id, 'cofre.consultado', 'acesso', null, { total: Object.keys(saida).length });
@@ -98,7 +96,7 @@ async function vigiarAnomalia(db, env, sessao) {
 
 // Registo de revelações e alterações de credenciais, só para o Administrador. Nunca inclui cifra nem valores.
 export async function registo(db, sessao) {
-  if (!ADMINISTRA.includes(sessao.perfil)) throw new Falha(403, 'Só o administrador consulta o registo do cofre.');
+  exigir(sessao, 'cofre.registo', 'Sem permissão para consultar o registo do cofre.');
   const { results } = await db.prepare(`SELECT a.em, a.utilizador, u.nome, a.acao, a.entidade_id, a.detalhe FROM auditoria a LEFT JOIN utilizadores u ON u.id = a.utilizador
     WHERE a.acao IN ('acesso.revelado','cofre.consultado','acesso.pedido','acesso.segredo_guardado','acesso.revelacao_bloqueada','acessos.segredos_importados','cofre.anomalia') ORDER BY a.id DESC LIMIT 200`).all();
   const cl = new Map((await db.prepare('SELECT id,nome FROM clientes').all()).results.map((c) => [c.id, c.nome]));

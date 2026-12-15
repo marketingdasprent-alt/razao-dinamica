@@ -1,14 +1,12 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { tem, exigir } from './permissoes.mjs';
 import { visivel as tarefaVisivel } from './tarefas.mjs';
 
 export const ATIVIDADES = ['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Formação', 'Outra'];
 const ID = /^H-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const DIA = /^20\d{2}-\d{2}-\d{2}$/;
-const REGISTA = ['SG', 'CC', 'TC', 'AF', 'AD'];
-const VE_TUDO = ['SG', 'AD', 'AU', 'AF'];
-const CORRIGE_TUDO = ['SG', 'AD', 'AF'];
 const JANELA_DIAS = 62;
 const MIN_S = 60, MAX_S = 43200;
 const FUSO = 'Europe/Lisbon';
@@ -18,12 +16,12 @@ const diaValido = (s) => DIA.test(s) && new Date(s + 'T00:00:00Z').toISOString()
 const diaEm = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const paraFront = (h) => ({ id: h.id, user: h.utilizador, client: h.cliente, task: h.tarefa ?? null, activity: h.atividade, date: h.dia, h: Math.round(h.segundos / 36) / 100, seconds: h.segundos, billable: !!h.faturavel, note: h.nota, origin: h.origem, versao: h.ver ?? 1 });
 
-// Clientes cujas horas o perfil vê além das suas (CC: carteira; TC: nenhum). null = todos.
+// Clientes cujas horas o cargo vê além das suas: nenhum sem horas.consultar_equipa; senão o âmbito do cargo. null = todos.
 async function carteiraDe(db, sessao) {
-  if (VE_TUDO.includes(sessao.perfil)) return null;
-  if (sessao.perfil !== 'CC') return new Set();
+  if (!tem(sessao, 'horas.consultar_equipa')) return new Set();
+  if (sessao.ambito === 'todos') return null;
   const { results: cl } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
-  return new Set(cl.filter((c) => podeLer('CC', sessao.id, c)).map((c) => c.id));
+  return new Set(cl.filter((c) => podeLer(sessao, c)).map((c) => c.id));
 }
 
 export async function listar(db, sessao, de, ate, utilizador = '') {
@@ -45,7 +43,7 @@ export async function totais(db, sessao, { cliente, tarefa }) {
     return { tarefa: t.id, segundos: (await db.prepare('SELECT COALESCE(SUM(segundos),0) AS s FROM horas WHERE tarefa = ?').bind(t.id).first()).s };
   }
   const c = cliente ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(cliente).first() : null;
-  if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+  if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
   return { cliente: c.id, segundos: (await db.prepare('SELECT COALESCE(SUM(segundos),0) AS s FROM horas WHERE cliente = ?').bind(c.id).first()).s };
 }
 
@@ -58,12 +56,12 @@ async function destino(db, sessao, client, task) {
   }
   if (!client) return { cliente: null, tarefa: null };
   const c = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(String(client)).first();
-  if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+  if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
   return { cliente: c.id, tarefa: null };
 }
 
 export async function registar(db, sessao, p, hoje = new Date()) {
-  if (!REGISTA.includes(sessao.perfil)) throw new Falha(403, 'O perfil não regista horas.');
+  exigir(sessao, 'horas.registar', 'O seu cargo não regista horas.');
   if (!p || typeof p.id !== 'string' || !ID.test(p.id)) throw new Falha(400, 'Identificador inválido.');
   if (!ATIVIDADES.includes(p.activity)) throw new Falha(422, 'Escolha uma atividade válida.');
   const segundos = Math.round(Number(p.seconds));
@@ -89,11 +87,18 @@ export async function registar(db, sessao, p, hoje = new Date()) {
   return paraFront(await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first());
 }
 
-// Correção de duração e nota: só o próprio ou SG/AD/AF; auditada com antes e depois.
+// Registos próprios (com horas.registar) ou da equipa visível (horas.gerir_equipa).
+async function podeMexer(db, sessao, h) {
+  if (h.utilizador === sessao.id) return tem(sessao, 'horas.registar');
+  if (!tem(sessao, 'horas.gerir_equipa')) return false;
+  const vis = await carteiraDe(db, sessao);
+  return vis === null || (!!h.cliente && vis.has(h.cliente));
+}
+// Correção de duração e nota: auditada com antes e depois.
 export async function corrigir(db, sessao, p) {
   const h = typeof p?.id === 'string' ? await db.prepare('SELECT * FROM horas WHERE id = ?').bind(p.id).first() : null;
   if (!h) throw new Falha(404, 'Registo indisponível.');
-  if (h.utilizador !== sessao.id && !CORRIGE_TUDO.includes(sessao.perfil)) throw new Falha(403, 'Só pode corrigir os seus registos.');
+  if (!(await podeMexer(db, sessao, h))) throw new Falha(403, 'Só pode corrigir os seus registos.');
   const segundos = p.seconds === undefined ? h.segundos : Math.round(Number(p.seconds));
   if (!Number.isFinite(segundos) || segundos < MIN_S || segundos > MAX_S) throw new Falha(422, 'O tempo deve estar entre 1 minuto e 12 horas.');
   const nota = p.note === undefined ? h.nota : typeof p.note === 'string' ? p.note.trim() : null;
@@ -109,7 +114,7 @@ export async function corrigir(db, sessao, p) {
 export async function apagar(db, sessao, id) {
   const h = typeof id === 'string' ? await db.prepare('SELECT * FROM horas WHERE id = ?').bind(id).first() : null;
   if (!h) throw new Falha(404, 'Registo indisponível.');
-  if (h.utilizador !== sessao.id && !CORRIGE_TUDO.includes(sessao.perfil)) throw new Falha(403, 'Só pode apagar os seus registos.');
+  if (!(await podeMexer(db, sessao, h))) throw new Falha(403, 'Só pode apagar os seus registos.');
   await db.prepare('DELETE FROM horas WHERE id = ?').bind(id).run();
   await auditar(db, sessao.id, 'horas.apagadas', 'horas', id, { de: h.utilizador, segundos: h.segundos, dia: h.dia });
 }
@@ -125,7 +130,7 @@ export async function cronometro(db, sessao, agora = Date.now()) {
 }
 
 export async function cronometrar(db, sessao, p, agora = Date.now()) {
-  if (!REGISTA.includes(sessao.perfil)) throw new Falha(403, 'O perfil não regista horas.');
+  exigir(sessao, 'horas.registar', 'O seu cargo não regista horas.');
   if (!p || !['iniciar', 'pausar', 'retomar', 'finalizar', 'descartar'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
   const c = await db.prepare('SELECT * FROM cronometros WHERE utilizador = ?').bind(sessao.id).first();
   const mudar = async (sql, ...a) => {

@@ -5,12 +5,12 @@ import { auditar, validarPalavra } from './auth.mjs';
 import { MAXIMO } from './documentos.mjs';
 import { receberDocumento } from './pedidos.mjs';
 import { OBRIGACOES } from './obrigacoes.mjs';
+import { exigir, podeLer } from './permissoes.mjs';
 
 const SESSAO_MS = 8 * 3600 * 1000;
 const MAX_FALHAS = 5;
 const BLOQUEIO_MS = 15 * 60 * 1000;
 const COOKIE = 'rd_portal';
-const GESTAO = ['SG', 'AD', 'AF']; // o CC só gere contas de clientes da sua carteira
 
 const cookie = (token, https, maxAge) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${https ? '; Secure' : ''}`;
 const publico = (u, c) => ({ nome: u.nome, email: u.email, deveMudarPw: !!u.deve_mudar_pw, cliente: c ? { nome: c.nome } : undefined });
@@ -136,9 +136,8 @@ export async function tratar(req, env, url) {
 
 /* ---------- Gestão das contas pela equipa (/api/portal-contas) ---------- */
 async function clienteGerivel(db, sessao, id) {
-  const c = await db.prepare('SELECT id, cc FROM clientes WHERE id = ?').bind(String(id || '')).first();
-  const pode = GESTAO.includes(sessao.perfil) || (sessao.perfil === 'CC' && c?.cc === sessao.id);
-  if (!c || !pode) throw new Falha(404, 'Cliente indisponível.'); // fora da carteira responde como inexistente
+  const c = await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(String(id || '')).first();
+  if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.'); // fora da carteira responde como inexistente
   return c;
 }
 // Palavra temporária legível (sem 0/O, 1/l), sempre com letras e números.
@@ -152,7 +151,8 @@ function temporaria() {
 
 export async function contas(req, env, url, sessao) {
   const db = env.DB; const rota = req.method + ' ' + url.pathname;
-  if (!GESTAO.includes(sessao.perfil) && sessao.perfil !== 'CC') throw new Falha(403, 'Sem permissão para esta ação.');
+  // Cada rota exige a sua permissão; a carteira do cargo limita os clientes.
+  exigir(sessao, req.method === 'GET' ? 'portal.consultar' : url.pathname === '/api/portal-contas' ? 'portal.criar' : 'portal.editar');
   if (rota === 'GET /api/portal-contas') {
     const c = await clienteGerivel(db, sessao, url.searchParams.get('cliente'));
     const { results } = await db.prepare('SELECT id, email, nome, ativo, deve_mudar_pw, ultimo_acesso, criado_em FROM portal_utilizadores WHERE cliente = ? ORDER BY nome').bind(c.id).all();

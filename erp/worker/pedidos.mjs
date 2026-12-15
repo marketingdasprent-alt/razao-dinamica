@@ -3,7 +3,8 @@ import { Falha, aleatorio } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { classificar } from './documentos-nome.mjs';
-import { ESCRITA, carteira, validarFicheiro, guardar, semArmazenamento, decodificarNome, paraFront as docFront } from './documentos.mjs';
+import { exigir } from './permissoes.mjs';
+import { carteira, validarFicheiro, guardar, semArmazenamento, decodificarNome, paraFront as docFront } from './documentos.mjs';
 
 export const ESTADOS = ['aberto', 'recebido', 'validado', 'cancelado'];
 // Transições permitidas; voltar a 'aberto' exige motivo.
@@ -42,9 +43,9 @@ export async function listar(db, sessao) {
 
 // Pedido visível e editável pela sessão (TC e CC só na carteira; AU só consulta).
 async function pedidoEditavel(db, sessao, id) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta pedidos de documentos.');
+  exigir(sessao, 'pedidos.editar', 'O seu cargo só consulta pedidos de documentos.');
   const p = typeof id === 'string' ? await db.prepare('SELECT p.*, c.cc, c.tc FROM pedidos p JOIN clientes c ON c.id = p.cliente WHERE p.id = ?').bind(id).first() : null;
-  if (!p || !podeLer(sessao.perfil, sessao.id, p)) throw new Falha(404, 'Pedido indisponível.');
+  if (!p || !podeLer(sessao, p)) throw new Falha(404, 'Pedido indisponível.');
   return p;
 }
 
@@ -52,9 +53,9 @@ export async function operar(db, sessao, b) {
   if (!b || !['criar', 'estado', 'ligar'].includes(b.acao)) throw new Falha(400, 'Ação inválida.');
   const agora = Date.now();
   if (b.acao === 'criar') {
-    if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta pedidos de documentos.');
+    exigir(sessao, 'pedidos.criar', 'O seu cargo só consulta pedidos de documentos.');
     const c = typeof b.cliente === 'string' ? await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(b.cliente).first() : null;
-    if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+    if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
     const titulo = typeof b.titulo === 'string' ? b.titulo.trim() : '';
     const descricao = typeof b.descricao === 'string' ? b.descricao.trim() : '';
     if (!titulo || titulo.length > 160) throw new Falha(422, 'Indique um título até 160 caracteres.');
@@ -138,6 +139,7 @@ export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, 
 // Carregamento da equipa com o cabeçalho X-Pedido.
 export async function carregarComPedido(db, env, sessao, pedidoId, nomeCodificado, corpo) {
   semArmazenamento(env);
+  exigir(sessao, 'documentos.criar', 'O seu cargo só consulta documentos.');
   const p = await pedidoEditavel(db, sessao, pedidoId);
   const nome = decodificarNome(nomeCodificado);
   // Se o nome indica um cliente, tem de ser o do pedido.

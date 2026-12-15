@@ -1,14 +1,12 @@
 import { Falha } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
-import { GUARDA_COFRE } from './perfis.mjs';
+import { exigir } from './permissoes.mjs';
 
 export const TIPOS = ['nomeacao_cc', 'representacao_ss', 'autorizacao_at', 'subutilizador_at', 'utilizador_proprio', 'segredo_externo', 'sem_acesso'];
 const ESTADOS = ['ativo', 'a migrar para delegação', 'revogado'];
 // X-uuid é o formato do ecrã; a_ + 12 hex vem das importações antigas da folha (têm de continuar editáveis).
 const ID = /^(?:X-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|a_[a-f0-9]{12})$/i;
-const ESCREVE = GUARDA_COFRE;
-const PEDE = GUARDA_COFRE;
 const dataOk = (s) => /^20\d{2}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 // Endereços oficiais de entrada (confirmados em 14/12/2026). Cada acesso pode ter um link próprio.
 export const LINKS = {
@@ -34,20 +32,21 @@ function linkValido(v, plataforma) {
 
 async function cliente(db, sessao, id) {
   const c = typeof id === 'string' ? await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(id).first() : null;
-  if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+  if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
   return c;
 }
 
 export async function listar(db, sessao) {
   const { results: cl } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
-  const vis = new Set(cl.filter((c) => podeLer(sessao.perfil, sessao.id, c)).map((c) => c.id));
+  const vis = new Set(cl.filter((c) => podeLer(sessao, c)).map((c) => c.id));
   const { results } = await db.prepare('SELECT a.*, EXISTS(SELECT 1 FROM segredos s WHERE s.acesso = a.id) AS segredo FROM acessos a ORDER BY cliente, plataforma').all();
   return results.filter((a) => vis.has(a.cliente)).map(paraFront);
 }
 
 export async function gravar(db, sessao, p) {
-  if (!ESCREVE.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para gerir acessos.');
   if (!p || typeof p.id !== 'string' || !ID.test(p.id)) throw new Falha(400, 'Identificador inválido.');
+  const existe = await db.prepare('SELECT 1 AS x FROM acessos WHERE id = ?').bind(p.id).first();
+  exigir(sessao, existe ? 'acessos.editar' : 'acessos.criar', 'Sem permissão para gerir acessos.');
   const c = await cliente(db, sessao, p.client);
   const plataforma = typeof p.platform === 'string' ? p.platform.trim() : '';
   const ref = typeof p.ref === 'string' ? p.ref.trim() : '';
@@ -79,7 +78,7 @@ export async function gravar(db, sessao, p) {
 
 // Pedido de revelação: fica registado com justificação. A senha vive no gestor externo.
 export async function pedir(db, sessao, p) {
-  if (!PEDE.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para pedir acessos.');
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para pedir acessos.');
   const a = typeof p?.id === 'string' ? await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(p.id).first() : null;
   if (!a) throw new Falha(404, 'Acesso indisponível.');
   await cliente(db, sessao, a.cliente);

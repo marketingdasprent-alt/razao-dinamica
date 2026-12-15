@@ -1,5 +1,6 @@
 import { Falha, aleatorio, derivar, igual, sha256, ITERACOES } from './util.mjs';
-import { PERFIS, capacidades } from './perfis.mjs';
+import { PERFIS } from './perfis.mjs';
+import { CARGO_DO_PERFIL, PERFIL_DO_CARGO, garantirCargoInicial, carregarAcesso, tem } from './permissoes.mjs';
 
 export { PERFIS };
 const SESSAO_MS = 8 * 3600 * 1000; // limite absoluto
@@ -32,15 +33,23 @@ export function palavraTemporaria() {
   }
 }
 
-export async function criarUtilizador(db, pepper, { email, nome, perfil, palavra, deveMudar = true }) {
+// Cargo explícito (API da equipa) ou perfil antigo (sementes e testes), que recebe o cargo correspondente.
+export async function criarUtilizador(db, pepper, { email, nome, perfil, cargo, palavra, deveMudar = true }) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) throw new Falha(400, 'E-mail inválido.');
   if (!nome || nome.length > 120) throw new Falha(400, 'Nome inválido.');
-  if (!PERFIS.includes(perfil)) throw new Falha(400, 'Perfil inválido.');
+  if (cargo === undefined) {
+    if (!PERFIS.includes(perfil)) throw new Falha(400, 'Perfil inválido.');
+    cargo = CARGO_DO_PERFIL[perfil]; await garantirCargoInicial(db, cargo);
+  } else {
+    const c = typeof cargo === 'string' ? await db.prepare('SELECT * FROM cargos WHERE id = ?').bind(cargo).first() : null;
+    if (!c) throw new Falha(422, 'Escolha um cargo válido.');
+    perfil = PERFIL_DO_CARGO(c);
+  }
   validarPalavra(palavra);
   const sal = aleatorio(16); const id = 'u_' + aleatorio(8);
   try {
-    await db.prepare('INSERT INTO utilizadores (id,email,nome,perfil,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,?,?)')
-      .bind(id, email.trim().toLowerCase(), nome.trim(), perfil, sal, await derivar(palavra, sal, pepper), ITERACOES, deveMudar ? 1 : 0, Date.now()).run();
+    await db.prepare('INSERT INTO utilizadores (id,email,nome,perfil,cargo,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, email.trim().toLowerCase(), nome.trim(), perfil, cargo, sal, await derivar(palavra, sal, pepper), ITERACOES, deveMudar ? 1 : 0, Date.now()).run();
   } catch (e) {
     if (/UNIQUE/i.test(String(e.message))) throw new Falha(409, 'Já existe um utilizador com este e-mail.');
     throw e;
@@ -86,10 +95,14 @@ export async function entrar(db, pepper, { email, palavra }, https, agente, ip =
   await db.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em,agente,ultimo_uso) VALUES (?,?,?,?,?,?)')
     .bind(await sha256(token), u.id, agora, agora + SESSAO_MS, String(agente || '').slice(0, 200), agora).run();
   await auditar(db, u.id, 'login.ok');
-  return { utilizador: publico(u), cookie: cookie(token, https, SESSAO_MS / 1000) };
+  return { utilizador: publico({ ...u, ...(await carregarAcesso(db, u)) }), cookie: cookie(token, https, SESSAO_MS / 1000) };
 }
 
-export const publico = (u) => ({ id: u.id, email: u.email, nome: u.nome, perfil: u.perfil, deveMudarPw: !!u.deve_mudar_pw, capacidades: capacidades(u.perfil) });
+// u: utilizador já com o acesso do cargo (sessaoDe ou carregarAcesso). As capacidades resumem as permissões para o menu.
+export const publico = (u) => ({ id: u.id, email: u.email, nome: u.nome, perfil: u.perfil, deveMudarPw: !!u.deve_mudar_pw,
+  cargo: u.cargoInfo || null, ambito: u.ambito, permissoes: [...(u.permissoes || [])].sort(), capacidades: {
+    administrar: tem(u, 'cargos.gerir'), carteiraToda: u.ambito === 'todos', escreverCarteira: tem(u, 'clientes.editar') || tem(u, 'clientes.criar'),
+    verEquipa: tem(u, 'equipa.consultar'), revelar: tem(u, 'cofre.revelar'), guardarCofre: tem(u, 'acessos.editar') } });
 
 export async function sessaoDe(db, req) {
   const token = new RegExp(`(?:^|; *)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.get('cookie') || '')?.[1];
@@ -100,7 +113,8 @@ export async function sessaoDe(db, req) {
     WHERE s.token_hash = ? AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ? AND u.ativo = 1`).bind(th, agora, agora - INATIVIDADE_MS).first();
   if (!linha) return null;
   if (agora - (linha.sessao_uso ?? linha.sessao_criada) >= TOQUE_MS) await db.prepare('UPDATE sessoes SET ultimo_uso = ? WHERE token_hash = ?').bind(agora, th).run();
-  return { ...linha, token };
+  // Permissões lidas do cargo a cada pedido: uma alteração vale logo nas sessões já abertas.
+  return { ...linha, token, ...(await carregarAcesso(db, linha)) };
 }
 
 export async function sair(db, sessao, https) {

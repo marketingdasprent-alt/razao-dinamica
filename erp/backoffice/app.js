@@ -235,24 +235,26 @@
   const { ALL, GESTAO } = UI;
   const inicio = () => '#/' + UI.inicio(app.role);
   const navParent = (slug) => UI.ecraPai(slug);
-  const allowed = (slug) => UI.permitido(slug, app.role, app.perfil);
+  const allowed = (slug) => UI.permitido(slug, app.role, app.perfil, app.real ? app.perm : null);
+  const podeP = (k) => !!app.perm?.has(k);
   // Módulo sem dados reais quando ligado ao servidor: o ecrã explica em vez de mostrar zeros ou exemplos.
   const disponivel = (slug) => UI.disponivel(slug, app.real);
   const ME = () => app.real ? app.me : ({ AF: 'u7', AD: 'u8' }[app.role]);
   const podeOrganizar = () => ALL.includes(app.role);
   const navCount = { 's11-tarefas-lista': () => { const n = tarefasVisiveis().filter(t => filtroCarteira(t) && t.col !== 'Concluída' && (t.due - R.TODAY) / 86400000 <= 2).length; return n ? `<span class="count" aria-label="${n} urgentes">${n}</span>` : ''; }, 's08-mapa-mensal': () => { const n = countMonth(periodo(referencia.y, referencia.m)).at; return n ? `<span class="count alert" aria-label="${n} em atraso">${n}</span>` : ''; }, 's18-pedidos-documentos': () => `<span class="count">${R.requests.filter(r => filtroCarteira(r) && r.status !== 'Respondido').length}</span>` };
 
+  // Quarto elemento: permissão do cargo exigida em modo real (o servidor volta a verificar).
   const atalhos = [
-    ['#/s05-novo-cliente', 'i-plus', 'Novo cliente'],
-    ['#/s11-tarefas-lista?acao=nova', 'i-tasks', 'Nova tarefa'],
-    ['#/s18-pedidos-documentos?new=1', 'i-inbox', 'Pedir documentos'],
-    ['#/s17-documentos', 'i-file', 'Registar documento']
+    ['#/s05-novo-cliente', 'i-plus', 'Novo cliente', 'clientes.criar'],
+    ['#/s11-tarefas-lista?acao=nova', 'i-tasks', 'Nova tarefa', 'tarefas.criar'],
+    ['#/s18-pedidos-documentos?new=1', 'i-inbox', 'Pedir documentos', 'pedidos.criar'],
+    ['#/s17-documentos', 'i-file', 'Registar documento', 'documentos.criar']
   ];
   // Atalhos só para o que o perfil pode abrir, com dados reais e, no caso de tarefas, com clientes.
-  const atalhosPermitidos = () => atalhos.filter(([href]) => allowed(href.slice(2).split('?')[0]) && disponivel(href.slice(2).split('?')[0]) &&
+  const atalhosPermitidos = () => atalhos.filter(([href, , , perm]) => allowed(href.slice(2).split('?')[0]) && disponivel(href.slice(2).split('?')[0]) && (!app.real || podeP(perm)) &&
     (podeOrganizar() || !/[?]/.test(href)) && (!href.includes('acao=nova') || carteiraVisivel().length > 0));
   function shell(slug, crumbs, inner, wide) {
-    const nav = UI.navegacao(app.role, app.real, app.perfil).map((g) => {
+    const nav = UI.navegacao(app.role, app.real, app.perfil, app.real ? app.perm : null).map((g) => {
       const active = g.items.some((it) => navParent(slug) === it.slug);
       const links = g.items.map((it) => `<li><a class="nav-link" href="#/${it.slug}" ${navParent(slug) === it.slug ? 'aria-current="page"' : ''}>${ic(it.icon)}${it.label}${navCount[it.slug] ? navCount[it.slug]() : ''}</a></li>`).join('');
       if (g.flat) return `<ul class="nav-top" role="list" aria-label="${g.g}">${links}</ul>`;
@@ -285,7 +287,7 @@
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
         <main id="conteudo" class="content ${wide ? 'wide' : ''}">${!allowed(slug)
-          ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { text: `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+          ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { text: app.real ? `O seu cargo${app.cargo ? ' (' + app.cargo.nome + ')' : ''} não tem acesso a este ecrã.` : `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
           : !disponivel(slug)
             ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
             : inner()}</main>
@@ -329,8 +331,7 @@
     return n;
   }
   // Estado dos dados: distingue falha, carregamento e ausência de clientes de "sem trabalho".
-  const VE_TODOS = ['SG', 'AD', 'AF', 'AU']; // perfis que veem todas as carteiras (worker/clientes.mjs)
-  const semClientesTexto = () => !app.real || VE_TODOS.includes(app.perfil) ? 'Ainda não existem clientes registados.' : 'Não tem clientes atribuídos na sua carteira.';
+  const semClientesTexto = () => !app.real || app.cap?.carteiraToda ? 'Ainda não existem clientes registados.' : 'Não tem clientes atribuídos na sua carteira.';
   function estadoDados() {
     if (!app.real) return 'ok';
     const chaves = refPeriodos().map(([y, m]) => chavePer(y, m));
@@ -482,7 +483,7 @@
       (app.real ? ` (${carteiraVisivel().length} ${carteiraVisivel().length === 1 ? 'cliente' : 'clientes'}). Hoje, ${fmtD(R.TODAY)}; períodos de ${periodosTxt}.` : `. Dados de demonstração de ${fmtD(R.TODAY)}.`);
     // Atalhos só com o que o perfil pode fazer: o cofre lê-se com SG/AF e as tarefas criam-se com SG, CC, TC e AF (worker).
     const podeCredenciais = allowed('s07-cofre-acessos') && (!app.real || podeRevelar());
-    const podeCriarTarefa = podeOrganizar() && carteiraVisivel().length > 0 && (!app.real || ['SG', 'CC', 'TC', 'AF'].includes(app.perfil));
+    const podeCriarTarefa = podeOrganizar() && carteiraVisivel().length > 0 && (!app.real || podeP('tarefas.criar'));
     const atalhosMt = (allowed('s04-clientes') ? link('#/s04-clientes', 'Consultar clientes', 'btn-sm', 'i-building') : '') +
       (podeCredenciais ? link('#/s07-cofre-acessos', 'Consultar credenciais', 'btn-sm', 'i-key') : '') +
       (podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : '');
@@ -597,14 +598,16 @@
   const estadosCliente = ['Ativo', 'Em onboarding', 'Suspenso'];
   const tiposCliente = ['Coletiva', 'Singular', 'Sem fins lucrativos'];
   const opcoesIva = [['mensal', 'Normal mensal'], ['trimestral', 'Normal trimestral'], ['isento53', 'Isento art. 53.º']];
-  // Em modo real a equipa é SG/AF além de CC/TC; mesmos perfis que o worker aceita (worker/clientes.mjs).
-  const EQUIPA_REAL = { CC: ['CC', 'SG', 'AF'], TC: ['TC', 'SG', 'AF'] };
-  const opcoesEquipa = role => R.users.filter(u => app.real ? (EQUIPA_REAL[role] || [role]).includes(u.role) : u.role === role).map(u => [u.id, u.name]);
+  // Em modo real o servidor indica o lugar possível de cada pessoa (permissoes.lugarResponsavel).
+  const podeSer = (u, role) => u.resp === 'ambos' || u.resp === role.toLowerCase();
+  // Responsável de tarefa: pode trabalhar tarefas e vê o cliente (mesma regra que worker/tarefas.mjs).
+  const responsavelTarefa = (u, c) => !!c && (app.real ? u.tarefas && (u.ambito === 'todos' || c.cc === u.id || c.tc === u.id) : ['SG', 'AF'].includes(u.role) || c.cc === u.id || c.tc === u.id);
+  const opcoesEquipa = role => R.users.filter(u => app.real ? podeSer(u, role) : u.role === role).map(u => [u.id, u.name]);
   const opcoes = (items, valor) => items.map(item => {
     const [id, label] = Array.isArray(item) ? item : [item, item];
     return '<option value="' + esc(id) + '"' + (id === valor ? ' selected' : '') + '>' + esc(label) + '</option>';
   }).join('');
-  const podeEditarCliente = c => fluxo.pronto && ALL.includes(app.role) && (!c || podeVer(c));
+  const podeEditarCliente = c => fluxo.pronto && ALL.includes(app.role) && (!c || podeVer(c)) && (!app.real || podeP(c ? 'clientes.editar' : 'clientes.criar'));
   const filtrosClientes = ['q', 'status', 'owner', 'tc', 'regime', 'type', 'servico'];
   const destinoCarteira = () => url('s04-clientes', Object.fromEntries(filtrosClientes.map(k => [k, app.clients[k] || ''])));
   const carteiraVisivel = () => fluxo.clientes || R.clients.filter(podeVer);
@@ -644,7 +647,7 @@
         input('tags', 'Serviços ou etiquetas (separe com |)', 200, v?.tags.join(' | ')) +
         select('contab', 'Contabilidade (obrigatório)', ['Organizada', 'Simplificado'], c?.contab === 'Simplificado' ? 'Simplificado' : (c ? (c.contab === 'Organizada' ? 'Organizada' : '') : 'Organizada')) +
         input('workers', 'Número de trabalhadores', 4, c?.workers ?? 0, 'type="number" min="0" max="9999" inputmode="numeric"') +
-        (app.real && GESTAO.includes(app.role) ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
+        (app.real && podeP('clientes.avenca') ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
         input('irc', 'Regime de IRC', 60, x.irc) +
         input('since', 'Cliente desde (ano)', 4, c?.since ?? new Date().getFullYear(), 'type="number" min="1900" max="' + new Date().getFullYear() + '" inputmode="numeric"') +
         '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Obrigações adicionais</legend>' +
@@ -664,7 +667,7 @@
   function previaCarteira() {
     if (!podeEditarCliente()) return;
     const cab = 'nome;nif;tipo;estado;regime;cc;tecnico;cae;email;telefone;servicos';
-    const ccEx = app.real ? (R.users.find((u) => ['CC', 'SG', 'AF'].includes(u.role))?.email || 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => ['TC', 'AF', 'SG'].includes(u.role))?.email || 'tc@gabinete.pt') : 'u4';
+    const ccEx = app.real ? (R.users.find((u) => podeSer(u, 'CC'))?.email || 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => podeSer(u, 'TC'))?.email || 'tc@gabinete.pt') : 'u4';
     const amostra = cab + '\r\n' + (app.real ? 'Exemplo Alfa, Lda;501442600' : 'Cliente fictício Alfa;999900101') + ';Coletiva;Ativo;mensal;' + ccEx + ';' + tcEx + ';74100;;;Contabilidade';
     openLayer('drawer', 'Prévia da importação', '<p>Exporte a folha no Excel como CSV UTF-8. Use o modelo' + (app.real ? '. Contabilista e técnico indicam-se pelo email.' : ' e apenas dados fictícios.') + ' A prévia valida os registos sem os gravar.</p>' +
       '<p class="mt-2"><a download="modelo-clientes.csv" href="data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + amostra) + '">Descarregar modelo CSV</a></p>' +
@@ -928,7 +931,7 @@
       const corpo = !allowed('s07-cofre-acessos') ? '<p class="muted">O seu perfil não consulta o cofre de acessos.</p>' : app.real
         ? (meus.length ? `<ul class="cv-lista cv-ficha">${meus.sort((x, y) => x.platform.localeCompare(y.platform, 'pt-PT')).map((a) => cvLinha(a, true)).join('')}</ul><p class="sub cv-nota">Cada senha vista ou copiada fica registada.</p>` : '<p class="muted">Sem acessos registados para este cliente.</p>')
         : accessTable(meus);
-      const portal = app.real && ['SG', 'AD', 'AF', 'CC'].includes(app.perfil) ? `<div class="panel mt-4"><div class="panel-body"><h2>Contas do portal do cliente</h2><p class="muted">Gerir as pessoas que acedem ao portal deste cliente.</p><button type="button" class="btn" data-pc="abrir" data-cliente="${esc(c.id)}">Gerir contas do portal</button></div></div>` : '';
+      const portal = app.real && podeP('portal.consultar') ? `<div class="panel mt-4"><div class="panel-body"><h2>Contas do portal do cliente</h2><p class="muted">Gerir as pessoas que acedem ao portal deste cliente.</p><button type="button" class="btn" data-pc="abrir" data-cliente="${esc(c.id)}">Gerir contas do portal</button></div></div>` : '';
       return sec('i-key', 'Acessos às plataformas', 'Credenciais que o gabinete usa em nome do cliente nos portais oficiais. Os contactos do cliente estão na Ficha do cliente.',
         allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-sm', icon: 'i-plus', action: 'acesso-novo' }) : '') + `<div class="panel"><div class="panel-body">${corpo}</div></div>` + portal;
     };
@@ -1198,7 +1201,7 @@
     if (!app.real || !cell.due) return '';
     const id = aObrId({ y, m, c: cid, o: oid });
     const ligadas = tarefasVisiveis().filter((t) => t.obrigacao === id);
-    const criar = podeOrganizar() && ['SG', 'CC', 'TC', 'AF'].includes(app.perfil) ? btn('Criar tarefa ligada', { cls: 'btn-sm', icon: 'i-plus', attrs: `data-a-nova-ligada="${esc(id)}" data-y="${y}" data-m="${m}" data-c="${esc(cid)}" data-o="${esc(oid)}"` }) : '';
+    const criar = podeOrganizar() && podeP('tarefas.criar') ? btn('Criar tarefa ligada', { cls: 'btn-sm', icon: 'i-plus', attrs: `data-a-nova-ligada="${esc(id)}" data-y="${y}" data-m="${m}" data-c="${esc(cid)}" data-o="${esc(oid)}"` }) : '';
     return panel('Tarefas ligadas', ligadas.length ? `<ul class="checklist">${ligadas.map((t) => `<li>${tone(t.col, aTom(t.col))}<span style="flex:1"><a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a><span class="sub"> ${esc(U(t.owner).name)}, ${fmtD(t.due)}</span></span></li>`).join('')}</ul>` : '<p class="muted">Sem tarefas ligadas a esta obrigação.</p>', criar);
   }
   document.addEventListener('click', (e) => {
@@ -1254,7 +1257,7 @@
   ];
   // Em modo real segue worker/tarefas.mjs: SG e AF alteram todas; CC e TC só as suas (responsável ou autor).
   const podeAlterarTarefa = (t) => t.persisted && podeOrganizar() && (app.real
-    ? ['SG', 'CC', 'TC', 'AF'].includes(app.perfil) && (['SG', 'AF'].includes(app.perfil) || t.owner === ME() || t.author === ME())
+    ? podeP('tarefas.editar') && (podeP('tarefas.editar_todas') || t.owner === ME() || t.author === ME())
     : GESTAO.includes(app.role) || t.owner === ME() || t.author === ME());
 
   function abrirNovaTarefa(idCliente, obr) {
@@ -1282,7 +1285,7 @@
         const preencher = () => {
           const c = clientes.find(item => etiqueta(item) === input.value);
           const anterior = select.value;
-          select.innerHTML = c ? R.users.filter(u => u.role === 'SG' || u.role === 'AF' || c.cc === u.id || c.tc === u.id)
+          select.innerHTML = c ? R.users.filter(u => responsavelTarefa(u, c))
             .map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('') : '<option value="">Seleccione um cliente</option>';
           if ([...select.options].some(o => o.value === anterior)) select.value = anterior;
           else if ([...select.options].some(o => o.value === ME())) select.value = ME();
@@ -1339,7 +1342,7 @@
       const semCli = podeOrganizar() && !carteiraVisivel().length;
       const aviso = semCli ? `<div class="alert a-info">${ic('i-info')}<div><p>Para criar tarefas é preciso pelo menos um cliente. ${esc(semClientesTexto())}</p><div class="actions mt-2">${acaoSemClientes()}</div></div></div>` : '';
       const separadores = `<div class="tabs" role="tablist" style="margin:0;border:0">${['Quadro', 'Lista'].map((v) => `<button type="button" role="tab" class="tab" aria-selected="${taskView === v}" data-action="task-view" data-v="${v}">${v}</button>`).join('')}</div>`;
-      const nova = podeOrganizar() && !semCli && ['SG', 'CC', 'TC', 'AF'].includes(app.perfil) ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : '';
+      const nova = podeOrganizar() && !semCli && podeP('tarefas.criar') ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : '';
       return page('Tarefas', 'Tarefas por cliente: A fazer, Em curso e Concluída.', separadores + nova, aviso + aBarraFiltros(q, todas.length, lista.length) + (taskView === 'Quadro' ? aQuadro(lista) : aLista(lista)));
     }
     const cols = ['A fazer', 'Em curso', 'Em revisão', 'Concluída'];
@@ -1622,7 +1625,7 @@
     const c = C(q.c);
     const lista = R.docs.filter((d) => (!q.c || d.client === q.c) && (!q.p || d.pasta === q.p));
     const filtro = `<div class="doc-filtros"><label class="field">Cliente<select class="select" data-doc-f="c"><option value="">Todos os clientes</option>${opcoes(carteiraVisivel().map((x) => [x.id, x.name]), q.c || '')}</select></label><label class="field">Pasta<select class="select" data-doc-f="p"><option value="">Todas as pastas</option>${opcoes(PASTAS, q.p || '')}</select></label></div>`;
-    const envio = podeOrganizar() ? panel('Enviar documentos', `<label class="doc-drop" data-doc-drop>${ic('i-upload')}<b>Arraste os ficheiros para aqui ou clique para escolher</b><span>Pode enviar vários de uma vez. O nome indica o cliente, o tipo e o período: <code>razao_dinamica_iva_12_26.pdf</code>. Também aceita o NIF no lugar do nome, <code>t4</code> para trimestre e só o ano com 4 algarismos.</span><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml" data-doc-ficheiros class="sr-only"></label><div data-doc-previa aria-live="polite">${previaDocs()}</div>`) : '';
+    const envio = podeOrganizar() && podeP('documentos.criar') ? panel('Enviar documentos', `<label class="doc-drop" data-doc-drop>${ic('i-upload')}<b>Arraste os ficheiros para aqui ou clique para escolher</b><span>Pode enviar vários de uma vez. O nome indica o cliente, o tipo e o período: <code>razao_dinamica_iva_12_26.pdf</code>. Também aceita o NIF no lugar do nome, <code>t4</code> para trimestre e só o ano com 4 algarismos.</span><input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml" data-doc-ficheiros class="sr-only"></label><div data-doc-previa aria-live="polite">${previaDocs()}</div>`) : '';
     return page('Documentos', (c ? 'Cliente: ' + esc(c.name) + '. ' : '') + 'Arquivo por cliente, pasta e período.', c ? link('#/s06-ficha-cliente?id=' + c.id + '&tab=documentacao', 'Voltar à ficha', '', 'i-left') : '',
       envio + `<div class="mt-4">${panel('Arquivo', filtro + table([{ h: 'Documento', f: linkFicheiro }, { h: 'Cliente', f: (d) => C(d.client) ? clientLink(C(d.client)) : '' }, { h: 'Pasta', f: (d) => esc(d.pasta) }, { h: 'Tipo', f: (d) => esc(d.kind) }, { h: 'Período', f: (d) => esc(d.period) }, { h: 'Carregado em', f: (d) => fmtD(new Date(d.at)) }], lista, { label: 'Documentos', empty: R.docs.length ? 'Nenhum documento com estes filtros.' : 'Ainda não há documentos carregados.' }))}</div>`);
   }
@@ -2453,7 +2456,7 @@
   function openCmdk() {
     if (!$('.main')) return;
     closeLayer(true); app.lastFocus = document.activeElement;
-    const modulos = UI.navegacao(app.role, app.real, app.perfil).flatMap(g => g.items.map(it =>
+    const modulos = UI.navegacao(app.role, app.real, app.perfil, app.real ? app.perm : null).flatMap(g => g.items.map(it =>
       ({ label: it.label, grp: 'Módulos', href: '#/' + it.slug })));
     const clientes = carteiraVisivel().map(c =>
       ({ label: c.name, grp: 'Clientes', chave: c.nif, nif: soDigitos(c.nif), href: url('s06-ficha-cliente', { id: c.id }) }));
@@ -2686,7 +2689,9 @@
   });
   async function arrancar(utilizador) {
     const eu = utilizador || (await pedir('auth/eu')).utilizador;
-    app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.role = UI.papelDe(eu.perfil); app.cap = eu.capacidades || {}; app.deveMudarPw = !!eu.deveMudarPw;
+    app.real = true; app.me = eu.id; app.perfil = eu.perfil; app.cap = eu.capacidades || {}; app.deveMudarPw = !!eu.deveMudarPw;
+    // Menu e botões seguem o cargo (o servidor volta a verificar cada operação).
+    app.cargo = eu.cargo || null; app.perm = new Set(eu.permissoes || []); app.role = UI.papelDoCargo(app.cargo);
     if (app.deveMudarPw) return; // Só depois de trocar a palavra-passe temporária o servidor entrega dados.
     // Falha do arranque não lança: o render mostra o estado de erro com "Tentar novamente" (B42).
     let d;
@@ -2924,7 +2929,8 @@
   const B_TIPOS = { contacto: 'Contacto', solicitacao: 'Solicitação' };
   const B_ESTADOS_K = { aberto: ['Aberto', 'warning'], 'em curso': ['Em curso', 'info'], resolvido: ['Resolvido', 'success'] };
   // Mesma regra do Worker (documentos.ESCRITA): o auditor só consulta; a carteira já vem filtrada do servidor.
-  function bPode() { return app.real && ['SG', 'AD', 'AF', 'CC', 'TC'].includes(app.perfil); }
+  // Pedidos e comunicação: criar e mudar estado seguem as permissões do cargo.
+  function bPode() { return app.real && podeP('pedidos.criar'); }
   // Forma do protótipo (client, title, due, status) para o painel e a ficha contarem pendências sem mudar o código deles.
   function bParaPedido(p) {
     return { ...p, client: p.cliente, title: p.titulo, due: dia(p.prazo), sent: new Date(p.criadoEm), status: p.estado === 'aberto' ? 'Enviado' : 'Respondido', items: [p.documentos.length, p.documentos.length] };
@@ -3009,7 +3015,7 @@
   function bVerPedido(id) {
     const p = R.requests.find((x) => x.id === id);
     if (!p) { toast('Pedido indisponível.', { error: true }); return; }
-    const pode = bPode(), aceita = ['aberto', 'recebido'].includes(p.estado);
+    const pode = app.real && podeP('pedidos.editar'), aceita = ['aberto', 'recebido'].includes(p.estado);
     const ligados = new Set(p.documentos.map((d) => d.documento));
     const livres = R.docs.filter((d) => d.client === p.client && !ligados.has(d.id));
     const docs = p.documentos.length ? `<ul class="checklist">${p.documentos.map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${bDocLink(d.documento)}</span><span class="spacer"></span><span class="muted">${d.origem === 'portal' ? 'Portal' : 'Equipa'}, ${fmtD(new Date(d.em))}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda sem documentos.</p>';
@@ -3034,7 +3040,7 @@
     if (bDados.estado !== 'pronto') return cab + bCarga();
     const lista = bContactosDe(c.id).slice().sort((a, b) => b.em - a.em);
     const pedidos = R.requests.filter((p) => p.client === c.id);
-    const form = bPode() ? `<form data-b-form="contacto-novo" data-c="${esc(c.id)}" novalidate>
+    const form = app.real && podeP('comunicacao.criar') ? `<form data-b-form="contacto-novo" data-c="${esc(c.id)}" novalidate>
       <div class="grid g-2"><div class="field"><label for="bk-canal">Canal</label><select class="select" id="bk-canal" name="canal">${opcoes(Object.entries(B_CANAIS), 'telefone')}</select></div>
       <div class="field"><label for="bk-tipo">Tipo</label><select class="select" id="bk-tipo" name="tipo">${opcoes(Object.entries(B_TIPOS), 'contacto')}</select></div></div>
       <div class="field"><label for="bk-ass">Assunto</label><input class="input" id="bk-ass" name="assunto" maxlength="160" required></div>
@@ -3045,7 +3051,7 @@
     const item = (k) => {
       const [rot, t] = B_ESTADOS_K[k.estado] || [k.estado, 'neutral'];
       const ped = k.pedido ? R.requests.find((p) => p.id === k.pedido) : null;
-      const mudar = bPode() ? `<form data-b-form="contacto-estado" data-id="${esc(k.id)}" class="lead-acoes"><label class="sr-only" for="bk-e-${esc(k.id)}">Estado de ${esc(k.assunto)}</label><select class="select" id="bk-e-${esc(k.id)}" name="estado" style="width:auto">${opcoes(Object.entries(B_ESTADOS_K).map(([v, [l]]) => [v, l]), k.estado)}</select><button class="btn btn-sm" type="submit">Atualizar estado</button></form>` : '';
+      const mudar = app.real && podeP('comunicacao.editar') ? `<form data-b-form="contacto-estado" data-id="${esc(k.id)}" class="lead-acoes"><label class="sr-only" for="bk-e-${esc(k.id)}">Estado de ${esc(k.assunto)}</label><select class="select" id="bk-e-${esc(k.id)}" name="estado" style="width:auto">${opcoes(Object.entries(B_ESTADOS_K).map(([v, [l]]) => [v, l]), k.estado)}</select><button class="btn btn-sm" type="submit">Atualizar estado</button></form>` : '';
       return `<li style="padding:12px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.tipo] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
     };
     const hist = lista.length ? `<ul style="list-style:none;margin:0;padding:0">${lista.map(item).join('')}</ul>` : '<p class="muted">Ainda sem contactos registados.</p>';
@@ -3156,8 +3162,6 @@
   });
   /* A: tarefas reais, cronómetro no servidor, horas e pendências (RD-MVP-01, Agente A) */
   const A_ESTADOS = ['A fazer', 'Em curso', 'Concluída'];
-  const A_REGISTA = ['SG', 'CC', 'TC', 'AF', 'AD']; // worker/horas.mjs
-  const A_CORRIGE = ['SG', 'AD', 'AF'];
   const aTom = (col) => col === 'Concluída' ? 'success' : col === 'Em curso' ? 'info' : 'neutral';
   const aObrId = (o) => o ? `${o.y}-${o.m}-${o.c}-${o.o}` : '';
   const aObrRotulo = (o) => o ? `${OB(o.o)?.short || o.o} de ${MONTHS[o.m].toLowerCase()} de ${o.y}` : '';
@@ -3171,7 +3175,7 @@
   // Cronómetro: o servidor guarda e conta; aqui só se mostra o tempo desde a última resposta.
   const aCrono = { estado: null, recebido: 0, ocupado: false };
   const aSel = { client: '', activity: 'Lançamentos' };
-  const aPodeCronometrar = () => app.real && A_REGISTA.includes(app.perfil);
+  const aPodeCronometrar = () => app.real && podeP('horas.registar');
   const aCronoSeg = () => { const c = aCrono.estado; return c ? c.seconds + (c.running ? Math.max(0, Math.floor((Date.now() - aCrono.recebido) / 1000)) : 0) : 0; };
   const aDefinirCrono = (c) => { aCrono.estado = c || null; aCrono.recebido = Date.now(); };
   async function aCarregarCrono() { try { aDefinirCrono((await pedir('cronometro')).cronometro); } catch { aDefinirCrono(null); } }
@@ -3314,7 +3318,7 @@
     const cli = C(t.client);
     const dados = `<dl class="dl"><dt>Cliente</dt><dd>${clientLink(cli)}</dd><dt>Responsável</dt><dd>${avatar(t.owner, true)}</dd><dt>Prazo</dt><dd>${fmtD(t.due)}${aAtrasada(t) ? ' ' + tone('Atrasada', 'danger', 'st-at') : ''}</dd><dt>Prioridade</dt><dd>${esc(t.priority)}</dd>
       <dt>Estado</dt><dd>${tone(t.col, aTom(t.col))}</dd><dt>Obrigação</dt><dd>${t.obr ? aObrLink(t.obr) : '<span class="muted">Sem obrigação ligada</span>'}</dd><dt>Tempo registado</dt><dd>${aDur(t.seconds)}</dd></dl>`;
-    const equipa = R.users.filter((u) => ['SG', 'AF'].includes(u.role) || u.id === cli?.cc || u.id === cli?.tc);
+    const equipa = R.users.filter((u) => responsavelTarefa(u, cli));
     const editar = podeAlterarTarefa(t) ? panel('Editar tarefa', `<form data-a-form="editar-tarefa" data-id="${esc(t.id)}" novalidate>
       <div class="field"><label for="a-et-titulo">Título</label><input id="a-et-titulo" class="input" name="title" maxlength="120" required value="${esc(t.title)}"></div>
       <div class="grid g-2"><div class="field"><label for="a-et-prazo">Prazo</label><input id="a-et-prazo" class="input" type="date" name="due" required value="${diaIso(t.due)}"></div>
@@ -3376,7 +3380,7 @@
     return v;
   }
   function aRegistoHoras(q) {
-    const me = ME(), veOutros = app.perfil !== 'TC';
+    const me = ME(), veOutros = podeP('horas.consultar_equipa');
     const vista = q.v === 'mes' ? 'mes' : 'dia';
     const d = /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : diaIso(R.TODAY);
     const u = !veOutros ? me : q.u === 'todos' ? '' : (q.u || me);
@@ -3384,7 +3388,7 @@
     const dados = aHorasDe(de, ate, u);
     const nav = (delta) => { const x = dia(d); vista === 'dia' ? x.setDate(x.getDate() + delta) : x.setMonth(x.getMonth() + delta, 1); return url('s19-registo-horas', { v: vista, d: diaIso(x), u: q.u || '' }); };
     const rotulo = vista === 'dia' ? fmtD(dia(d)) : MONTHS[dia(d).getMonth()] + ' de ' + dia(d).getFullYear();
-    const pessoas = R.users.filter((x) => A_REGISTA.includes(x.role));
+    const pessoas = R.users;
     const seletor = veOutros ? `<label class="sr-only" for="a-h-u">Colaborador</label><select class="select" id="a-h-u" data-a-hu><option value="${esc(me)}" ${u === me ? 'selected' : ''}>${esc(U(me).name)} (eu)</option>${pessoas.filter((x) => x.id !== me).map((x) => `<option value="${esc(x.id)}" ${u === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="todos" ${!u ? 'selected' : ''}>Todos os colaboradores</option></select>` : '';
     const vistas = `<div class="seg" role="group" aria-label="Vista">${[['dia', 'Diária'], ['mes', 'Mensal']].map(([v, l]) => `<a href="${esc(url('s19-registo-horas', { v, d, u: q.u || '' }))}" class="${vista === v ? 'on' : ''}"${vista === v ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
     const barra = `<div class="toolbar">${vistas}${seletor}${link(nav(-1), vista === 'dia' ? 'Dia anterior' : 'Mês anterior', 'btn-sm', 'i-left')}<strong>${esc(rotulo)}</strong>${link(nav(1), vista === 'dia' ? 'Dia seguinte' : 'Mês seguinte', 'btn-sm')}${link(url('s19-registo-horas', { v: vista, u: q.u || '' }), 'Hoje', 'btn-sm')}</div>`;
@@ -3394,7 +3398,7 @@
     else {
       const total = dados.reduce((a, h) => a + h.seconds, 0);
       const tarefa = (h) => h.task ? (() => { const t = tarefasVisiveis().find((x) => x.id === h.task); return t ? `<a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a>` : '<span class="muted">Tarefa</span>'; })() : '';
-      const podeMexer = (h) => h.user === me || A_CORRIGE.includes(app.perfil);
+      const podeMexer = (h) => h.user === me || podeP('horas.gerir_equipa');
       if (vista === 'dia') {
         corpo = panel(`Registos de ${fmtD(dia(d))}: ${fmtHM(total)}`, table([
           ...(!u ? [{ h: 'Colaborador', f: (h) => avatar(h.user, true) }] : []),
@@ -3416,7 +3420,7 @@
       }
     }
     const abertas = tarefasVisiveis().filter((t) => t.persisted && t.col !== 'Concluída');
-    const formulario = A_REGISTA.includes(app.perfil) ? panel('Registar tempo', `<form data-a-form="a-horas-nova" class="grid g-2" novalidate>
+    const formulario = podeP('horas.registar') ? panel('Registar tempo', `<form data-a-form="a-horas-nova" class="grid g-2" novalidate>
       <div class="field"><label for="a-hn-dia">Data</label><input class="input" id="a-hn-dia" name="date" type="date" value="${diaIso(R.TODAY)}" max="${diaIso(R.TODAY)}" required></div>
       <div class="field"><label for="a-hn-tarefa">Tarefa (opcional)</label><select class="select" id="a-hn-tarefa" name="task"><option value="">Sem tarefa</option>${abertas.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} (${esc(C(t.client)?.name || '')})</option>`).join('')}</select></div>
       <div class="field"><label for="a-hn-cli">Cliente (sem tarefa)</label><select class="select" id="a-hn-cli" name="client"><option value="">Interno (sem cliente)</option>${carteiraVisivel().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><span class="hint">Com tarefa, o cliente é o da tarefa.</span></div>
@@ -3511,37 +3515,160 @@
     return reautC1;
   }
 
-  /* C1: S23 em modo real. Lista da equipa e ações de conta, só para o Administrador (o servidor confirma). */
+  /* S23 em modo real: separadores Utilizadores e Cargos e permissões (DECISIONS 2026-12-15).
+     Só o Administrador altera; o servidor confirma cada ação (worker/cargos.mjs, worker/utilizadores.mjs). */
   const PERFIS_C1 = { SG: 'Sócio-gerente (Administrador)', AD: 'Administrador', AF: 'Administrativo', CC: 'Contabilista certificado', TC: 'Técnico de contabilidade', AU: 'Auditor (só leitura)' };
+  const COLUNAS_C1 = [['consultar', 'Consultar'], ['criar', 'Criar'], ['editar', 'Editar'], ['eliminar', 'Eliminar']];
+  const c1 = { tab: 'utilizadores', cargos: null, catalogo: [], aberto: null };
+  const geridor = () => !!app.cap?.administrar;
+  const sessoesC1 = (n) => n === 1 ? '1 sessão terminada.' : n + ' sessões terminadas.';
   function permissoesC1() {
-    const admin = !!app.cap?.administrar;
-    return page('Equipa e permissões', admin ? 'Contas da equipa. Cada ação fica no registo de ações.' : 'Equipa do gabinete. Só o administrador gere contas.',
-      admin ? `<button type="button" class="btn btn-primary" data-c1="criar">${ic('i-plus')}Criar utilizador</button>` : '',
-      '<div data-c1-utilizadores><p class="muted">A carregar…</p></div>');
+    const admin = geridor();
+    const tabs = [['utilizadores', 'Utilizadores'], ['cargos', 'Cargos e permissões']];
+    const acao = !admin ? '' : c1.tab === 'utilizadores' ? `<button type="button" class="btn btn-primary" data-c1="criar">${ic('i-plus')}Criar utilizador</button>`
+      : `<button type="button" class="btn btn-primary" data-c1="cargo-novo">${ic('i-plus')}Adicionar cargo</button>`;
+    return page('Equipa e permissões', admin ? 'Contas da equipa e cargos. Cada alteração fica no registo de ações.' : 'Equipa do gabinete. Só o Administrador gere contas e cargos.', acao,
+      `<div class="tabs" role="tablist" aria-label="Equipa e permissões">${tabs.map(([k, l]) => `<button type="button" role="tab" class="tab" id="c1-tab-${k}" aria-controls="c1-painel" aria-selected="${k === c1.tab}" tabindex="${k === c1.tab ? 0 : -1}" data-c1-tab="${k}">${l}</button>`).join('')}</div>
+      <div role="tabpanel" id="c1-painel" aria-labelledby="c1-tab-${c1.tab}">${c1.tab === 'utilizadores' ? '<div data-c1-utilizadores><p class="muted" role="status">A carregar…</p></div>' : '<div data-c1-cargos><p class="muted" role="status">A carregar…</p></div>'}</div>`);
   }
   async function carregarUtilizadoresC1() {
     const alvo = document.querySelector('[data-c1-utilizadores]'); if (!alvo) return;
-    const admin = !!app.cap?.administrar;
+    const admin = geridor();
     try {
       const { utilizadores } = await pedir('utilizadores');
       const data = (t) => t ? new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca';
       const estado = (u) => !u.ativo ? tone('Desativado', 'neutral', 'st-na') : u.bloqueado ? tone('Bloqueado (falhas)', 'warning', 'st-ad') : u.deve_mudar_pw ? tone('Palavra temporária', 'info', 'i-key') : tone('Ativo', 'success', 'i-check');
       const acoes = (u) => {
-        const b = (acao, rot, cls = 'btn-sm') => `<button type="button" class="btn ${cls}" data-c1="${acao}" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}">${esc(rot)}</button>`;
+        const b = (acao, rot, cls = 'btn-sm') => `<button type="button" class="btn ${cls}" data-c1="${acao}" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}" data-cargo="${esc(u.cargo || '')}">${esc(rot)}</button>`;
         if (!u.ativo) return b('reativar', 'Reativar');
-        return (u.id !== app.me ? b('repor', 'Repor palavra-passe') : '') + b('terminar', u.id === app.me ? 'Terminar outras sessões' : 'Terminar sessões') + (u.id !== app.me ? b('desativar', 'Desativar', 'btn-sm btn-danger') : '');
+        return (u.id !== app.me ? b('cargo-mudar', 'Mudar cargo') + b('repor', 'Repor palavra-passe') : '') + b('terminar', u.id === app.me ? 'Terminar outras sessões' : 'Terminar sessões') + (u.id !== app.me ? b('desativar', 'Desativar', 'btn-sm btn-danger') : '');
       };
       alvo.innerHTML = table([
         { h: 'Nome', f: (u) => esc(u.nome) + (u.id === app.me ? ' <span class="muted">(você)</span>' : '') }, { h: 'Email', f: (u) => esc(u.email) },
-        { h: 'Perfil', f: (u) => esc(PERFIS_C1[u.perfil] || u.perfil) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
+        { h: 'Cargo', f: (u) => esc(u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
         { h: 'Estado', f: estado },
         ...(admin ? [{ h: 'Sessões ativas', f: (u) => String(u.sessoes ?? 0), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: acoes }] : []),
       ], utilizadores, { label: 'Utilizadores', empty: 'Sem utilizadores.' });
-    } catch (x) { alvo.innerHTML = `<p class="muted">${esc(x.status === 403 ? 'Sem permissão para ver a equipa.' : 'Lista indisponível.')}</p>`; }
+    } catch (x) { alvo.innerHTML = stateBox('error', { compact: true, title: 'Lista indisponível', text: x.status === 403 ? 'Sem permissão para ver a equipa.' : 'Não foi possível carregar a equipa.', actions: '<button type="button" class="btn btn-primary" data-c1="utilizadores-repetir">Tentar novamente</button>' }); }
   }
-  window.addEventListener('hashchange', () => setTimeout(carregarUtilizadoresC1, 0));
-  const observadorC1 = new MutationObserver(() => { const a = document.querySelector('[data-c1-utilizadores]'); if (a && !a.dataset.c1Pedido) { a.dataset.c1Pedido = '1'; carregarUtilizadoresC1(); } });
+
+  /* ---------- Cargos ---------- */
+  async function obterCargosC1() {
+    const d = await pedir('cargos');
+    c1.cargos = d.cargos; c1.catalogo = d.catalogo;
+    return d.cargos;
+  }
+  const ambitoC1 = (a) => a === 'todos' ? 'Todos os clientes' : 'Só a sua carteira';
+  const totalC1 = () => c1.catalogo.reduce((n, a) => n + a.acoes.filter((x) => x.chave).length, 0);
+  async function carregarCargosC1(foco) {
+    const alvo = document.querySelector('[data-c1-cargos]'); if (!alvo) return;
+    try { await obterCargosC1(); } catch (x) {
+      alvo.innerHTML = stateBox('error', { compact: true, title: 'Cargos indisponíveis', text: x.status === 403 ? 'Sem permissão para ver os cargos.' : 'Não foi possível carregar os cargos.', actions: '<button type="button" class="btn btn-primary" data-c1="cargos-repetir">Tentar novamente</button>' });
+      return;
+    }
+    desenharCargosC1(foco);
+  }
+  function desenharCargosC1(foco) {
+    const alvo = document.querySelector('[data-c1-cargos]'); if (!alvo) return;
+    const admin = geridor();
+    const etiqueta = (c) => esc(c.nome) + (c.sistema ? ' ' + tone('Sistema', 'info') : '') + (c.legado ? ' ' + tone('Cargo antigo', 'neutral') : '');
+    const lista = table([
+      { h: 'Cargo', f: etiqueta }, { h: 'Clientes visíveis', f: (c) => ambitoC1(c.ambito) },
+      { h: 'Permissões', f: (c) => c.sistema ? 'Todas' : `${c.permissoes.length} de ${totalC1()}`, cls: 'num' },
+      { h: 'Contas ativas', f: (c) => String(c.utilizadores), cls: 'num' },
+      { h: '<span class="sr-only">Ações</span>', f: (c) => `<button type="button" class="btn btn-sm" data-c1="cargo-abrir" data-id="${esc(c.id)}" aria-expanded="${c1.aberto === c.id}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome)}</span></button>` },
+    ], c1.cargos, { label: 'Cargos', empty: 'Ainda não há cargos.', emptyActions: admin ? '<button type="button" class="btn btn-primary" data-c1="cargo-novo">Adicionar cargo</button>' : '' });
+    const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos antigos mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
+    alvo.innerHTML = lista + aviso + (c1.aberto ? editorCargoC1(c1.aberto === 'novo' ? null : c1.cargos.find((c) => c.id === c1.aberto)) : '');
+    if (foco) document.querySelector(foco)?.focus();
+  }
+  // Matriz: linhas = áreas, colunas = ações gerais; ações próprias ficam à parte. Só aparecem ações que a API suporta.
+  function editorCargoC1(c) {
+    const admin = geridor(); const sistema = !!c?.sistema; const ler = !admin || sistema;
+    const tem = (k) => sistema || (c?.permissoes || []).includes(k);
+    const caixa = (a, x) => {
+      if (x.base) return `<span class="c1-incl">${ic('i-check')}Incluído${x.nota ? `<small>${esc(x.nota)}</small>` : ''}</span>`;
+      const bloq = ler || x.soAdmin;
+      const marca = x.soAdmin ? sistema : tem(x.chave);
+      return `<label class="c1-op"><input type="checkbox" name="perm" value="${esc(x.chave)}" ${marca ? 'checked' : ''} ${bloq ? 'disabled' : ''} ${x.requer ? `data-requer="${esc(x.requer.join(' '))}"` : ''}>
+        <span>${esc(x.rotulo)}${x.soAdmin ? '<small>Só Administrador</small>' : ''}</span></label>`;
+    };
+    const linhas = c1.catalogo.map((a) => {
+      const cols = COLUNAS_C1.map(([k, rot]) => {
+        const x = a.acoes.find((y) => y.acao === k);
+        return `<td data-col="${rot}">${x ? caixa(a, x) : `<span class="c1-na">Não disponível<span class="sr-only"> em ${esc(a.rotulo)}</span></span>`}</td>`;
+      }).join('');
+      const esp = a.acoes.filter((y) => y.acao === 'especifica');
+      return `<tr><th scope="row">${esc(a.rotulo)}</th>${cols}<td data-col="Ações específicas">${esp.length ? `<div class="c1-lista">${esp.map((x) => caixa(a, x)).join('')}</div>` : '<span class="c1-na">Nenhuma</span>'}</td></tr>`;
+    }).join('');
+    const titulo = c ? (ler ? 'Permissões de ' : 'Editar ') + c.nome : 'Novo cargo';
+    const nota = sistema ? 'O cargo Administrador tem sempre todas as permissões e não pode ser alterado. Garante o acesso de recuperação do gabinete.'
+      : !admin ? 'Só o Administrador altera cargos.' : 'As alterações valem logo para as contas com este cargo, incluindo sessões abertas.';
+    const podeEliminar = admin && c && !sistema && c.utilizadores === 0;
+    return `<section class="panel mt-4" aria-labelledby="c1-cargo-titulo"><div class="panel-head"><h2 id="c1-cargo-titulo" tabindex="-1">${esc(titulo)}</h2></div><div class="panel-body">
+      <form id="c1-cargo" data-id="${esc(c?.id || '')}" data-ver="${c?.ver ?? ''}" novalidate>
+        <p class="sub">${esc(nota)}</p>
+        <div class="grid g-2"><div class="field"><label for="c1-cargo-nome">Nome do cargo</label><input class="input" id="c1-cargo-nome" name="nome" maxlength="60" required autocomplete="off" value="${esc(c?.nome || '')}" ${ler ? 'readonly' : ''} aria-describedby="c1-cargo-erro"></div>
+        <div class="field"><label for="c1-cargo-ambito">Clientes visíveis</label><select class="select" id="c1-cargo-ambito" name="ambito" ${ler ? 'disabled' : ''}>
+          ${[['todos', 'Todos os clientes'], ['carteira', 'Só os clientes onde é responsável']].map(([v, l]) => `<option value="${v}" ${(c?.ambito || 'todos') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+        <div class="table-wrap" role="region" aria-label="Matriz de permissões" tabindex="0"><table class="dt c1-matriz"><caption class="sr-only">Permissões por área e ação</caption>
+          <thead><tr><th scope="col">Área</th>${COLUNAS_C1.map(([, r]) => `<th scope="col">${r}</th>`).join('')}<th scope="col">Ações específicas</th></tr></thead><tbody>${linhas}</tbody></table></div>
+        <p class="err" role="alert" id="c1-cargo-erro" data-c1-cargo-erro></p>
+        <div class="actions c1-acoes">${ler ? '<button type="button" class="btn" data-c1="cargo-fechar">Fechar</button>' : `<button type="submit" class="btn btn-primary">${c ? 'Guardar alterações' : 'Criar cargo'}</button><button type="button" class="btn" data-c1="cargo-fechar">Cancelar</button>`}
+          ${podeEliminar ? `<button type="button" class="btn btn-danger" data-c1="cargo-eliminar" data-id="${esc(c.id)}" data-nome="${esc(c.nome)}">Eliminar cargo</button>` : ''}</div>
+      </form></div></section>`;
+  }
+  // Dependências: marcar uma permissão marca a de que depende; desmarcar esta desmarca as dependentes.
+  document.addEventListener('change', (e) => {
+    const cx = e.target.closest('#c1-cargo input[name="perm"]'); if (!cx) return;
+    const form = cx.form; const todas = [...form.querySelectorAll('input[name="perm"]')];
+    if (cx.checked) for (const k of (cx.dataset.requer || '').split(' ').filter(Boolean)) { const r = todas.find((x) => x.value === k); if (r) r.checked = true; }
+    else for (const d of todas.filter((x) => (x.dataset.requer || '').split(' ').includes(cx.value))) d.checked = false;
+  });
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest('#c1-cargo'); if (!form) return;
+    e.preventDefault(); e.stopPropagation();
+    const erro = form.querySelector('[data-c1-cargo-erro]'); const botao = form.querySelector('[type="submit"]'); const nome = form.elements.nome;
+    const v = { nome: nome.value.trim(), ambito: form.elements.ambito.value, permissoes: [...form.querySelectorAll('input[name="perm"]:checked:not(:disabled)')].map((x) => x.value) };
+    if (v.nome.length < 2 || v.nome.length > 60) { erro.textContent = 'Indique um nome entre 2 e 60 caracteres.'; nome.setAttribute('aria-invalid', 'true'); nome.focus(); return; }
+    nome.removeAttribute('aria-invalid'); erro.textContent = ''; botao.disabled = true; const rotulo = botao.textContent; botao.textContent = 'A guardar…';
+    try {
+      const id = form.dataset.id;
+      const r = id ? await pedir('cargos/editar', { id, ver: Number(form.dataset.ver), ...v }) : await pedir('cargos', v);
+      c1.aberto = null; toast(id ? 'Permissões do cargo ' + r.cargo.nome + ' guardadas.' : 'Cargo ' + r.cargo.nome + ' criado.');
+      await carregarCargosC1(`[data-c1="cargo-abrir"][data-id="${r.cargo.id}"]`);
+    } catch (x) {
+      erro.textContent = x.status ? x.message : 'Servidor indisponível. Tente novamente.'; botao.disabled = false; botao.textContent = rotulo;
+      if (x.status === 409 || x.status === 422) nome.focus(); else botao.focus();
+    }
+  });
+  function escolherCargoC1(titulo, texto, atual, okLabel, aoEscolher, soNovos) {
+    const opcoes = c1.cargos.filter((c) => !soNovos || !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    openLayer('modal', titulo, `<form id="c1-escolher" novalidate><p>${esc(texto)}</p><div class="field"><label for="c1-escolher-cargo">Cargo</label><select class="select" id="c1-escolher-cargo" name="cargo">${opcoes}</select></div><p class="err" role="alert" data-c1-erro></p></form>`,
+      `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-escolher">${esc(okLabel)}</button>`, (d) => {
+        const form = $('#c1-escolher', d);
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const botao = $('[form="c1-escolher"]', d); botao.disabled = true;
+          try { await aoEscolher(form.elements.cargo.value); }
+          catch (x) { $('[data-c1-erro]', form).textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
+        });
+      });
+  }
+  window.addEventListener('hashchange', () => setTimeout(() => { carregarUtilizadoresC1(); carregarCargosC1(); }, 0));
+  const observadorC1 = new MutationObserver(() => {
+    const a = document.querySelector('[data-c1-utilizadores]'); if (a && !a.dataset.c1Pedido) { a.dataset.c1Pedido = '1'; carregarUtilizadoresC1(); }
+    const g = document.querySelector('[data-c1-cargos]'); if (g && !g.dataset.c1Pedido) { g.dataset.c1Pedido = '1'; carregarCargosC1(); }
+  });
   observadorC1.observe(document.body, { childList: true, subtree: true });
+  // Separadores com setas, Home e End (padrão WAI-ARIA); ativar mostra logo o painel.
+  const mudarTabC1 = (k) => { c1.tab = k; c1.aberto = null; render(); setTimeout(() => document.getElementById('c1-tab-' + k)?.focus(), 0); };
+  document.addEventListener('keydown', (e) => {
+    const t = e.target.closest('[data-c1-tab]'); if (!t) return;
+    const ks = ['utilizadores', 'cargos']; const i = ks.indexOf(t.dataset.c1Tab);
+    const n = e.key === 'ArrowRight' ? (i + 1) % 2 : e.key === 'ArrowLeft' ? (i + 1) % 2 : e.key === 'Home' ? 0 : e.key === 'End' ? 1 : -1;
+    if (n < 0) return; e.preventDefault(); mudarTabC1(ks[n]);
+  });
   // Palavra temporária mostrada uma única vez, para entregar por canal à parte.
   function mostrarTemporariaC1(nome, palavra) {
     openLayer('modal', 'Palavra-passe temporária', `<p>Entregue esta palavra-passe a ${esc(nome)} por um canal à parte. Não volta a ser mostrada e terá de ser mudada no primeiro acesso.</p>
@@ -3549,11 +3676,13 @@
       $('[data-c1-copiar]', d).addEventListener('click', async () => { try { await navigator.clipboard.writeText(palavra); toast('Palavra-passe copiada.'); } catch { toast('Não foi possível copiar.', { error: true }); } });
     });
   }
-  function criarUtilizadorC1() {
+  async function criarUtilizadorC1() {
+    try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
+    const opcoes = c1.cargos.filter((c) => !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === 'administrativo' ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
     openLayer('modal', 'Criar utilizador', `<form id="c1-novo" novalidate>
       <div class="field"><label for="c1-nome">Nome</label><input class="input" id="c1-nome" name="nome" maxlength="120" required autocomplete="off"></div>
       <div class="field"><label for="c1-email">Email profissional</label><input class="input" id="c1-email" name="email" type="email" maxlength="200" required autocomplete="off"></div>
-      <div class="field"><label for="c1-perfil">Perfil</label><select class="select" id="c1-perfil" name="perfil">${['AF', 'SG', 'AD', 'CC', 'TC', 'AU'].map((k) => `<option value="${k}">${esc(PERFIS_C1[k])}</option>`).join('')}</select></div>
+      <div class="field"><label for="c1-cargo">Cargo</label><select class="select" id="c1-cargo" name="cargo">${opcoes}</select></div>
       <p class="sub">É gerada uma palavra-passe temporária, mostrada uma única vez.</p><p class="err" role="alert" data-c1-erro></p></form>`,
     `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-novo">Criar</button>`, (d) => {
       const form = $('#c1-novo', d);
@@ -3562,20 +3691,33 @@
         const v = Object.fromEntries(new FormData(form)); const erro = $('[data-c1-erro]', form); const botao = $('[form="c1-novo"]', d);
         if (!v.nome.trim() || !/.+@.+\..+/.test(v.email)) { erro.textContent = 'Indique o nome e um email válido.'; return; }
         botao.disabled = true; erro.textContent = '';
-        try { const r = await pedir('utilizadores', { nome: v.nome.trim(), email: v.email.trim(), perfil: v.perfil }); mostrarTemporariaC1(v.nome.trim(), r.palavra); carregarUtilizadoresC1(); }
+        try { const r = await pedir('utilizadores', { nome: v.nome.trim(), email: v.email.trim(), cargo: v.cargo }); mostrarTemporariaC1(v.nome.trim(), r.palavra); carregarUtilizadoresC1(); }
         catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
       });
     });
   }
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-c1-tab]'); if (t) { if (t.dataset.c1Tab !== c1.tab) mudarTabC1(t.dataset.c1Tab); return; }
     const b = e.target.closest('[data-c1]'); if (!b) return;
     const { c1: acao, id, nome } = b.dataset;
     if (acao === 'criar') { criarUtilizadorC1(); return; }
+    if (acao === 'utilizadores-repetir') { carregarUtilizadoresC1(); return; }
+    if (acao === 'cargos-repetir') { carregarCargosC1(); return; }
+    if (acao === 'cargo-novo') { c1.aberto = 'novo'; if (c1.tab !== 'cargos') { c1.tab = 'cargos'; render(); } else desenharCargosC1('#c1-cargo-nome'); return; }
+    if (acao === 'cargo-abrir') { c1.aberto = c1.aberto === id ? null : id; desenharCargosC1(c1.aberto ? '#c1-cargo-titulo' : `[data-c1="cargo-abrir"][data-id="${id}"]`); return; }
+    if (acao === 'cargo-fechar') { const era = c1.aberto; c1.aberto = null; desenharCargosC1(era && era !== 'novo' ? `[data-c1="cargo-abrir"][data-id="${era}"]` : '[data-c1="cargo-novo"]'); return; }
     const feito = (msg) => { toast(msg); carregarUtilizadoresC1(); };
     const falhou = (x) => toast(x.status ? x.message : 'Servidor indisponível.', { error: true });
+    if (acao === 'cargo-eliminar') confirmModal('Eliminar o cargo ' + nome, 'O cargo não tem contas atribuídas. A eliminação fica no registo de ações.', 'Eliminar cargo', () => pedir('cargos/eliminar', { id }).then(() => { c1.aberto = null; toast('Cargo eliminado.'); carregarCargosC1('[data-c1="cargo-novo"]'); }, falhou), true);
+    if (acao === 'cargo-mudar') {
+      try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
+      escolherCargoC1('Mudar cargo de ' + nome, 'As sessões abertas de ' + nome + ' terminam para o novo acesso valer já.', b.dataset.cargo, 'Mudar cargo', async (cargo) => {
+        const r = await pedir('utilizadores/cargo', { id, cargo }); closeLayer(); feito('Cargo alterado. ' + sessoesC1(r.sessoesTerminadas));
+      });
+    }
     if (acao === 'desativar') confirmModal('Desativar ' + nome, 'A conta deixa de entrar e as sessões abertas terminam já. Pode reativá-la depois.', 'Desativar ' + nome, () => pedir('utilizadores/desativar', { id }).then(() => feito('Utilizador desativado.'), falhou), true);
     if (acao === 'reativar') pedir('utilizadores/reativar', { id }).then(() => feito('Utilizador reativado.'), falhou);
-    if (acao === 'terminar') confirmModal('Terminar sessões', id === app.me ? 'As suas outras sessões terminam; esta continua.' : 'Todas as sessões de ' + nome + ' terminam já.', 'Terminar sessões', () => pedir('utilizadores/sessoes/terminar', { id }).then((r) => feito(r.total + ' sessões terminadas.'), falhou), true);
+    if (acao === 'terminar') confirmModal('Terminar sessões', id === app.me ? 'As suas outras sessões terminam; esta continua.' : 'Todas as sessões de ' + nome + ' terminam já.', 'Terminar sessões', () => pedir('utilizadores/sessoes/terminar', { id }).then((r) => feito(sessoesC1(r.total)), falhou), true);
     if (acao === 'repor') confirmModal('Repor palavra-passe de ' + nome, 'É gerada uma palavra-passe temporária e as sessões de ' + nome + ' terminam.', 'Repor palavra-passe', () => pedir('utilizadores/repor', { id }).then((r) => { mostrarTemporariaC1(nome, r.palavra); carregarUtilizadoresC1(); }, falhou), true);
   });
 })();

@@ -2,7 +2,8 @@
 import { Falha, aleatorio } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
-import { ESCRITA, carteira } from './documentos.mjs';
+import { carteira } from './documentos.mjs';
+import { exigir } from './permissoes.mjs';
 
 export const CANAIS = ['telefone', 'email', 'presencial', 'portal', 'outro'];
 export const TIPOS = ['contacto', 'solicitacao'];
@@ -27,11 +28,11 @@ const texto = (v, max, msg, obrigatorio) => {
 
 export async function operar(db, sessao, b) {
   if (!b || !['criar', 'estado'].includes(b.acao)) throw new Falha(400, 'Ação inválida.');
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'O perfil só consulta a comunicação.');
+  exigir(sessao, b.acao === 'criar' ? 'comunicacao.criar' : 'comunicacao.editar', 'O seu cargo só consulta a comunicação.');
   const agora = Date.now();
   if (b.acao === 'criar') {
     const c = typeof b.cliente === 'string' ? await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(b.cliente).first() : null;
-    if (!c || !podeLer(sessao.perfil, sessao.id, c)) throw new Falha(404, 'Cliente indisponível.');
+    if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
     if (!CANAIS.includes(b.canal)) throw new Falha(422, 'Escolha um canal válido.');
     if (!TIPOS.includes(b.tipo)) throw new Falha(422, 'Escolha se é um contacto ou uma solicitação.');
     const assunto = texto(b.assunto, 160, 'Indique o assunto (até 160 caracteres).', true);
@@ -52,7 +53,7 @@ export async function operar(db, sessao, b) {
     return paraFront(await db.prepare('SELECT * FROM contactos WHERE id = ?').bind(id).first());
   }
   const k = typeof b.id === 'string' ? await db.prepare('SELECT k.*, c.cc, c.tc FROM contactos k JOIN clientes c ON c.id = k.cliente WHERE k.id = ?').bind(b.id).first() : null;
-  if (!k || !podeLer(sessao.perfil, sessao.id, k)) throw new Falha(404, 'Registo indisponível.');
+  if (!k || !podeLer(sessao, k)) throw new Falha(404, 'Registo indisponível.');
   if (!ESTADOS.includes(b.estado) || b.estado === k.estado) throw new Falha(422, 'Escolha um estado diferente do atual.');
   if (b.versao !== k.ver) throw new Falha(409, 'O registo foi alterado. Atualize e tente novamente.');
   const r = await db.prepare('UPDATE contactos SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, k.id, k.ver).run();

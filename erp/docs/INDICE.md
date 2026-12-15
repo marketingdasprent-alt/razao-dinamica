@@ -20,3 +20,4 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [RD-UX-04/README.md](RD-UX-04/README.md): O meu trabalho simplificado e cronómetro global na barra do topo. Capturas em `RD-UX-04/screenshots/`.
 - [RD-UX-05/README.md](RD-UX-05/README.md): busca rápida de credenciais e palavra-passe do cofre por utilizador. Capturas em `RD-UX-05/screenshots/`.
 - [RD-UX-06/README.md](RD-UX-06/README.md): conferência de todos os fluxos, ajustes de UI/UX e decisões pendentes do PO. Capturas em `RD-UX-06/screenshots/`.
+- [RD-UX-07/README.md](RD-UX-07/README.md): ecrãs estáticos e mais compactos no computador. Capturas em `RD-UX-07/screenshots/`.

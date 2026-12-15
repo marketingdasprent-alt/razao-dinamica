@@ -3327,7 +3327,8 @@
   ];
   const pgPagina = new Map(); let pgCaixas = [];
   const pgChave = (tipo, i) => location.hash + '|' + tipo + '|' + i;
-  function pgRepor() { for (const k of [...pgPagina.keys()]) if (k.startsWith(location.hash + '|')) pgPagina.delete(k); }
+  // Esquece as páginas de todas as pesquisas deste ecrã: os filtros vivem no endereço e repetir um não pode abrir a meio.
+  function pgRepor() { const ecra = (h) => h.split(/[?|]/)[0]; for (const k of [...pgPagina.keys()]) if (ecra(k) === ecra(location.hash)) pgPagina.delete(k); }
   function pgNav(box) {
     const nav = document.createElement('nav'); nav.className = 'pager pg-auto'; nav.setAttribute('aria-label', 'Paginação da lista');
     nav.innerHTML = `<span role="status"></span><span class="pages"><button type="button" data-pg="-1" aria-label="Página anterior">${ic('i-left', 'i-sm')}</button><button type="button" data-pg="1" aria-label="Página seguinte">${ic('i-right', 'i-sm')}</button></span>`;
@@ -3397,8 +3398,11 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pg]');
     if (b) { const x = pgCaixas.find(([c]) => c._pg.nav.contains(b)); if (!x) return; const { chave, ini } = x[0]._pg; pgPagina.set(chave, Math.max(0, Math.min(ini.length - 1, Math.min(pgPagina.get(chave) || 0, ini.length - 1) + Number(b.dataset.pg)))); paginarListas(); return; }
-    if (e.target.closest('#conteudo [data-action="fc-tk"]')) { pgRepor(); setTimeout(paginarListas, 0); }
   });
+  // Botões, ligações e formulários que filtram ou ordenam: repõe antes de o ecrã se redesenhar.
+  const PG_FILTROS = ['fc-tk', 'map-st', 'clear-filters', 'map-remove-filter', 'month', 'month-atual', 'limpar-carteira', 'cl-sort'].map((a) => `#conteudo [data-action="${a}"]`).join() + ', #conteudo .toolbar a, #conteudo .mt-resumo a, #conteudo .mt-ambito a, #conteudo .kpis a, #conteudo .filter-chip a';
+  document.addEventListener('click', (e) => { if (e.target.closest?.(PG_FILTROS)) { pgRepor(); setTimeout(paginarListas, 0); } }, true);
+  document.addEventListener('submit', (e) => { if (e.target.matches?.('#conteudo :is([data-cofre-filtros], [data-auditoria-filtro], [data-bc-form])')) { pgRepor(); setTimeout(paginarListas, 0); } }, true);
   // Pesquisar ou filtrar volta à primeira página; mexer dentro da lista mantém a página.
   for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { if (!e.target.closest?.('#conteudo') || pgCaixas.some(([b]) => b.contains(e.target))) return; pgRepor(); setTimeout(() => { pgRepor(); paginarListas(); }, 0); }, true);
   document.addEventListener('toggle', (e) => { if (e.target.closest?.('#conteudo')) paginarListas(); }, true);

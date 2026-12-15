@@ -21,12 +21,14 @@ export const LINKS = {
 };
 const paraFront = (a) => ({ id: a.id, client: a.cliente, platform: a.plataforma, type: a.tipo, holder: a.titular, valid: a.validade, state: a.estado, ref: a.referencia, versao: a.ver, segredo: !!a.segredo,
   url: a.link || LINKS[a.plataforma] || '', urlPadrao: !a.link });
+// Endereço que pode ser aberto: https, sem espaços e sem utilizador ou senha embutidos. Inválido devolve vazio.
+const enderecoOk = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && !!x.hostname && !x.username && !x.password && !/\s/.test(u); } catch { return false; } };
+export const urlSegura = (a) => { const u = a.link || LINKS[a.plataforma] || ''; return enderecoOk(u) ? u : ''; };
 // Só https e sem espaços: o link abre noutro separador, nunca executa código.
 function linkValido(v, plataforma) {
   const u = typeof v === 'string' ? v.trim() : '';
   if (!u || u === LINKS[plataforma]) return '';
-  let ok = false; try { const x = new URL(u); ok = x.protocol === 'https:' && !!x.hostname && !/\s/.test(u); } catch { /* inválido */ }
-  if (!ok || u.length > 300) throw new Falha(422, 'Indique um link https válido (até 300 caracteres).');
+  if (!enderecoOk(u) || u.length > 300) throw new Falha(422, 'Indique um link https válido (até 300 caracteres).');
   return u;
 }
 

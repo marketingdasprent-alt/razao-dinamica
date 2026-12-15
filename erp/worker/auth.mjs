@@ -161,6 +161,8 @@ export async function confirmar(db, pepper, sessao, b) {
 export const exigirReautenticacao = (sessao) => {
   if (!(Number(sessao?.sessao_reaut) > Date.now())) throw new Falha(403, 'Confirme a sua palavra-passe para continuar.', { reautenticar: true });
 };
+// Consulta de credenciais: só dispensa a palavra-passe com a opção da conta desligada (0). Qualquer outro valor exige. Não substitui as permissões.
+export const exigirPalavraCofre = (sessao) => { if (sessao?.exigir_palavra_cofre !== 0) exigirReautenticacao(sessao); };
 
 export const exigirPerfil = (sessao, ...perfis) => {
   if (!sessao) throw new Falha(401, 'Sessão inválida.');

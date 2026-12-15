@@ -63,6 +63,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/utilizadores/desativar') return json(200, await utilizadores.desativar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/reativar') return json(200, await utilizadores.reativar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/repor') return json(200, await utilizadores.repor(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'POST /api/utilizadores/cofre') return json(200, await utilizadores.exigirNoCofre(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/sessoes/terminar') return json(200, await utilizadores.terminarSessoes(db, sessao, await corpo(req)));
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email,cargo FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
@@ -98,6 +99,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));
   if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+  if (rota === 'POST /api/cofre/procurar') return json(200, await cofre.procurar(db, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
   if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '' })); }
   if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });

@@ -513,7 +513,7 @@
       const kpi = (cls, icon, label, f) => `<a class="kpi-card ${cls}" href="${lista(f)}"><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${conta(f)}</span></span></a>`;
       const cab = `<div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${saudacao()}, <strong>${esc(U(me).name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">${ambito === 'eu' ? 'O seu trabalho' : 'O trabalho da carteira'} para hoje, ${R.TODAY.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}.</p></div></div>
         <div class="od-acoes">${ambitos}${podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-sm btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}</div></div>`;
-      if (estado !== 'ok' || !todos.length) return `<div class="dash dash-op">${cab}<div class="panel">${corpo}</div></div>`;
+      if (estado !== 'ok' || !todos.length) return `<div class="dash dash-op">${cab}<div class="panel od-vazio">${corpo}</div>${bcPainel()}</div>`;
       const atrasado = (it) => it.atraso || qtdDias(it.prazo) < 0;
       const porPrazo = [...todos].sort((a, b) => a.prazo - b.prazo);
       const curto = (it) => it.o ? OB(it.o).short : it.titulo;
@@ -539,7 +539,7 @@
         <div class="card-foot"><a href="${lista('tarefas')}">Ver tarefas (${minhas.length}) →</a></div></section>`;
       return `<div class="dash dash-op">${cab}
         <div class="dash-top"><div class="kpi-row">${kpi('danger', 'i-alert', 'Em atraso', 'atraso')}${kpi('doc', 'i-clock', 'Vence hoje', 'hoje')}${kpi('doc', 'st-ad', 'A aguardar terceiros', 'espera')}${kpi('ok', 'i-tasks', 'Tarefas abertas', 'tarefas')}</div></div>
-        <div class="dash-mid">${prioCard}${agendaCard}${tarefasCard}</div>${aAvisosDia()}</div>`;
+        <div class="dash-mid">${prioCard}${agendaCard}${tarefasCard}</div>${aAvisosDia()}${bcPainel()}</div>`;
     }
     const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
     // Composição simples (2026-12-15): indicadores que filtram, uma fila única ordenada e, ao lado, avisos e atividade.
@@ -2108,7 +2108,7 @@
     const pos = lerPreferencia(mapPositionKey, {});
     window.scrollTo(0, slug === 's08-mapa-mensal' && pos.key === chavePosicao() ? pos.page : 0);
     if (app.aviso) { toast(app.aviso); app.aviso = null; }
-    cronoSincronizar();
+    cronoSincronizar(); bcSincronizar();
   }
   window.addEventListener('hashchange', () => { wizStep = /s06/.test(location.hash) ? wizStep : 1; revStep = 1; render(); });
 
@@ -3240,7 +3240,7 @@
   const aAtrasada = (t) => t.col !== 'Concluída' && t.due < R.TODAY;
   // O prazo interno "fecho" pertence ao Fecho mensal, retirado do MVP: fica fora da agenda, painel e trabalho em modo real.
   const aSemFecho = (rows) => app.real ? rows.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([o]) => o !== 'fecho')) })) : rows;
-  Object.assign(NOMES_ACAO, { 'tarefa.editada': 'Editou tarefa', 'tarefa.estado': 'Mudou estado de tarefa', 'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro' });
+  Object.assign(NOMES_ACAO, { 'cofre.pesquisado': 'Pesquisou credenciais', 'utilizador.exigencia_cofre': 'Alterou a exigência de palavra-passe no cofre', 'tarefa.editada': 'Editou tarefa', 'tarefa.estado': 'Mudou estado de tarefa', 'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro' });
 
   // Cronómetro: o servidor guarda e conta; aqui só se mostra o tempo desde a última resposta.
   const aCrono = { estado: null, recebido: 0, ocupado: false };
@@ -3572,24 +3572,104 @@
     carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });
   })();
 
+  /* Busca rápida de credenciais em O meu trabalho. A lista nunca traz segredos; cada revelação passa pelo servidor
+     (permissão, carteira, palavra-passe da conta e auditoria) e só fica em memória, 30 segundos. */
+  const bc = { q: '', estado: 'novo', lista: [], total: 0, seq: 0, em: 0, espera: null, vistos: new Map() };
+  const BC_MASCARA = '••••••••••••';
+  function bcPainel() {
+    if (!app.real) return '';
+    const pode = podeRevelar();
+    return `<section class="card bc" aria-labelledby="h-bc"><div class="card-head"><span class="ico">${ic('i-key')}</span><div><h2 id="h-bc">Busca rápida de credenciais</h2><div class="sub">Encontre acessos dos clientes da sua carteira.</div></div>
+      ${pode ? `<form class="bc-busca" role="search" data-bc-form>${ic('i-search', 'i-sm')}<label class="sr-only" for="bc-q">Pesquisar cliente ou serviço</label><input class="input" id="bc-q" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Pesquisar cliente ou serviço..." value="${esc(bc.q)}"></form>` : ''}</div>
+      <div data-bc-res>${pode ? '' : bcSemPermissao()}</div>
+      ${pode ? `<div class="bc-pe"><span>${ic('i-info', 'i-sm')}Dados protegidos. Cada credencial consultada fica registada.</span><span role="status" data-bc-total></span></div>` : ''}</section>`;
+  }
+  const bcSemPermissao = () => stateBox('empty', { compact: true, title: 'Sem permissão para consultar credenciais', text: 'Se precisar deste acesso, fale com o Administrador.', actions: '' });
+  function bcSincronizar() {
+    if (!$('#bc-q')) { bcEsquecer(); return; }
+    bcDesenhar(); if (bc.estado === 'novo' || Date.now() - bc.em > 15000) bcProcurar();
+  }
+  async function bcProcurar() {
+    const seq = ++bc.seq; const q = bc.q;
+    if (bc.estado !== 'ok') { bc.estado = 'carregar'; bcDesenhar(); } else $('[data-bc-res]')?.setAttribute('aria-busy', 'true');
+    try {
+      const d = await pedir('cofre/procurar', { q }); if (seq !== bc.seq) return;
+      Object.assign(bc, { estado: 'ok', lista: d.resultados, total: d.total, em: Date.now() });
+    } catch (x) { if (seq !== bc.seq) return; Object.assign(bc, { estado: x.status === 403 ? 'negado' : 'erro', lista: [], total: 0, em: Date.now() }); }
+    bcDesenhar();
+  }
+  function bcDesenhar() {
+    const alvo = $('[data-bc-res]'); if (!alvo) return;
+    bcEsquecer(); alvo.removeAttribute('aria-busy');
+    const tot = $('[data-bc-total]'); if (tot) tot.innerHTML = '';
+    if (bc.estado === 'negado') { alvo.innerHTML = bcSemPermissao(); return; }
+    if (bc.estado === 'erro') { alvo.innerHTML = stateBox('error', { compact: true, title: 'Busca indisponível', text: 'Não foi possível procurar acessos.', actions: '<button type="button" class="btn btn-primary" data-bc="repetir">Tentar novamente</button>' }); return; }
+    if (bc.estado !== 'ok') { alvo.innerHTML = '<p class="muted bc-carregar" role="status">A procurar acessos...</p>'; return; }
+    if (!bc.lista.length) { alvo.innerHTML = stateBox('empty', { compact: true, title: bc.q ? 'Nenhum acesso encontrado' : 'Sem acessos na sua carteira', text: bc.q ? 'Procure por outro cliente ou serviço.' : 'Os acessos registados no cofre aparecem aqui.', actions: bc.q ? '<button type="button" class="btn" data-bc="limpar">Limpar pesquisa</button>' : '' }); return; }
+    const linha = (r) => {
+      // O servidor só entrega https; confirma-se outra vez antes de criar a ligação.
+      let host = ''; try { const u = new URL(r.url); host = u.protocol === 'https:' && !u.username && !u.password ? u.host : ''; } catch { /* sem endereço válido */ }
+      const quem = esc(r.servico + ', ' + r.nome);
+      return `<tr data-bc-linha="${esc(r.id)}"><td data-col="Cliente"><span class="bc-ic">${ic('i-building', 'i-sm')}</span><a href="${esc(url('s06-ficha-cliente', { id: r.cliente }))}">${esc(r.nome)}</a></td><td data-col="Serviço">${esc(r.servico)}</td>
+        <td data-col="URL">${host ? `<a class="bc-url" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Abrir ${esc(host)} noutro separador">${ic('i-link', 'i-sm')}<span>https://${esc(host)}</span></a>` : '<span class="muted">Sem endereço</span>'}</td>
+        <td data-col="Credencial" data-bc-cred>${r.segredo ? `<span class="bc-mask" aria-label="Credencial oculta" role="img">${BC_MASCARA}</span>` : '<span class="muted">Sem credencial guardada</span>'}</td>
+        <td data-col="Ação">${r.segredo ? `<button type="button" class="btn btn-sm bc-ver" data-bc="ver" data-id="${esc(r.id)}" aria-expanded="false" aria-label="Mostrar credenciais: ${quem}">${ic('i-lock', 'i-sm')}<span>Mostrar credenciais</span></button>` : ''}</td></tr>`;
+    };
+    alvo.innerHTML = `<div class="table-scroll"><table class="mini-table bc-tabela"><caption class="sr-only">Acessos encontrados</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Serviço</th><th scope="col">URL</th><th scope="col">Credencial</th><th scope="col">Ação</th></tr></thead><tbody>${bc.lista.map(linha).join('')}</tbody></table></div>`;
+    if (tot) tot.innerHTML = bc.total > bc.lista.length ? `${bc.lista.length} de ${bc.total}. <a href="${esc(urlCofre({ q: bc.q }))}">Ver no cofre</a>` : `${bc.total} ${bc.total === 1 ? 'acesso' : 'acessos'}`;
+  }
+  // Volta a mascarar e apaga o valor da memória.
+  function bcOcultar(id) {
+    clearTimeout(bc.vistos.get(id)); bc.vistos.delete(id); cvSeg.delete(id);
+    const l = document.querySelector(`[data-bc-linha="${CSS.escape(id)}"]`); if (!l) return;
+    $('[data-bc-cred]', l).innerHTML = `<span class="bc-mask" aria-label="Credencial oculta" role="img">${BC_MASCARA}</span>`;
+    const b = $('.bc-ver', l); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Ocultar', 'Mostrar')); $('span', b).textContent = 'Mostrar credenciais';
+  }
+  const bcEsquecer = () => [...bc.vistos.keys()].forEach(bcOcultar);
+  async function bcVer(b) {
+    const id = b.dataset.id;
+    if (b.getAttribute('aria-expanded') === 'true') { bcOcultar(id); return; }
+    if (b.getAttribute('aria-busy') === 'true') return;
+    b.setAttribute('aria-busy', 'true');
+    try {
+      const v = await pedirC1('cofre/revelar', { id, motivo: 'ver' });
+      const l = b.isConnected && b.closest('[data-bc-linha]'); if (!l) return;
+      const campos = [['u', 'Utilizador'], ['p', 'Senha'], ['c', 'Código']].filter(([k]) => v[k]);
+      const cel = $('[data-bc-cred]', l); cel.innerHTML = campos.map(([k, rot]) => `<span class="bc-val"><small>${rot}</small><code data-k="${k}"></code><button type="button" class="fc-ib" data-bc="copiar" aria-label="Copiar ${rot.toLowerCase()}" title="Copiar">${ic('i-copy')}</button></span>`).join('');
+      cel.querySelectorAll('code').forEach((c) => { c.textContent = v[c.dataset.k]; });
+      b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Mostrar', 'Ocultar')); $('span', b).textContent = 'Ocultar credenciais';
+      bc.vistos.set(id, setTimeout(() => bcOcultar(id), 30000)); toast('Credenciais visíveis durante 30 segundos.');
+    } catch (x) { toast(x.status ? x.message : 'Não foi possível obter a credencial.', { error: true }); }
+    finally { b.removeAttribute('aria-busy'); }
+  }
+  document.addEventListener('input', (e) => { if (e.target.id !== 'bc-q') return; bc.q = e.target.value.trim(); clearTimeout(bc.espera); bc.espera = setTimeout(bcProcurar, 300); });
+  document.addEventListener('submit', (e) => { if (!e.target.closest('[data-bc-form]')) return; e.preventDefault(); e.stopPropagation(); clearTimeout(bc.espera); bcProcurar(); });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-bc]'); if (!b) return;
+    if (b.dataset.bc === 'ver') bcVer(b);
+    if (b.dataset.bc === 'repetir') bcProcurar();
+    if (b.dataset.bc === 'limpar') { bc.q = ''; const i = $('#bc-q'); i.value = ''; i.focus(); bcProcurar(); }
+    if (b.dataset.bc === 'copiar') { try { await navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent); toast('Copiado.'); } catch { toast('Não foi possível copiar.', { error: true }); } }
+  });
+
   /* C1: pedidos que podem exigir reautenticação (cofre). Pede a palavra-passe num modal e repete uma vez. */
-  async function pedirC1(path, body) {
+  async function pedirC1(path, body, texto) {
     const ir = async () => {
       const r = await fetch('/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return { r, d: await r.json().catch(() => ({})) };
     };
     let { r, d } = await ir();
-    if (r.status === 403 && d.reautenticar) { await reautenticarC1(); ({ r, d } = await ir()); }
+    if (r.status === 403 && d.reautenticar) { await reautenticarC1(texto); ({ r, d } = await ir()); }
     if (!r.ok) throw Object.assign(new Error(d.erro || 'Pedido recusado.'), { status: r.status });
     return d;
   }
   /* C1: modal de confirmação da palavra-passe (válida 15 min na sessão). Cancelar rejeita o pedido. */
   let reautC1 = null;
-  function reautenticarC1() {
+  function reautenticarC1(texto = 'Para ver credenciais do cofre, confirme a sua palavra-passe.') {
     if (reautC1) return reautC1;
     reautC1 = new Promise((resolve, reject) => {
       let feito = false;
-      openLayer('modal', 'Confirme a sua palavra-passe', `<form id="c1-reaut" novalidate><p>Para ver credenciais do cofre, confirme a sua palavra-passe. A confirmação vale 15 minutos nesta sessão.</p>
+      openLayer('modal', 'Confirme a sua palavra-passe', `<form id="c1-reaut" novalidate><p>${esc(texto)} A confirmação vale 15 minutos nesta sessão.</p>
         <div class="field"><label for="c1-reaut-pw">Palavra-passe</label><input class="input" id="c1-reaut-pw" name="palavra" type="password" autocomplete="current-password" required aria-describedby="c1-reaut-err"></div>
         <p class="err" id="c1-reaut-err" role="alert"></p></form>`, `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-reaut">Confirmar</button>`, (dlg) => {
         const form = $('#c1-reaut', dlg); const erro = $('#c1-reaut-err', dlg); const campo = $('#c1-reaut-pw', dlg);
@@ -3631,13 +3711,13 @@
     const alvo = document.querySelector('[data-c1-utilizadores]'); if (!alvo) return;
     const admin = geridor();
     try {
-      const { utilizadores } = await pedir('utilizadores');
+      const { utilizadores } = await pedir('utilizadores'); c1.utilizadores = utilizadores;
       const data = (t) => t ? new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca';
       const estado = (u) => !u.ativo ? tone('Desativado', 'neutral', 'st-na') : u.bloqueado ? tone('Bloqueado (falhas)', 'warning', 'st-ad') : u.deve_mudar_pw ? tone('Palavra temporária', 'info', 'i-key') : tone('Ativo', 'success', 'i-check');
       const acoes = (u) => {
         const b = (acao, rot, cls = 'btn-sm') => `<button type="button" class="btn ${cls}" data-c1="${acao}" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}" data-cargo="${esc(u.cargo || '')}">${esc(rot)}</button>`;
-        if (!u.ativo) return b('reativar', 'Reativar');
-        return (u.id !== app.me ? b('cargo-mudar', 'Mudar cargo') + b('repor', 'Repor palavra-passe') : '') + b('terminar', u.id === app.me ? 'Terminar outras sessões' : 'Terminar sessões') + (u.id !== app.me ? b('desativar', 'Desativar', 'btn-sm btn-danger') : '');
+        if (!u.ativo) return b('configurar', 'Configurar') + b('reativar', 'Reativar');
+        return b('configurar', 'Configurar') + (u.id !== app.me ? b('cargo-mudar', 'Mudar cargo') + b('repor', 'Repor palavra-passe') : '') + b('terminar', u.id === app.me ? 'Terminar outras sessões' : 'Terminar sessões') + (u.id !== app.me ? b('desativar', 'Desativar', 'btn-sm btn-danger') : '');
       };
       alvo.innerHTML = table([
         { h: 'Nome', f: (u) => esc(u.nome) + (u.id === app.me ? ' <span class="muted">(você)</span>' : '') }, { h: 'Email', f: (u) => esc(u.email) },
@@ -3772,6 +3852,32 @@
       $('[data-c1-copiar]', d).addEventListener('click', async () => { try { await navigator.clipboard.writeText(palavra); toast('Palavra-passe copiada.'); } catch { toast('Não foi possível copiar.', { error: true }); } });
     });
   }
+  // Configuração de uma conta: dados e permissões próprias. Só o Administrador chega aqui e o servidor volta a confirmar.
+  function configurarUtilizadorC1(id) {
+    const u = (c1.utilizadores || []).find((x) => x.id === id); if (!u) return;
+    const ligado = u.exigir_palavra_cofre !== 0;
+    openLayer('modal', 'Configuração do utilizador', `<form id="c1-config" novalidate>
+      <h3 class="c1-sec">Perfil</h3><dl class="dl"><dt>Nome</dt><dd>${esc(u.nome)}</dd><dt>Email</dt><dd>${esc(u.email)}</dd><dt>Cargo</dt><dd>${esc(u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil)}</dd></dl>
+      <h3 class="c1-sec">Permissões</h3>
+      <label class="c1-inter"><span>Exigir palavra-passe para consultar credenciais</span><input type="checkbox" role="switch" name="exigir" ${ligado ? 'checked' : ''} aria-describedby="c1-config-nota"></label>
+      <p class="sub" id="c1-config-nota">Esta opção não dá acesso ao cofre: o cargo continua a decidir quem consulta credenciais. Para a desligar, terá de confirmar a sua própria palavra-passe.</p>
+      <p class="err" role="alert" data-c1-erro></p></form>`,
+    `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-config">Guardar</button>`, (d) => {
+      const form = $('#c1-config', d);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const exigir = form.elements.exigir.checked; if (exigir === ligado) { closeLayer(); return; }
+        const botao = $('[form="c1-config"]', d); botao.disabled = true;
+        try {
+          await pedirC1('utilizadores/cofre', { id, exigir }, 'Para deixar de exigir a palavra-passe a esta conta, confirme a sua.');
+          closeLayer(); toast(exigir ? 'Palavra-passe exigida a ' + u.nome + '.' : 'Palavra-passe dispensada a ' + u.nome + '.'); carregarUtilizadoresC1();
+        } catch (x) {
+          const msg = x.status ? x.message : 'Servidor indisponível.';
+          if (form.isConnected) { $('[data-c1-erro]', form).textContent = msg; botao.disabled = false; } else toast(msg + ' A opção não foi alterada.', { error: true });
+        }
+      });
+    });
+  }
   async function criarUtilizadorC1() {
     try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
     const opcoes = c1.cargos.filter((c) => !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === 'administrativo' ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
@@ -3797,6 +3903,7 @@
     const b = e.target.closest('[data-c1]'); if (!b) return;
     const { c1: acao, id, nome } = b.dataset;
     if (acao === 'criar') { criarUtilizadorC1(); return; }
+    if (acao === 'configurar') { configurarUtilizadorC1(id); return; }
     if (acao === 'utilizadores-repetir') { carregarUtilizadoresC1(); return; }
     if (acao === 'cargos-repetir') { carregarCargosC1(); return; }
     if (acao === 'cargo-novo') { c1.aberto = 'novo'; if (c1.tab !== 'cargos') { c1.tab = 'cargos'; render(); } else desenharCargosC1('#c1-cargo-nome'); return; }

@@ -2068,3 +2068,46 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
   .dash-op .od-prio td:nth-child(1) { grid-area: 2 / 1; font-size: 13px; color: var(--ink-3); }
   .dash-op .od-prio td:nth-child(2) { grid-area: 1 / 1; }
 }
+
+/* Busca rápida de credenciais (2026-12-15), abaixo dos cartões de O meu trabalho. */
+.dash-op .od-avisos { margin-bottom: 16px; }
+.dash-op .od-vazio { margin-bottom: 16px; }
+.dash-op .bc .card-head { flex-wrap: wrap; }
+.dash-op .bc .card-head > div { flex: 1 1 280px; }
+.bc-busca { position: relative; flex: 1 1 320px; margin: 0; }
+.bc-busca > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
+.bc-busca .input { width: 100%; padding-left: 36px; min-height: 40px; }
+.dash-op .bc-tabela { table-layout: fixed; }
+.dash-op .bc-tabela th, .dash-op .bc-tabela td { text-align: left !important; }
+.dash-op .bc-tabela td { height: 44px; padding-block: 6px; overflow-wrap: anywhere; white-space: normal; }
+.dash-op .bc-tabela th:nth-child(1) { width: 20%; } .dash-op .bc-tabela th:nth-child(2) { width: 16%; } .dash-op .bc-tabela th:nth-child(3) { width: 23%; } .dash-op .bc-tabela th:nth-child(5) { width: 178px; }
+.bc-tabela a { color: var(--ink); text-decoration: none; } .bc-tabela a:hover { text-decoration: underline; }
+.bc-tabela td:first-child a { font-weight: 600; }
+.bc-ic { display: inline-grid; vertical-align: middle; margin-right: 8px; color: var(--petrol-700); } [data-theme="dark"] .bc-ic { color: var(--green-lum); }
+.bc-url { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; } .bc-url svg { flex: none; }
+.bc-url span { overflow-wrap: anywhere; }
+.bc-mask { letter-spacing: .12em; color: var(--ink-2); white-space: nowrap; }
+.bc-val { display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; align-items: center; gap: 0 8px; }
+.bc-val small { grid-column: 1 / -1; color: var(--ink-3); font-size: 12px; } .bc-val code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.bc-ver { white-space: nowrap; } .bc-ver[aria-busy="true"] { opacity: .6; }
+.bc-pe { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-top: 10px; font-size: 13px; color: var(--ink-3); }
+.bc-pe > span { display: inline-flex; align-items: center; gap: 6px; } .bc-pe a { color: inherit; }
+.bc-carregar { padding: 12px 0; margin: 0; }
+@media (max-width: 860px) {
+  .dash-op .bc-tabela, .dash-op .bc-tabela tbody { display: block; }
+  .dash-op .bc-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dash-op .bc-tabela tr { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); } .dash-op .bc-tabela tr:last-child { border-bottom: 0; }
+  .dash-op .bc-tabela td { display: block; height: auto; padding: 0; border: 0; font-size: 14px; min-width: 0; }
+  .dash-op .bc .card-head > div { flex-basis: 200px; }
+  .bc-ver { width: 100%; min-height: 40px; justify-content: center; margin-top: 4px; }
+}
+/* Configuração do utilizador: interruptor de permissão própria. */
+.c1-sec { margin: 0 0 8px; font-size: var(--fs-14); } .dl + .c1-sec { margin-top: 18px; }
+.c1-inter { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; font-weight: 500; }
+.c1-inter + .sub { margin-top: 8px; }
+.c1-inter input { appearance: none; flex: none; position: relative; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: var(--ink-3); cursor: pointer; transition: background .15s; }
+.c1-inter input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.c1-inter input:checked { background: #178467; } .c1-inter input:checked::after { transform: translateX(20px); }
+.c1-inter input:focus-visible { outline: 2px solid var(--petrol-700); outline-offset: 2px; } [data-theme="dark"] .c1-inter input:focus-visible { outline-color: var(--green-lum); }
+@media (prefers-reduced-motion: reduce) { .c1-inter input, .c1-inter input::after { transition: none; } }
+@media (forced-colors: active) { .c1-inter input { border: 1px solid; } .c1-inter input:checked { background: Highlight; } }

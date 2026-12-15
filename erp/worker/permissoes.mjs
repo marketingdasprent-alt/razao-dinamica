@@ -39,7 +39,7 @@ export const CATALOGO = [
     { acao: 'consultar', base: true, nota: 'Lista de acessos, sem credenciais' },
     { chave: 'acessos.criar', acao: 'criar', rotulo: 'Registar acessos e credenciais' },
     { chave: 'acessos.editar', acao: 'editar', rotulo: 'Editar acessos e credenciais' },
-    { chave: 'cofre.revelar', acao: 'especifica', rotulo: 'Revelar e copiar credenciais (com reautenticação)' },
+    { chave: 'cofre.revelar', acao: 'especifica', rotulo: 'Revelar e copiar credenciais (palavra-passe conforme a conta)' },
     { chave: 'cofre.registo', acao: 'especifica', rotulo: 'Consultar o registo do cofre' }] },
   { area: 'portal', rotulo: 'Contas do portal do cliente', acoes: [
     { chave: 'portal.consultar', acao: 'consultar', rotulo: 'Ver contas do portal' },

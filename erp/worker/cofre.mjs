@@ -1,6 +1,7 @@
 import { Falha } from './util.mjs';
-import { auditar, exigirReautenticacao } from './auth.mjs';
+import { auditar, exigirPalavraCofre } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { urlSegura } from './acessos.mjs';
 import { exigir } from './permissoes.mjs';
 
 const enc = new TextEncoder(); const dec = new TextDecoder();
@@ -53,7 +54,7 @@ export async function guardar(db, env, sessao, p) {
 // Consulta rápida (decisão de 14/12): sem justificação; cada carregamento fica auditado com quem, o quê e como (ver/copiar).
 export async function revelar(db, env, sessao, p) {
   exigir(sessao, 'cofre.revelar', 'Sem permissão para revelar credenciais.');
-  exigirReautenticacao(sessao);
+  exigirPalavraCofre(sessao);
   const a = await acessoVisivel(db, sessao, p?.id);
   const just = limpar(p.justificacao, 300);
   const motivo = ['ver', 'copiar'].includes(p?.motivo) ? p.motivo : 'ver';
@@ -74,7 +75,7 @@ export async function revelar(db, env, sessao, p) {
 // Utilizadores (nunca senhas nem códigos) dos acessos visíveis, para a lista do cofre. Um registo por consulta.
 export async function utilizadores(db, env, sessao) {
   exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
-  exigirReautenticacao(sessao);
+  exigirPalavraCofre(sessao);
   const { results } = await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
   const saida = {};
   for (const r of results) {
@@ -83,6 +84,26 @@ export async function utilizadores(db, env, sessao) {
   }
   await auditar(db, sessao.id, 'cofre.consultado', 'acesso', null, { total: Object.keys(saida).length });
   return { utilizadores: saida };
+}
+
+// Busca rápida (O meu trabalho): cliente, serviço e URL dos acessos da carteira. Nunca lê a cifra nem devolve utilizador ou senha.
+const MAX_PROCURA = 8; const JANELA_PROCURA_MS = 5 * 60 * 1000;
+const simples = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export async function procurar(db, sessao, p) {
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar credenciais.');
+  if (p?.q !== undefined && typeof p.q !== 'string') throw new Falha(422, 'Pesquisa inválida.');
+  const termos = simples(limpar(p?.q, 80)).split(/\s+/).filter(Boolean);
+  const { results } = await db.prepare(`SELECT a.id, a.cliente, a.plataforma, a.link, c.nome, c.cc, c.tc, EXISTS(SELECT 1 FROM segredos s WHERE s.acesso = a.id) AS segredo
+    FROM acessos a JOIN clientes c ON c.id = a.cliente`).all();
+  const achados = results.filter((a) => podeLer(sessao, { id: a.cliente, cc: a.cc, tc: a.tc }))
+    .filter((a) => { const alvo = simples(a.nome + ' ' + a.plataforma); return termos.every((t) => alvo.includes(t)); })
+    .sort((a, b) => b.segredo - a.segredo || a.nome.localeCompare(b.nome, 'pt-PT') || a.plataforma.localeCompare(b.plataforma, 'pt-PT'));
+  // Regista que houve pesquisa, sem o termo (podia conter uma senha colada por engano) e no máximo uma vez em 5 minutos.
+  if (termos.length) {
+    const ja = await db.prepare("SELECT 1 AS x FROM auditoria WHERE utilizador = ? AND acao = 'cofre.pesquisado' AND em > ?").bind(sessao.id, Date.now() - JANELA_PROCURA_MS).first();
+    if (!ja) await auditar(db, sessao.id, 'cofre.pesquisado', 'acesso', null, { total: achados.length });
+  }
+  return { total: achados.length, resultados: achados.slice(0, MAX_PROCURA).map((a) => ({ id: a.id, cliente: a.cliente, nome: a.nome, servico: a.plataforma, url: urlSegura(a), segredo: !!a.segredo })) };
 }
 
 // Ritmo anormal de revelações: não bloqueia (o teto horário bloqueia), deixa alerta no registo e na Auditoria.

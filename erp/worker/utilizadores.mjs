@@ -1,6 +1,6 @@
 // Gestão de contas da equipa (B04): só o Administrador; tudo auditado, sem segredos no registo.
 import { Falha, aleatorio, derivar, sha256, ITERACOES } from './util.mjs';
-import { auditar, criarUtilizador, palavraTemporaria } from './auth.mjs';
+import { auditar, criarUtilizador, exigirReautenticacao, palavraTemporaria } from './auth.mjs';
 import { exigir, tem } from './permissoes.mjs';
 import { restaAdministrador } from './cargos.mjs';
 
@@ -20,7 +20,7 @@ export async function listar(db, sessao) {
   }
   // O Administrador vê também sessões abertas e bloqueio, para decidir as ações.
   const agora = Date.now();
-  const { results } = await db.prepare(`SELECT u.id,u.email,u.nome,u.perfil,u.cargo,g.nome AS cargo_nome,g.sistema AS cargo_sistema,u.ativo,u.ultimo_acesso,u.deve_mudar_pw,
+  const { results } = await db.prepare(`SELECT u.id,u.email,u.nome,u.perfil,u.cargo,g.nome AS cargo_nome,g.sistema AS cargo_sistema,u.ativo,u.ultimo_acesso,u.deve_mudar_pw,u.exigir_palavra_cofre,
       CASE WHEN u.bloqueado_ate > ? THEN 1 ELSE 0 END AS bloqueado,
       (SELECT COUNT(*) FROM sessoes s WHERE s.utilizador = u.id AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ?) AS sessoes
     FROM utilizadores u LEFT JOIN cargos g ON g.id = u.cargo ORDER BY u.nome`).bind(agora, agora, agora - 30 * 60 * 1000).all();
@@ -70,6 +70,22 @@ export async function repor(db, pepper, sessao, b) {
   const { meta } = await db.prepare('DELETE FROM sessoes WHERE utilizador = ?').bind(u.id).run();
   await auditar(db, sessao.id, 'utilizador.palavra_reposta', 'utilizador', u.id, { sessoesTerminadas: meta?.changes ?? 0 });
   return { palavra };
+}
+
+// Exigir palavra-passe para consultar credenciais (por conta). Não dá acesso ao cofre: o cargo continua a decidir.
+// Desligar enfraquece a proteção: pede sempre a palavra-passe de quem gere, senão uma sessão roubada abria o cofre.
+export async function exigirNoCofre(db, sessao, b) {
+  exigirAdmin(sessao);
+  if (typeof b?.exigir !== 'boolean') throw new Falha(422, 'Indique se a palavra-passe é exigida.');
+  const u = await alvo(db, b.id);
+  if (!b.exigir) exigirReautenticacao(sessao);
+  const { meta } = await db.prepare('UPDATE utilizadores SET exigir_palavra_cofre = ? WHERE id = ? AND exigir_palavra_cofre <> ?').bind(b.exigir ? 1 : 0, u.id, b.exigir ? 1 : 0).run();
+  if (meta?.changes) {
+    // Ao ligar, a confirmação anterior deixa de valer: a próxima consulta pede a palavra-passe.
+    if (b.exigir) await db.prepare('UPDATE sessoes SET reautenticada_ate = NULL WHERE utilizador = ?').bind(u.id).run();
+    await auditar(db, sessao.id, 'utilizador.exigencia_cofre', 'utilizador', u.id, { exigir: b.exigir });
+  }
+  return { ok: true, exigir: b.exigir };
 }
 
 // Termina as sessões de um utilizador; sobre si próprio, mantém a sessão atual.

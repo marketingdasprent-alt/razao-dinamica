@@ -1,12 +1,19 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `0597ec1` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/juncao-ux08` (worktree `C:/dev/razao-dinamica/.claude/worktrees/juncao-ux08`) · último commit de código `efc8232` (docs no commit seguinte)
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 **não aprovado** pelo Luiz em 15/12 (D5): pediu ajustes de UI/UX e conferência de todos os fluxos, só em computador (telemóvel suspenso até ordem dele); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- RD-UX-08 (`d222080`, `a62d14e`): listas em páginas ajustadas à altura (`paginarListas` em `app.js`) e ficha do cliente sem rolagem, a partir de 1180 px. Homologação atual `cc0394d7` (tag `ux08-a62d14e`), check 205/205, regressões remotas ok. O Luiz confirmou as páginas em 2026-12-15 e pediu que a pesquisa procure em todas e abra na primeira. Detalhe em `docs/RD-UX-08/README.md`.
+- Junção (`efc8232`): a RD-UX-08, que estava no clone `Documents/ChatGPT/RAZAODINAMICA/projeto`, recebeu o trabalho feito no mesmo dia em `C:/dev/razao-dinamica` (`mvp/integracao`, `07812fa`). Homologação atual `3a5bf9f8` (tag `juncao-efc8232`), sem migrações novas. Check 225/225; regressões remotas RC1 33/33, cofre 24/24, cargos 32/32, D3/D4 12/12. Entrou:
+  - `a83a3fe`: agenda, painel e O meu trabalho mostram todos os prazos do mês (`periodosComPrazos` em `perfis.js`).
+  - `d19896b`: editar uma credencial já não apaga os campos deixados em branco.
+  - `f82aff7`: acesso revogado não mostra a senha no cofre e a tentativa fica auditada.
+  - `9a57eca`: página Regras fiscais (`#/regras-fiscais`), para confirmar cada prazo uma vez; valida quem tiver a permissão `obrigacoes.regras` no cargo.
+  - `efc8232`: Regras fiscais segue os ecrãs fixos e a paginação por grupos do cofre (`pgAplicar` em `app.js`); teste de jornada integrada.
+  - Na homologação há 18 regras: 15 por validar, 3 sem data confirmada, 0 validadas.
+- RD-UX-08 (`d222080`, `a62d14e`): listas em páginas ajustadas à altura (`paginarListas` em `app.js`) e ficha do cliente sem rolagem, a partir de 1180 px. Homologação anterior `cc0394d7` (tag `ux08-a62d14e`), check 205/205, regressões remotas ok. O Luiz confirmou as páginas em 2026-12-15 e pediu que a pesquisa procure em todas e abra na primeira. Detalhe em `docs/RD-UX-08/README.md`.
 - RD-UX-07 (`0597ec1`): ecrãs estáticos a partir de 1180 px; só as listas rolam, dentro do quadro (bloco RD-UX-07 no fim de `backoffice/styles.css`, por `data-ecra` no `<main>`; `posicoesListas` em `app.js` mantém a posição ao repintar). Homologação `6dd38dfa` (substituída). Aprovado pelo Luiz em 2026-12-15, com pedido de ajustes tratado no RD-UX-08. Detalhe em `docs/RD-UX-07/README.md`.
 - RD-UX-06 (`e7a1583`): conferência dos fluxos por perfil e correção dos defeitos claros. Homologação anterior `f0e4be5c` (tag `ux06-e7a1583`), check 205/205, regressões remotas 33/33, 32/32, 12/12 e 24/24. Detalhe e decisões pendentes em `docs/RD-UX-06/README.md`.
 - RD-UX-05 (`a7eb5d5`): busca rápida de credenciais em O meu trabalho (`bcPainel` em `backoffice/app.js`, `procurar` em `worker/cofre.mjs`) e opção por conta `exigir_palavra_cofre` (migração 0020, ligada por omissão). Homologação anterior `e7d83220` (tag `ux05c-e6cc993`, utilizador e senha lado a lado, sem a faixa de avisos no dashboard, a pedido do Luiz; os avisos continuam na lista completa e no Painel), check 205/205, remotos 24/24, 33/33, 32/32 e 12/12. Detalhe em `docs/RD-UX-05/README.md`.
@@ -45,7 +52,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git). O teste remoto de cargos deixou duas tarefas "QA cargos: ..." no primeiro cliente.
 - Fins de linha mistos (`app.js`, `styles.css`, vários `worker/*.mjs`): editar sem converter (o `sed -i` do Git Bash converte).
 - O Cloudflare devolve 403 (1010) ao User-Agent padrão do Python; os scripts de QA usam UA próprio.
-- Checkout `C:/dev/razao-dinamica` mantém merge interrompido; não substituir. Nunca copiar `.local` ou a D1 da preview real.
+- Há dois clones com um ramo `mvp/integracao` diferente em cada um; nenhum tem a junção. Continuar a partir de `mvp/juncao-ux08`, para não publicar uma versão sem parte do trabalho. Nunca copiar `.local` ou a D1 da preview real.
 
 ## Pendente do cliente
 - Decisões do RD-CARGOS-01 e do RD-QA-01; validação fiscal pelo CC.

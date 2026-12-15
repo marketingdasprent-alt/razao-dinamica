@@ -289,7 +289,7 @@
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(R.ROLES.find((r) => r.id === app.role).label)}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
-        <main id="conteudo" class="content ${wide ? 'wide' : ''}">${!allowed(slug)
+        <main id="conteudo" class="content ${wide ? 'wide' : ''}" data-ecra="${slug}">${!allowed(slug)
           ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { ...(app.real ? { actions: link(inicio(), 'Voltar ao início', 'btn-primary') } : {}), text: app.real ? `O seu cargo${app.cargo ? ' (' + app.cargo.nome + ')' : ''} não tem acesso a este ecrã.` : `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
           : !disponivel(slug)
             ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
@@ -1235,8 +1235,8 @@
     const estados = next.map(st => '<option value="' + st + '">' + esc(ST(st).label) + '</option>').join('');
     const mudar = editar && next.length ? panel('Atualizar obrigação', form('estado',
       '<div class="field"><label for="ob-st">Novo estado</label><select class="select" name="st" id="ob-st" required><option value="">Escolher estado</option>' + estados +
-      '</select></div><div class="field"><label for="ob-motivo">Motivo da alteração</label><textarea class="input" id="ob-motivo" name="motivo" maxlength="500"></textarea></div>' +
-      '<div class="field"><label for="ob-ref">Referência do comprovativo</label><input class="input" id="ob-ref" name="evid" maxlength="200"></div>',
+      '</select></div><div class="field"><label for="ob-ref">Referência do comprovativo</label><input class="input" id="ob-ref" name="evid" maxlength="200"></div>' +
+      '<div class="field"><label for="ob-motivo">Motivo da alteração</label><textarea class="input" id="ob-motivo" name="motivo" maxlength="500"></textarea></div>',
       'Guardar estado')) : panel('Atualizar obrigação', '<p>' + (fluxo.pronto ? 'Não existem transições disponíveis para este perfil e estado.' : 'Servidor local indisponível. Volte a carregar a página.') + '</p>');
     const fases = cell.due
       ? '<ul class="phase-list">' + cell.phases.filter(p => p.done !== null).map(p => '<li class="' + (p.done ? 'on' : '') + '"><strong>' + esc(p.label) + '</strong>' + esc(p.value) + '</li>').join('') +
@@ -1588,7 +1588,7 @@
         <div class="actions"><button type="submit" class="btn btn-primary">Filtrar</button>${link(urlCofre({}), 'Limpar', 'btn-ghost')}</div>
       </form>
       <p class="muted" role="status">${resultados.length} de ${acessos.length} acessos${semCred ? ` · ${semCred} sem credencial guardada` : ''}</p>
-      ${ordem.length ? ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')
+      ${ordem.length ? `<div class="cv-grupos">${ordem.map(([pl, l]) => `<details class="card cv-grupo" open><summary><b>${esc(pl)}</b><span class="cv-n">${l.length}</span>${ic('i-down', 'cv-seta')}</summary><ul class="cv-lista">${l.sort((x, y) => (C(x.client)?.name || '').localeCompare(C(y.client)?.name || '', 'pt-PT')).map((a) => cvLinha(a)).join('')}</ul></details>`).join('')}</div>`
         : stateBox('empty', { title: 'Nenhum acesso encontrado', text: 'Altere a pesquisa ou limpe os filtros.' })}
       ${app.cap?.administrar ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   }
@@ -1599,7 +1599,7 @@
     $('[data-cv-aviso]')?.remove();
     if (cvUtilRecusado) {
       alvos.forEach((el) => { el.textContent = 'oculto'; });
-      (alvos[0].closest('.cv-grupo') || alvos[0].closest('ul'))?.insertAdjacentHTML('beforebegin', `<div class="alert a-info cv-aviso" data-cv-aviso>${ic('i-lock')}<p>Os utilizadores estão ocultos até confirmar a sua palavra-passe.</p><button type="button" class="btn btn-sm" data-cv-confirmar>Confirmar palavra-passe</button></div>`);
+      (alvos[0].closest('.cv-grupos') || alvos[0].closest('ul'))?.insertAdjacentHTML('beforebegin', `<div class="alert a-info cv-aviso" data-cv-aviso>${ic('i-lock')}<p>Os utilizadores estão ocultos até confirmar a sua palavra-passe.</p><button type="button" class="btn btn-sm" data-cv-confirmar>Confirmar palavra-passe</button></div>`);
       return;
     }
     if (!cvUtil || Date.now() - cvUtilEm > 300000) {
@@ -2714,11 +2714,11 @@
     try {
       const { eventos } = await pedir('cofre/registo');
       const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais', 'cofre.anomalia': 'Alerta: revelações em excesso' };
-      alvo.innerHTML = panel('Registo do cofre (últimos 200 eventos, só o administrador vê)', table([
+      alvo.innerHTML = `<details class="card cv-registo"><summary><b>Registo do cofre</b><span class="muted">Últimos 200 eventos, só o administrador vê</span>${ic('i-down', 'cv-seta')}</summary>${table([
         { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
         { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => e.acao === 'cofre.anomalia' ? tone(nomes[e.acao], 'danger', 'i-alert') : esc(nomes[e.acao] || e.acao) },
         { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : '', e.total != null ? e.total + ' utilizadores' : '', e.revelacoes10min != null ? e.revelacoes10min + ' senhas em 10 min' : '', e.justificacao].filter(Boolean).join(' · ')) },
-      ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' }));
+      ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' })}</details>`;
     } catch { alvo.innerHTML = '<p class="muted">Registo do cofre indisponível.</p>'; }
   }
   window.addEventListener('hashchange', () => setTimeout(carregarRegistoCofre, 0));
@@ -3310,9 +3310,15 @@
   const aCronoSeg = () => { const c = aCrono.estado; return c ? c.seconds + (c.running ? Math.max(0, Math.floor((Date.now() - aCrono.recebido) / 1000)) : 0) : 0; };
   const aDefinirCrono = (c) => { aCrono.estado = c || null; aCrono.recebido = Date.now(); };
   async function aCarregarCrono() { try { aDefinirCrono((await pedir('cronometro')).cronometro); } catch { aDefinirCrono(null); } }
+  // As listas rolam dentro do ecrã: guarda a posição de cada uma e devolve a função que a repõe.
+  const LISTAS_FIXAS = '#conteudo .table-wrap, #conteudo .table-scroll, #conteudo .k-col, #conteudo .cv-grupos, #conteudo .cl-card, #conteudo .fc-body, #conteudo > .g-main-side, #conteudo .agenda';
+  function posicoesListas() {
+    const tops = $$(LISTAS_FIXAS).map((el) => el.scrollTop);
+    return () => $$(LISTAS_FIXAS).forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
+  }
   // Repinta sem perder a posição nem o foco do botão usado.
   function aRepintar(foco) {
-    const y = window.scrollY; app.navigated = false; render(); window.scrollTo(0, y);
+    const y = window.scrollY; const rolar = posicoesListas(); app.navigated = false; render(); window.scrollTo(0, y); rolar();
     const el = foco && $(foco); if (el) el.focus({ preventScroll: true });
   }
   function aSomarTarefa(reg, delta) {

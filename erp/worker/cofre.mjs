@@ -39,16 +39,34 @@ async function acessoVisivel(db, sessao, id) {
   return a;
 }
 
+const CAMPOS = { utilizador: 'u', senha: 'p', codigo: 'c' };
+// Campo em branco mantém o valor guardado; só sai o que vier em `apagar`.
 export async function guardar(db, env, sessao, p) {
   exigir(sessao, 'acessos.editar', 'Sem permissão para guardar credenciais.');
   const a = await acessoVisivel(db, sessao, p?.id);
-  const valores = { u: limpar(p.utilizador, 200), p: limpar(p.senha, 200), c: limpar(p.codigo, 200) };
-  if (!valores.u && !valores.p && !valores.c) throw new Falha(422, 'Indique pelo menos um valor.');
-  const { iv, cifra } = await cifrar(env, a.id, valores);
-  await db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em')
-    .bind(a.id, iv, cifra, Date.now()).run();
-  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma });
-  return { ok: true };
+  const nomes = Object.keys(CAMPOS); const novos = Object.fromEntries(nomes.map((k) => [k, limpar(p[k], 200)]));
+  const apagados = p.apagar ?? []; const alterados = nomes.filter((k) => novos[k]);
+  if (!Array.isArray(apagados) || apagados.some((k) => !nomes.includes(k) || novos[k])) throw new Falha(422, 'Em cada campo, escreva um valor novo ou apague o guardado.');
+  if (!alterados.length && !apagados.length) throw new Falha(422, 'Indique pelo menos um valor.');
+  const antes = await db.prepare('SELECT iv,cifra FROM segredos WHERE acesso = ?').bind(a.id).first();
+  let valores = { u: '', p: '', c: '' };
+  // Com os três campos indicados não é preciso ler o anterior (permite repor uma credencial ilegível).
+  if (antes && nomes.some((k) => !novos[k] && !apagados.includes(k))) {
+    try { valores = { ...valores, ...await decifrar(env, a.id, antes) }; } catch { throw new Falha(409, 'A credencial guardada não se consegue ler. Para a substituir, escreva ou apague os três campos.'); }
+  }
+  for (const k of alterados) valores[CAMPOS[k]] = novos[k];
+  for (const k of apagados) valores[CAMPOS[k]] = '';
+  const segredo = !!(valores.u || valores.p || valores.c);
+  // A escrita só entra se a credencial ainda for a que foi lida; senão perdia-se a alteração de outra pessoa.
+  const ivAntes = antes?.iv ?? ''; let r;
+  if (segredo) {
+    const { iv, cifra } = await cifrar(env, a.id, valores);
+    r = await db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em WHERE segredos.iv = ?')
+      .bind(a.id, iv, cifra, Date.now(), ivAntes).run();
+  } else r = await db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes).run();
+  if (!r.meta.changes && (segredo || antes)) throw new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.');
+  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados });
+  return { ok: true, segredo };
 }
 
 // Consulta rápida (decisão de 14/12): sem justificação; cada carregamento fica auditado com quem, o quê e como (ver/copiar).

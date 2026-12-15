@@ -2742,12 +2742,17 @@
       <div class="field"><label for="ac-ln">Link de entrada (https)</label><input class="input" id="ac-ln" name="url" type="url" inputmode="url" maxlength="300" placeholder="https://" value="${esc(a ? a.url : '')}" aria-describedby="ac-lnh"><span class="sub" id="ac-lnh">Em branco usa o endereço oficial da plataforma, quando conhecido.</span></div>
       <div class="field"><label for="ac-rf">Referência no gestor externo (opcional)</label><input class="input" id="ac-rf" name="ref" maxlength="120" value="${esc(a ? a.ref : '')}" aria-describedby="ac-aj"><span class="sub" id="ac-aj">Indique onde está o segredo. Nunca escreva aqui a senha.</span></div>
       <fieldset class="field" style="border:1px solid var(--line,#ddd);padding:10px"><legend>Credenciais (cifradas)</legend>
-        <div class="field"><label for="ac-ut">Utilizador</label><input class="input" id="ac-ut" name="utilizador" maxlength="200" autocomplete="off"></div>
-        <div class="field"><label for="ac-se">Senha</label><input class="input" id="ac-se" name="senha" type="password" maxlength="200" autocomplete="new-password"></div>
-        <div class="field"><label for="ac-co">Código (se aplicável)</label><input class="input" id="ac-co" name="codigo" maxlength="200" autocomplete="off"></div>
-        <span class="sub">${a && a.segredo ? 'Já existem credenciais guardadas. ' : ''}Se preencher, substitui tudo o que estava guardado. Em branco mantém.</span></fieldset>
+        <div class="field"><label for="ac-ut">Utilizador</label><input class="input" id="ac-ut" name="utilizador" maxlength="200" autocomplete="off">${a && a.segredo ? `<label class="check" style="margin-top:6px"><input type="checkbox" name="apagar" value="utilizador"> Apagar o utilizador guardado</label>` : ''}</div>
+        <div class="field"><label for="ac-se">Senha</label><input class="input" id="ac-se" name="senha" type="password" maxlength="200" autocomplete="new-password">${a && a.segredo ? `<label class="check" style="margin-top:6px"><input type="checkbox" name="apagar" value="senha"> Apagar a senha guardada</label>` : ''}</div>
+        <div class="field"><label for="ac-co">Código (se aplicável)</label><input class="input" id="ac-co" name="codigo" maxlength="200" autocomplete="off">${a && a.segredo ? `<label class="check" style="margin-top:6px"><input type="checkbox" name="apagar" value="codigo"> Apagar o código guardado</label>` : ''}</div>
+        <span class="sub">${a && a.segredo ? 'Já existem credenciais guardadas. Só muda o que escrever; cada campo em branco mantém o valor guardado.' : 'Preencha só o que existir.'}</span></fieldset>
       <p role="alert" data-acesso-erro></p></form>`, `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="acesso-form">Guardar</button>`);
   }
+  // Marcar "Apagar" bloqueia o campo, para não haver valor novo e remoção ao mesmo tempo.
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-acesso-form] [name="apagar"]')) return;
+    const campo = e.target.form.elements[e.target.value]; campo.disabled = e.target.checked; if (e.target.checked) campo.value = '';
+  });
   document.addEventListener('submit', async (e) => {
     const form = e.target;
     if (form.matches('[data-acesso-form]')) {
@@ -2758,7 +2763,9 @@
       botao.disabled = true;
       try {
         const { acesso } = await pedir('acessos', { id: form.dataset.acessoForm, client: anterior ? anterior.client : d.client, platform: d.platform, type: d.type, holder: d.holder, valid: d.valid || null, state: d.state, ref: d.ref, url: d.url || '', versao: form.dataset.versao ? Number(form.dataset.versao) : undefined });
-        if (d.utilizador || d.senha || d.codigo) { await pedir('cofre/guardar', { id: acesso.id, utilizador: d.utilizador, senha: d.senha, codigo: d.codigo }); acesso.segredo = true; }
+        form.dataset.versao = acesso.versao; // se o cofre recusar, repetir não dá conflito com a própria gravação
+        const apagar = new FormData(form).getAll('apagar');
+        if (d.utilizador || d.senha || d.codigo || apagar.length) acesso.segredo = (await pedir('cofre/guardar', { id: acesso.id, utilizador: d.utilizador, senha: d.senha, codigo: d.codigo, apagar })).segredo;
         const i = R.accesses.findIndex((x) => x.id === acesso.id); const novo = paraAcesso(acesso);
         if (i >= 0) R.accesses[i] = novo; else R.accesses.push(novo);
         closeLayer(); render(); toast('Acesso guardado.');

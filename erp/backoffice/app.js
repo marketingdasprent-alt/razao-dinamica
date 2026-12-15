@@ -526,18 +526,18 @@
       const prio = [...UI.intercalar(grupos.slice(0, 3), 6), ...grupos[3]].slice(0, 6).sort((a, b) => peso(a) - peso(b) || a.prazo - b.prazo);
       const situacao = (it) => it.bloqueio ? badge('bl') : atrasado(it) ? badge('at') : qtdDias(it.prazo) === 0 ? tone('Hoje', 'warning', 'i-clock') : it.tipo === 'Obrigação' ? badge(it.cell.shown) : tone(it.estado, it.espera ? 'warning' : 'neutral', it.espera ? 'st-ad' : '');
       const prioCard = `<section class="card" aria-labelledby="h-op-prio"><div class="card-head"><span class="ico">${ic('i-alert')}</span><div><h2 id="h-op-prio">Prioridades</h2><div class="sub">${urgentes ? `${urgentes} ${urgentes === 1 ? 'trabalho urgente' : 'trabalhos urgentes'}: em atraso, bloqueados ou para hoje` : 'Nada urgente. O que vem a seguir'}</div></div></div>
-        <div class="table-scroll"><table class="mini-table od-prio"><thead><tr><th scope="col">Cliente</th><th scope="col">Trabalho</th><th scope="col">Estado</th><th scope="col">Prazo</th><th scope="col"><span class="sr-only">Cronometrar</span></th></tr></thead><tbody>${prio.map((it) => `<tr><td><span class="od-corta" title="${esc(C(it.cliente).name)}">${esc(C(it.cliente).name)}</span></td><td><a class="od-corta" href="${esc(it.href)}" title="${esc(it.titulo)}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}">${esc(curto(it))}</a></td><td>${situacao(it)}</td><td>${fmtDs(it.prazo)}</td><td>${cronoBtn(it)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="table-scroll"><table class="mini-table od-prio"><thead><tr><th scope="col">Cliente</th><th scope="col">Trabalho</th><th scope="col">Estado</th><th scope="col">Prazo</th><th scope="col"><span class="sr-only">Cronometrar</span></th></tr></thead><tbody data-fit>${prio.map((it) => `<tr data-fit-item><td><span class="od-corta" title="${esc(C(it.cliente).name)}">${esc(C(it.cliente).name)}</span></td><td><a class="od-corta" href="${esc(it.href)}" title="${esc(it.titulo)}${it.periodoTxt ? ' de ' + it.periodoTxt : ''}">${esc(curto(it))}</a></td><td>${situacao(it)}</td><td>${fmtDs(it.prazo)}</td><td>${cronoBtn(it)}</td></tr>`).join('')}</tbody></table></div>
         <div class="card-foot"><a href="${lista('todas')}">Ver todo o trabalho (${todos.length}) →</a></div></section>`;
       // Próximos prazos agrupados por dia e obrigação.
       const ag = new Map();
       porPrazo.filter((it) => qtdDias(it.prazo) >= 0 && it.tipo !== 'Tarefa').forEach((it) => { const k = fmtD(it.prazo) + (it.o ? it.o + it.m : it.titulo + it.cliente); const e = ag.get(k) || { it, n: 0 }; e.n++; ag.set(k, e); });
       const dias = [...ag.values()].slice(0, 5);
       const agendaCard = `<section class="card" aria-labelledby="h-op-ag"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-op-ag">Próximos prazos</h2></div></div>
-        <ol class="agenda">${dias.map(({ it, n }) => `<li><span class="dot" aria-hidden="true"></span><span class="when">${qtdDias(it.prazo) === 0 ? 'Hoje' : `${it.prazo.getDate()} ${MONTHS[it.prazo.getMonth()].slice(0, 3).toLowerCase()}`}</span><span class="what"><a href="${esc(n === 1 ? it.href : lista('proximos'))}">${esc(curto(it))}</a>${n > 1 ? ` (${n} clientes)` : ''}</span></li>`).join('') || '<li class="muted">Sem prazos por vencer.</li>'}</ol>
+        <ol class="agenda" data-fit>${dias.map(({ it, n }) => `<li data-fit-item><span class="dot" aria-hidden="true"></span><span class="when">${qtdDias(it.prazo) === 0 ? 'Hoje' : `${it.prazo.getDate()} ${MONTHS[it.prazo.getMonth()].slice(0, 3).toLowerCase()}`}</span><span class="what"><a href="${esc(n === 1 ? it.href : lista('proximos'))}">${esc(curto(it))}</a>${n > 1 ? ` (${n} clientes)` : ''}</span></li>`).join('') || '<li class="muted">Sem prazos por vencer.</li>'}</ol>
         <div class="card-foot"><a href="${lista('proximos')}">Ver próximos →</a></div></section>`;
       const minhas = porPrazo.filter((it) => it.tipo === 'Tarefa');
       const tarefasCard = `<section class="card" aria-labelledby="h-op-tar"><div class="card-head"><span class="ico">${ic('i-tasks')}</span><div><h2 id="h-op-tar">Tarefas</h2></div></div>
-        <ul class="task-list">${minhas.slice(0, 5).map((it) => `<li>${podeAlterarTarefa(it.tarefa) ? `<button type="button" class="box" data-action="mudar-tarefa" data-id="${esc(it.tarefa.id)}" data-acao="concluir" aria-label="Concluir: ${esc(it.titulo)}" title="Concluir"></button>` : ''}<a href="${esc(it.href)}" title="${esc(it.titulo)}, ${esc(C(it.cliente)?.name || '')}">${esc(it.titulo)}</a><span class="od-prazo${atrasado(it) ? ' risco' : ''}">${qtdDias(it.prazo) === 0 ? 'Hoje' : fmtDs(it.prazo)}</span></li>`).join('') || '<li class="muted">Sem tarefas em aberto.</li>'}</ul>
+        <ul class="task-list" data-fit>${minhas.slice(0, 5).map((it) => `<li data-fit-item>${podeAlterarTarefa(it.tarefa) ? `<button type="button" class="box" data-action="mudar-tarefa" data-id="${esc(it.tarefa.id)}" data-acao="concluir" aria-label="Concluir: ${esc(it.titulo)}" title="Concluir"></button>` : ''}<a href="${esc(it.href)}" title="${esc(it.titulo)}, ${esc(C(it.cliente)?.name || '')}">${esc(it.titulo)}</a><span class="od-prazo${atrasado(it) ? ' risco' : ''}">${qtdDias(it.prazo) === 0 ? 'Hoje' : fmtDs(it.prazo)}</span></li>`).join('') || '<li class="muted">Sem tarefas em aberto.</li>'}</ul>
         <div class="card-foot"><a href="${lista('tarefas')}">Ver tarefas (${minhas.length}) →</a></div></section>`;
       return `<div class="dash dash-op">${cab}
         <div class="dash-top"><div class="kpi-row">${kpi('danger', 'i-alert', 'Em atraso', 'atraso')}${kpi('doc', 'i-clock', 'Vence hoje', 'hoje')}${kpi('doc', 'st-ad', 'A aguardar terceiros', 'espera')}${kpi('ok', 'i-tasks', 'Tarefas abertas', 'tarefas')}</div></div>
@@ -769,7 +769,7 @@
     history.replaceState(null, '', destinoCarteira());
     const key = f.sort || 'name'; const dir = f.dir || 1;
     const list = clientesFiltrados();
-    const per = 15; const p = Math.min(f.page, Math.max(1, Math.ceil(list.length / per)));
+    const per = ECRA_FIXO.matches ? Math.max(1, list.length) : 15; const p = Math.min(f.page, Math.max(1, Math.ceil(list.length / per)));
     const rows = list.slice((p - 1) * per, p * per);
     $('#cl-count').textContent = `${list.length} resultados`;
     const th = (k, label) => `<th scope="col" aria-sort="${key === k ? (dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="cl-sort" data-action="cl-sort" data-k="${k}">${label}${ic('i-sort')}</button></th>`;
@@ -782,7 +782,7 @@
       <td class="cl-nome"><a class="cl-av" href="#/s06-ficha-cliente?id=${c.id}" tabindex="-1" aria-hidden="true">${esc(iniciais(c.name))}</a><span><a class="cl-n" href="#/s06-ficha-cliente?id=${c.id}">${esc(c.name)}</a><span class="cl-nif">${esc(c.nif)}</span></span></td>
       <td>${esc(regimeCurto[c.regime] || '—')}</td><td title="Técnico: ${esc(U(c.tc).name)}">${esc(U(c.cc).name)}</td><td>${pill(c)}</td><td class="cl-act">${menu(c)}</td></tr>`).join('')
       : `<tr><td colspan="5">${stateBox('empty', { compact: true })}</td></tr>`;
-    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${pager(list.length, p, per)}</div>`;
+    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${ECRA_FIXO.matches ? '' : pager(list.length, p, per)}</div>`;
   }
 
   /* ---------- Novo cliente / onboarding (S06) ---------- */
@@ -1007,7 +1007,7 @@
       <div class="fc-head"><span class="fc-ico">${ic('i-building')}</span><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta">${app.real ? '' : `<span>${esc(c.id)}</span>`}<span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
       ${q.guardado === '1' ? '<p role="status">Cliente guardado.</p>' : ''}
       <nav class="fc-tabs" aria-label="Secções do cliente">${fichaTabs.map(([id, label, icon]) => `<a href="${tabUrl(id)}" ${id === tabId ? 'aria-current="page"' : ''}>${ic(icon)}${label}</a>`).join('')}</nav>
-      <section class="fc-body" aria-label="${esc((fichaTabs.find((t) => t[0] === tabId) || [])[1] || '')}">${tabId === 'visao-geral' ? visaoGeral() : outros[tabId]()}</section></div>`;
+      <section class="fc-body" data-sep="${tabId}" aria-label="${esc((fichaTabs.find((t) => t[0] === tabId) || [])[1] || '')}">${tabId === 'visao-geral' ? visaoGeral() : outros[tabId]()}</section></div>`;
   };
   const slugNome = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((p) => p && !['lda', 'sa', 'unipessoal', 'ltd', 'limitada'].includes(p)).join('_');
   const slugify = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
@@ -2520,7 +2520,7 @@
       const rowBtns = $$(`.cellbtn[data-r="${Math.max(0, r)}"]`);
       if (!rowBtns.length) return;
       const next = rowBtns[Math.min(Math.max(0, c), rowBtns.length - 1)];
-      cb.tabIndex = -1; next.tabIndex = 0; next.focus();
+      pgMostrar(next); $$('.cellbtn[tabindex="0"]').forEach((x) => { x.tabIndex = -1; }); next.tabIndex = 0; next.focus();
     }
     const tab = e.target.closest && e.target.closest('[role="tab"]');
     if (tab && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const all = $$('[role="tab"]', tab.parentElement); const i = all.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1); const n = all[(i + all.length) % all.length]; n.focus(); n.click(); }
@@ -3149,9 +3149,9 @@
       const [rot, t] = B_ESTADOS_K[k.estado] || [k.estado, 'neutral'];
       const ped = k.pedido ? R.requests.find((p) => p.id === k.pedido) : null;
       const mudar = app.real && podeP('comunicacao.editar') ? `<form data-b-form="contacto-estado" data-id="${esc(k.id)}" class="lead-acoes"><label class="sr-only" for="bk-e-${esc(k.id)}">Estado de ${esc(k.assunto)}</label><select class="select" id="bk-e-${esc(k.id)}" name="estado" style="width:auto">${opcoes(Object.entries(B_ESTADOS_K).map(([v, [l]]) => [v, l]), k.estado)}</select><button class="btn btn-sm" type="submit">Atualizar estado</button></form>` : '';
-      return `<li style="padding:12px 0;border-bottom:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.tipo] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
+      return `<li class="bk-item"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.tipo] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
     };
-    const hist = lista.length ? `<ul style="list-style:none;margin:0;padding:0">${lista.map(item).join('')}</ul>` : '<p class="muted">Ainda sem contactos registados.</p>';
+    const hist = lista.length ? `<ul class="bk-lista">${lista.map(item).join('')}</ul>` : '<p class="muted">Ainda sem contactos registados.</p>';
     return cab + `<div class="fc-g2"><div class="fc-g2a">${panel('Histórico de comunicação', hist)}</div><div class="fc-g2b">${panel('Registo rápido', form)}</div></div>`;
   }
 
@@ -3316,10 +3316,101 @@
     const tops = $$(LISTAS_FIXAS).map((el) => el.scrollTop);
     return () => $$(LISTAS_FIXAS).forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
   }
+  /* Listas em páginas (RD-UX-08): no computador, cada lista mostra as linhas que cabem no seu quadro e o resto fica em páginas.
+     Nada é cortado: se nem duas linhas couberem, a lista volta a rolar por dentro. */
+  const ECRA_FIXO = window.matchMedia('(min-width: 1180px)');
+  const PG_LISTAS = [
+    ['#conteudo .table-wrap, #conteudo .cl-card, #conteudo .fc-tw, #conteudo .bc .table-scroll, #conteudo .dash-bot .table-scroll, #conteudo .cv-registo[open]', 'tbody > tr'],
+    ['#conteudo .k-col', '.k-card'], ['#conteudo .cv-grupos', '.cv-grupo'],
+    ['#conteudo .fc-body :is(ul.fc-tk, ul.fc-ob, ul.fc-al, ul.cv-lista, ul.bk-lista, ol.timeline)', ':scope > li'],
+    ['#conteudo > .g-main-side .timeline, #conteudo .mt-lado .timeline', ':scope > li'],
+  ];
+  const pgPagina = new Map(); let pgCaixas = [];
+  const pgChave = (tipo, i) => location.hash + '|' + tipo + '|' + i;
+  function pgRepor() { for (const k of [...pgPagina.keys()]) if (k.startsWith(location.hash + '|')) pgPagina.delete(k); }
+  function pgNav(box) {
+    const nav = document.createElement('nav'); nav.className = 'pager pg-auto'; nav.setAttribute('aria-label', 'Paginação da lista');
+    nav.innerHTML = `<span role="status"></span><span class="pages"><button type="button" data-pg="-1" aria-label="Página anterior">${ic('i-left', 'i-sm')}</button><button type="button" data-pg="1" aria-label="Página seguinte">${ic('i-right', 'i-sm')}</button></span>`;
+    const pe = box.closest('.bc')?.querySelector('.bc-pe') || box.closest('.dash-bot .card')?.querySelector('.card-foot') || (/^[OU]L$/.test(box.tagName) && box.parentElement.querySelector(':scope > .fc-foot'));
+    if (pe) pe.append(nav); else if (/^[OU]L$/.test(box.tagName)) box.after(nav); else box.append(nav);
+    return nav;
+  }
+  function pgLimpar(box) {
+    box.style.minHeight = ''; box.querySelectorAll('[data-fora]').forEach((el) => el.removeAttribute('data-fora'));
+    const tb = box.querySelector('table[data-pg-larg]');
+    if (tb) { tb.removeAttribute('data-pg-larg'); tb.style.tableLayout = ''; tb.querySelectorAll('thead th').forEach((th) => { th.style.width = ''; }); }
+  }
+  function pgAplicar(box, sel, chave) {
+    const antes = box._pg; pgLimpar(box);
+    const sair = () => { antes?.nav.remove(); delete box._pg; };
+    const cofre = box.matches('.cv-grupos');
+    const todos = cofre ? $$('.cv-grupo', box).flatMap((g) => g.open ? $$('.cv-row', g) : [g]) : $$(sel, box);
+    const itens = todos.filter((el) => !el.hidden && el.offsetHeight);
+    if (!ECRA_FIXO.matches || itens.length < 2) return sair();
+    if (antes) antes.nav.hidden = true;
+    if (box.scrollHeight - box.clientHeight <= 1) return sair();
+    const nav = antes?.nav?.isConnected ? antes.nav : pgNav(box); nav.hidden = false; box.scrollTop = 0;
+    const r = itens.map((el) => {
+      const b = el.getBoundingClientRect(), g = cofre && el.closest('.cv-grupo');
+      if (!g || g === el) return { t: b.top, b: b.bottom };
+      const gb = g.getBoundingClientRect(), irm = $$('.cv-row', g);
+      return { t: el === irm[0] ? gb.top : b.top - (irm[0].getBoundingClientRect().top - gb.top), b: b.bottom + gb.bottom - irm[irm.length - 1].getBoundingClientRect().bottom };
+    });
+    const util = box.clientHeight - (box.scrollHeight - (r[r.length - 1].b - r[0].t));
+    if (util < r[1].b - r[0].t) return sair();
+    const ini = [0];
+    r.forEach((x, i) => { if (i > ini[ini.length - 1] && x.b - r[ini[ini.length - 1]].t > util + 0.5) ini.push(i); });
+    const tb = box.querySelector('table');
+    if (tb) { // Larguras fixas: as colunas não saltam de uma página para a outra.
+      const ths = [...tb.querySelectorAll('thead th')], l = ths.map((th) => th.getBoundingClientRect().width);
+      ths.forEach((th, i) => { th.style.width = l[i] + 'px'; }); tb.style.tableLayout = 'fixed'; tb.setAttribute('data-pg-larg', '');
+    }
+    const alt = box.getBoundingClientRect().height;
+    const p = Math.min(pgPagina.get(chave) || 0, ini.length - 1), de = ini[p], ate = ini[p + 1] ?? itens.length;
+    itens.forEach((el, i) => { if (i < de || i >= ate) el.setAttribute('data-fora', ''); else el.removeAttribute('data-fora'); });
+    if (cofre) $$('.cv-grupo[open]', box).forEach((g) => { if ($$('.cv-row', g).every((x) => x.hasAttribute('data-fora'))) g.setAttribute('data-fora', ''); });
+    itens.forEach((el, i) => { if (el.tagName === 'TR' || box.matches('.cl-card')) el.classList.toggle('pg-fim', i >= ate - 3 && i - de >= 3); });
+    box.style.minHeight = alt + 'px';
+    nav.firstChild.textContent = `${de + 1} a ${ate} de ${itens.length}`;
+    const [b1, b2] = nav.querySelectorAll('button'); const foco = document.activeElement;
+    b1.disabled = p === 0; b2.disabled = p === ini.length - 1;
+    if (foco === b1 && b1.disabled) b2.focus({ preventScroll: true }); if (foco === b2 && b2.disabled) b1.focus({ preventScroll: true });
+    box._pg = { nav, itens, ini, chave };
+    // O mapa usa uma só paragem de Tab: tem de estar numa linha visível.
+    if (box.matches('.map-wrap') && !$('.cellbtn[tabindex="0"]', itens[de]?.parentElement)?.offsetHeight) {
+      $$('.cellbtn[tabindex="0"]', box).forEach((x) => { x.tabIndex = -1; }); const c = $('.cellbtn', itens[de]); if (c) c.tabIndex = 0;
+    }
+  }
+  const pgObs = new MutationObserver((ms) => { if (ms.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) paginarListas(); });
+  function paginarListas() {
+    pgObs.disconnect(); pgCaixas = [];
+    PG_LISTAS.forEach(([caixa, sel], t) => $$(caixa).filter((b) => !b.parentElement.closest('.cv-registo')).forEach((b, i) => { pgAplicar(b, sel, pgChave(t, i)); if (b._pg) pgCaixas.push([b, sel]); }));
+    $$('#conteudo .pg-auto').forEach((n) => { if (!pgCaixas.some(([b]) => b._pg.nav === n)) n.remove(); });
+    pgObs.observe($('#app'), { childList: true, subtree: true });
+  }
+  // Vai à página onde está o elemento (teclado no mapa, foco depois de repintar).
+  function pgMostrar(el) {
+    const x = el?.closest('[data-fora]') && pgCaixas.find(([b]) => b.contains(el)); if (!x) return;
+    const { itens, ini, chave } = x[0]._pg; const i = itens.findIndex((it) => it.contains(el)); if (i < 0) return;
+    pgPagina.set(chave, ini.filter((a) => a <= i).length - 1); paginarListas();
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pg]');
+    if (b) { const x = pgCaixas.find(([c]) => c._pg.nav.contains(b)); if (!x) return; const { chave, ini } = x[0]._pg; pgPagina.set(chave, Math.max(0, Math.min(ini.length - 1, Math.min(pgPagina.get(chave) || 0, ini.length - 1) + Number(b.dataset.pg)))); paginarListas(); return; }
+    if (e.target.closest('#conteudo [data-action="fc-tk"]')) { pgRepor(); setTimeout(paginarListas, 0); }
+  });
+  // Pesquisar ou filtrar volta à primeira página; mexer dentro da lista mantém a página.
+  for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { if (!e.target.closest?.('#conteudo') || pgCaixas.some(([b]) => b.contains(e.target))) return; pgRepor(); setTimeout(() => { pgRepor(); paginarListas(); }, 0); }, true);
+  document.addEventListener('toggle', (e) => { if (e.target.closest?.('#conteudo')) paginarListas(); }, true);
+  window.addEventListener('resize', () => requestAnimationFrame(paginarListas));
+  window.addEventListener('load', paginarListas);
+  ECRA_FIXO.addEventListener('change', () => clientsTable());
+  pgObs.observe($('#app'), { childList: true, subtree: true });
+
   // Repinta sem perder a posição nem o foco do botão usado.
   function aRepintar(foco) {
     const y = window.scrollY; const rolar = posicoesListas(); app.navigated = false; render(); window.scrollTo(0, y); rolar();
-    const el = foco && $(foco); if (el) el.focus({ preventScroll: true });
+    paginarListas(); const el = foco && $(foco); if (el) { pgMostrar(el); el.focus({ preventScroll: true }); }
   }
   function aSomarTarefa(reg, delta) {
     const t = reg?.task && (fluxo.tarefas || []).find((x) => x.id === reg.task);

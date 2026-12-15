@@ -1,6 +1,6 @@
 Estado: Confirmado
 # RD-UX-08: listas em páginas e ficha do cliente sem rolagem
-Resumo: o PO aprovou o RD-UX-07 em 2026-12-15 e mostrou que a ficha ainda rolava com clientes cheios de dados. As listas longas passam a páginas ajustadas à altura da janela. Implementado em `d222080`, só em homologação; aguarda validação do PO.
+Resumo: o PO aprovou o RD-UX-07 em 2026-12-15 e mostrou que a ficha ainda rolava com clientes cheios de dados. As listas longas passam a páginas ajustadas à altura da janela. Implementado em `d222080`, só em homologação. O PO confirmou as páginas em 2026-12-15 e pediu o ajuste da pesquisa, feito em `a62d14e`.
 
 ## Falha do RD-UX-07
 A medição usou clientes com poucos dados e só olhou para a rolagem da página. Com 17 tarefas, a ficha rolava por dentro em cinco separadores. A Comunicação chegava a rolar a página (558 a 816 px).
@@ -26,3 +26,6 @@ A medição usou clientes com poucos dados e só olhou para a rolagem da página
 
 ## Verificação
 `npm run check` 205/205, tipos e build sem erros. Homologação `25f8ef5b` (tag `ux08-d222080`), ficheiros iguais ao commit. Regressões remotas 33/33, 32/32, 12/12 e 24/24. Sem teste automático próprio para a paginação: foi verificada no navegador local, em tema escuro.
+
+## Pesquisa e filtros (`a62d14e`)
+Pesquisas e filtros percorrem a lista completa, em todas as páginas, e mostram o resultado desde a primeira. Antes, repetir uma pesquisa podia abrir na página onde tinha ficado. Verificado no navegador local, partindo da última página: carteira, mapa, cofre, auditoria, tarefas, documentos da ficha e busca de credenciais. A auditoria abrange só os últimos 500 eventos. Homologação `cc0394d7` (tag `ux08-a62d14e`).

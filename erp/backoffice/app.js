@@ -1015,6 +1015,7 @@
   function timeline(items) { return `<ol class="timeline">${items.map((i) => `<li><span class="tl-dot" aria-hidden="true"></span><div>${esc(i[0])}</div><div class="tl-meta">${esc(i[1])}, ${esc(i[2])}</div></li>`).join('')}</ol>`; }
   const cofreSlug = 's07-cofre-acessos';
   const podeRevelar = () => app.real && !!app.cap?.revelar;
+  const senhaVisivel = (a) => !!a.segredo && a.state !== 'revogado'; // o servidor também recusa
   const precisaCredencial = (a) => ['segredo_externo', 'subutilizador_at', 'utilizador_proprio'].includes(a.type) && a.state !== 'revogado';
   // B33: o pedido de acesso é só demonstração do protótipo; em modo real não aparece (?pedido=1 dá indisponível).
   const acessoSolicitavel = a => !app.real && ['segredo_externo', 'subutilizador_at'].includes(a.type) &&
@@ -1036,7 +1037,7 @@
       { h: 'Estado', f: (a) => esc(a.state) +
         `<span class="cofre-validade-compacta">Validade: ${fmtD(a.valid) || 'sem data'}</span>` },
       ...(app.real ? [{ h: 'Credencial', f: (a) => a.segredo ? tone('Guardada', 'success', 'i-key') : (precisaCredencial(a) ? tone('Sem credencial', 'warning', 'st-ad') : '<span class="muted">Não aplicável</span>') }] : []),
-      { h: 'Pedido', f: (a) => app.real && a.segredo && podeRevelar()
+      { h: 'Pedido', f: (a) => app.real && senhaVisivel(a) && podeRevelar()
         ? link(linkAcesso(a, 'detalhe'), 'Revelar', 'btn-sm btn-primary', 'i-eye')
         : acessoSolicitavel(a) ? link(linkAcesso(a, 'pedido'), 'Pedir acesso', 'btn-sm', 'i-eye')
         : '<span class="muted">Indisponível para este acesso</span>' }
@@ -1568,7 +1569,7 @@
     const c = C(a.client) || {};
     const cred = a.segredo
       ? `<span class="cv-f cv-u"><code data-cv-u="${esc(a.id)}" class="muted">…</code>${cvIb('i-copy', 'Copiar utilizador de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-copiar-u" data-id="${esc(a.id)}"`)}</span>
-         <span class="cv-f cv-p"><code data-cv-p="${esc(a.id)}">••••••••</code>${cvIb('i-eye', 'Ver senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-ver" data-id="${esc(a.id)}" aria-pressed="false"`)}${cvIb('i-copy', 'Copiar senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-copiar" data-id="${esc(a.id)}"`)}</span>`
+         ${!senhaVisivel(a) ? `<span class="cv-f cv-p">${tone('Revogado', 'neutral', 'st-bl')}</span>` : `<span class="cv-f cv-p"><code data-cv-p="${esc(a.id)}">••••••••</code>${cvIb('i-eye', 'Ver senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-ver" data-id="${esc(a.id)}" aria-pressed="false"`)}${cvIb('i-copy', 'Copiar senha de ' + a.platform + ', ' + (c.name || ''), `data-action="cv-copiar" data-id="${esc(a.id)}"`)}</span>`}`
       : `<span class="cv-f cv-vazio">${tone('Sem credencial', 'warning', 'st-ad')}</span><span class="cv-f"></span>`;
     // Link de entrada: abre noutro separador sem passar a origem; o domínio fica visível para confirmar o destino.
     let dominio = ''; try { dominio = a.url ? new URL(a.url).hostname.replace(/^www\./, '') : ''; } catch { /* link inválido: não mostra */ }
@@ -1648,7 +1649,8 @@
       panel('Detalhes do acesso', `<dl class="dl"><dt>Tipo</dt><dd>${esc(R.ACCESS_TYPES[a.type])}</dd>
         <dt>Titular</dt><dd>${avatar(a.holder, true)}</dd><dt>Validade</dt><dd>${fmtD(a.valid) || 'Sem data'}</dd>
         <dt>Estado</dt><dd>${esc(a.state)}</dd></dl>`) +
-      (podeRevelar() && a.segredo ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Ver credenciais</button><p class="sub">Fica registado quem viu. Os valores desaparecem ao fim de 30 segundos.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
+      (podeRevelar() && a.segredo && !senhaVisivel(a) ? `<div class="alert a-info mt-4">${ic('i-info')}<p>Acesso revogado: a credencial continua guardada, mas não pode ser vista. Para a ver, reative o acesso em Editar acesso.</p></div>` : '') +
+      (podeRevelar() && senhaVisivel(a) ? `<div class="mt-4">${panel('Credenciais', `<form data-cofre-revelar="${esc(a.id)}" style="max-width:560px"><p role="alert" data-acesso-erro></p><button type="submit" class="btn btn-primary">${ic('i-eye')}Ver credenciais</button><p class="sub">Fica registado quem viu. Os valores desaparecem ao fim de 30 segundos.</p><div data-revelado aria-live="polite"></div></form>`)}</div>` : ''));
   }
   S.pedido = (q, a) => {
     if (!a) return abrirCofre({ ...q, pedido: '1' });
@@ -2715,11 +2717,11 @@
     const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
     try {
       const { eventos } = await pedir('cofre/registo');
-      const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'acessos.segredos_importados': 'Importação de credenciais', 'cofre.anomalia': 'Alerta: revelações em excesso' };
+      const nomes = { 'acesso.revelado': 'Carregou senha', 'cofre.consultado': 'Abriu o cofre', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelacao_bloqueada': 'Revelação bloqueada', 'acessos.segredos_importados': 'Importação de credenciais', 'cofre.anomalia': 'Alerta: revelações em excesso' };
       alvo.innerHTML = `<details class="card cv-registo"><summary><b>Registo do cofre</b><span class="muted">Últimos 200 eventos, só o administrador vê</span>${ic('i-down', 'cv-seta')}</summary>${table([
         { h: 'Data e hora', f: (e) => new Date(e.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) },
         { h: 'Utilizador', f: (e) => esc(e.utilizador || '') }, { h: 'Ação', f: (e) => e.acao === 'cofre.anomalia' ? tone(nomes[e.acao], 'danger', 'i-alert') : esc(nomes[e.acao] || e.acao) },
-        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : '', e.total != null ? e.total + ' utilizadores' : '', e.revelacoes10min != null ? e.revelacoes10min + ' senhas em 10 min' : '', e.justificacao].filter(Boolean).join(' · ')) },
+        { h: 'Cliente', f: (e) => esc(e.cliente) }, { h: 'Plataforma', f: (e) => esc(e.plataforma) }, { h: 'Detalhe', f: (e) => esc([e.motivo === 'copiar' ? 'Copiou' : e.motivo === 'ver' ? 'Viu' : e.motivo === 'limite_hora' ? 'Limite por hora' : e.motivo === 'revogado' ? 'Acesso revogado' : '', e.total != null ? e.total + ' utilizadores' : '', e.revelacoes10min != null ? e.revelacoes10min + ' senhas em 10 min' : '', e.justificacao].filter(Boolean).join(' · ')) },
       ], eventos, { label: 'Registo do cofre', empty: 'Sem eventos.' })}</details>`;
     } catch { alvo.innerHTML = '<p class="muted">Registo do cofre indisponível.</p>'; }
   }
@@ -2766,6 +2768,7 @@
         form.dataset.versao = acesso.versao; // se o cofre recusar, repetir não dá conflito com a própria gravação
         const apagar = new FormData(form).getAll('apagar');
         if (d.utilizador || d.senha || d.codigo || apagar.length) acesso.segredo = (await pedir('cofre/guardar', { id: acesso.id, utilizador: d.utilizador, senha: d.senha, codigo: d.codigo, apagar })).segredo;
+        cvSeg.delete(acesso.id); // a senha em memória pode já não valer
         const i = R.accesses.findIndex((x) => x.id === acesso.id); const novo = paraAcesso(acesso);
         if (i >= 0) R.accesses[i] = novo; else R.accesses.push(novo);
         closeLayer(); render(); toast('Acesso guardado.');

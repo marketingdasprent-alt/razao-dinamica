@@ -76,6 +76,11 @@ export async function revelar(db, env, sessao, p) {
   const a = await acessoVisivel(db, sessao, p?.id);
   const just = limpar(p.justificacao, 300);
   const motivo = ['ver', 'copiar'].includes(p?.motivo) ? p.motivo : 'ver';
+  // Revogado: a credencial fica guardada, mas só volta a ver-se se o acesso for reativado (decisão de 2026-12-15).
+  if (a.estado === 'revogado') {
+    await auditar(db, sessao.id, 'acesso.revelacao_bloqueada', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, motivo: 'revogado' });
+    throw new Falha(403, 'Este acesso está revogado. Para ver a senha, é preciso reativá-lo.');
+  }
   const s = await db.prepare('SELECT iv,cifra FROM segredos WHERE acesso = ?').bind(a.id).first();
   if (!s) throw new Falha(404, 'Este acesso não tem credenciais guardadas.');
   // Limite por utilizador/hora: trava a extração em massa com uma sessão roubada (sem MFA, esta defesa pesa mais).

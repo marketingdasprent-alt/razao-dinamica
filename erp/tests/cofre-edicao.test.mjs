@@ -62,3 +62,18 @@ test('cofre: credencial ilegível não é substituída em silêncio', async () =
   assert.equal((await guardar({ utilizador: 'u2', senha: 'Nova#2', apagar: ['codigo'] })).status, 200);
   assert.deepEqual(await ver(), { u: 'u2', p: 'Nova#2', c: '' });
 });
+
+test('cofre: acesso revogado não mostra a senha, fica auditado e volta ao reativar', async () => {
+  const { env, ids, acesso, ver, guardar, ck } = await montar();
+  const revelar = async () => { try { const r = await tratar(pedido('POST', '/api/cofre/revelar', { id: acesso.id, motivo: 'ver' }, ck.af), env); return { status: r.status, texto: await r.text() }; } catch (e) { return { status: e.status, texto: e.message }; } };
+  const estado = async (state, versao) => (await (await tratar(pedido('POST', '/api/acessos', { ...acesso, holder: ids.af, valid: null, state, versao }, ck.af), env)).json()).acesso;
+  const rev = await estado('revogado', acesso.versao);
+  assert.equal(rev.state, 'revogado');
+  const r = await revelar();
+  assert.equal(r.status, 403); assert.match(r.texto, /revogado/); assert.ok(!r.texto.includes('Antiga#1'));
+  const ev = await env.DB.prepare("SELECT acao,detalhe FROM auditoria ORDER BY id DESC").first();
+  assert.equal(ev.acao, 'acesso.revelacao_bloqueada'); assert.equal(JSON.parse(ev.detalhe).motivo, 'revogado');
+  assert.equal((await guardar({ utilizador: 'u2' })).status, 200, 'a credencial continua guardada e editável');
+  await estado('ativo', rev.versao);
+  assert.deepEqual(await ver(), { u: 'u2', p: 'Antiga#1', c: '77' });
+});

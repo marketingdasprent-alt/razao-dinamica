@@ -38,7 +38,7 @@
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
   const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
-    'navegacao', 'guia-estilo', 'estados', 'index'];
+    'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
 
   const GRUPOS = {
     // Administrativo: trabalho primeiro; gestão só com o que o perfil pode abrir.

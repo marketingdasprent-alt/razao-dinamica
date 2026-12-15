@@ -1244,9 +1244,6 @@ table.map { font-size: var(--fs-12); }
 [data-theme="dark"] .btn-danger:hover { background: #9C342F; border-color: #9C342F; }
 [data-theme="dark"] .btn-ghost { background: transparent; border-color: transparent; }
 [data-theme="dark"] .btn-ghost:hover { background: var(--surface-2); }
-[data-theme="dark"] .input,
-[data-theme="dark"] .select,
-[data-theme="dark"] textarea.input,
 [data-theme="dark"] .input::placeholder { color: #7F9696; }
 [data-theme="dark"] .input:focus-visible,
 [data-theme="dark"] .select:focus-visible { border-color: var(--green-lum); }
@@ -2113,3 +2110,39 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .c1-inter input:focus-visible { outline: 2px solid var(--petrol-700); outline-offset: 2px; } [data-theme="dark"] .c1-inter input:focus-visible { outline-color: var(--green-lum); }
 @media (prefers-reduced-motion: reduce) { .c1-inter input, .c1-inter input::after { transition: none; } }
 @media (forced-colors: active) { .c1-inter input { border: 1px solid; } .c1-inter input:checked { background: Highlight; } }
+
+/* RD-UX-06: acabamento de formulários, menus e tabelas no computador */
+.input, .select, textarea.input { color: var(--ink); }
+form [role="alert"]:not(.alert), form .err { color: var(--danger); font-size: var(--fs-13); }
+.select[aria-invalid="true"] { border-color: var(--danger); }
+[data-theme="dark"] .cmdk li[aria-selected="true"], [data-theme="dark"] .cmdk li[aria-selected="true"] .grp { color: var(--ink); }
+.acoes-linha { display: flex; flex-wrap: wrap; gap: 6px; }
+[data-c1-utilizadores] .dt td:last-child { white-space: normal; }
+[data-auditoria-lista] .dt td:last-child { white-space: normal; min-width: 220px; }
+.table-wrap[aria-label="Tarefas"] .dt .sticky-col { white-space: normal; min-width: 170px; }
+.nav-group > summary { gap: 8px; padding-right: 10px; white-space: nowrap; }
+[data-c1-utilizadores] .acoes-linha { min-width: 190px; padding-block: 6px; }
+.sidebar, .table-wrap, .fc-tabs { scrollbar-width: thin; }
+.seg a { padding: 6px 14px; font-size: var(--fs-13); color: var(--ink-2); text-decoration: none; background: var(--surface); }
+.seg a.on { background: var(--petrol-700); color: #fff; font-weight: 600; }
+[data-theme="dark"] .seg a { background: var(--surface-2); color: var(--ink-2); }
+[data-theme="dark"] .seg a.on { background: #12806E; color: #fff; }
+.doc-filtros > .check { align-self: end; min-height: var(--ctl-h); }
+.cv-aviso { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.cv-aviso p { flex: 1; margin: 0; }
+@media (min-width: 901px) {
+  .topbar .crumbs { flex: 0 0 auto; }
+  .topbar .search-global { min-width: 0; }
+  .user-chip .u-name { white-space: nowrap; }
+}
+@media (min-width: 1180px) and (max-width: 1439px) {
+  :root { --sidebar-w: 240px; }
+  .fc-tabs a { padding: 10px 8px; gap: 6px; font-size: 13px; }
+  .fc-tabs a svg { width: 16px; height: 16px; }
+  .fc-tabs { gap: 2px; }
+  .dash .stat-tile { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .dash .stat-tile > span { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+  .dash .stat-tile b { display: block; }
+  .dash .stat-tile span span { display: block; font-size: 11px; white-space: normal; }
+}
+.nav-group > summary::after { flex: none; }

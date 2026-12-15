@@ -76,7 +76,7 @@ test('prioridades do dia: até cinco, alternando atraso, bloqueio e vence hoje',
 });
 
 test('MVP (D03): módulos fora do âmbito saem do menu e do endereço direto só em modo real', () => {
-  const fora = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes', 'navegacao', 'guia-estilo', 'estados', 'index'];
+  const fora = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes', 'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
   assert.deepEqual([...UI.OCULTOS_MVP].sort(), [...fora].sort());
   for (const papel of ['AD', 'AF']) {
     const s = slugs(papel, true);

@@ -126,4 +126,4 @@ Todos com prefixo `[QA-A]`, `[QA-B]`, `[QA-C1]`, `[QA-C2]`: 6 tarefas concluída
 2. ~~D2~~ Resolvida em 15/12: o Auditor consulta a Auditoria (migração 0018).
 3. ~~D3~~ Resolvida em 15/12: ecrãs fora do menu do cargo não abrem por URL; Worker mantém a autorização.
 4. ~~D4~~ Resolvida em 15/12: "Concluir sem anexo" explícito e auditado; validar continua a exigir documentos.
-5. **D5** Aprovar ou recusar o RC1.
+5. **D5** Aprovar ou recusar o RC1. **Não aprovado pelo Luiz em 2026-12-15:** pediu ajustes de UI/UX e conferência de todos os fluxos. Seguimento em `docs/RD-UX-06/README.md`.

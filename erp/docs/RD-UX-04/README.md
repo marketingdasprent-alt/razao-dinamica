@@ -25,10 +25,10 @@ Resumo: pedido do Luiz de 15/12/2026. O meu trabalho passa a uma fila única; o 
 ## Iteração 2: dashboard de operação
 O Luiz não aprovou a primeira versão: pediu o modelo do Painel do Administrador, focado na operação. Commit `c4c2fd5`, homologação `316a6560` (tag `ux04b-c4c2fd5`).
 - Entrada sem filtro no endereço: saudação, quatro indicadores (Em atraso, Vence hoje, A aguardar terceiros, Tarefas abertas) e três cartões: Prioridades (até seis, alternando atraso, bloqueio e hoje), Próximos prazos e Tarefas (a caixa conclui a tarefa).
-- Avisos de pedidos e acessos só aparecem quando há algo por tratar.
+- Avisos de pedidos e acessos: retirados do dashboard a pedido do Luiz (`1a9822f`); continuam na lista completa e no Painel.
 - A fila completa da iteração 1 fica em segundo nível (`#/meu-trabalho?f=...`), aberta pelos indicadores e pelas ligações "Ver", com "Voltar ao resumo" e o filtro novo Próximos prazos.
 - Corrigida a sobreposição do responsável com o prazo na lista de Toda a carteira.
 - Verificação: check 196/196; no ensaio local, cada indicador igual ao total da lista que abre, regresso do detalhe, cronómetro por linha e conclusão de tarefa, com Administrativo; apresentação com Administrador; 1280 e 375 px sem rolagem horizontal. Regressão remota 33/33 (API). Capturas `op-*`.
 
 ## Pendente
-- Validação do Luiz na homologação.
+- Nada. Dashboard aprovado pelo Luiz em 2026-12-15 (versão `e7d83220`, já sem a faixa de avisos e com a busca do RD-UX-05). Não abrange o RC1.

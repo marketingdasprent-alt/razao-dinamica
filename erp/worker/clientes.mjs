@@ -61,7 +61,7 @@ async function validar(db, sessao, entrada, anterior) {
   const txt = (k, max) => { const v = entrada?.[k] ?? ''; if (typeof v !== 'string' || v.length > max) throw new Falha(422, 'Verifique o campo ' + k + '.'); return v.trim(); };
   const nome = txt('name', 130), nif = nifLimpo(txt('nif', 20)), tipo = txt('type', 30), estado = txt('status', 30), regime = txt('regime', 20);
   const cc0 = txt('cc', 160), tc0 = txt('tc', 160), cae = txt('cae', 5), email = emails(txt('email', 400)), telefone = txt('phone', 40);
-  const tags = (Array.isArray(entrada?.tags) ? entrada.tags.map(String) : txt('tags', 200).split('|')).map((v) => v.trim()).filter(Boolean).slice(0, 12);
+  const tags = (Array.isArray(entrada?.tags) ? entrada.tags.filter((t) => typeof t === 'string') : txt('tags', 200).split('|')).map((v) => v.trim()).filter(Boolean).slice(0, 12);
   if (!nome) throw new Falha(422, 'Indique o nome do cliente.');
   if (!nifValido(nif)) throw new Falha(422, 'NIF inválido. Verifique os nove algarismos.');
   if (!TIPOS.includes(tipo) || !ESTADOS.includes(estado) || !REGIMES.includes(regime)) throw new Falha(422, 'Verifique o tipo, o estado e o regime de IVA.');

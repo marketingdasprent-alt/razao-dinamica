@@ -1282,7 +1282,7 @@
         const preencher = () => {
           const c = clientes.find(item => etiqueta(item) === input.value);
           const anterior = select.value;
-          select.innerHTML = c ? R.users.filter(u => u.role === 'AD' || u.role === 'AF' || c.cc === u.id || c.tc === u.id)
+          select.innerHTML = c ? R.users.filter(u => u.role === 'SG' || u.role === 'AF' || c.cc === u.id || c.tc === u.id)
             .map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('') : '<option value="">Seleccione um cliente</option>';
           if ([...select.options].some(o => o.value === anterior)) select.value = anterior;
           else if ([...select.options].some(o => o.value === ME())) select.value = ME();
@@ -1537,7 +1537,7 @@
   let cvUtil = null, cvUtilEm = 0, cvUtilPedido = null, cvUtilRecusado = false;
   async function preencherCofre() {
     const alvos = document.querySelectorAll('[data-cv-u]'); if (!alvos.length) return;
-    if (cvUtilRecusado) { alvos.forEach((el) => { el.textContent = '(confirme a palavra-passe)'; }); return; }
+    if (cvUtilRecusado) { alvos.forEach((el) => { el.innerHTML = '<button type="button" class="btn btn-sm" data-cv-confirmar>Confirmar palavra-passe</button>'; }); return; }
     if (!cvUtil || Date.now() - cvUtilEm > 300000) {
       cvUtilPedido = cvUtilPedido || pedirC1('cofre/utilizadores').then((r) => { cvUtil = r.utilizadores || {}; cvUtilEm = Date.now(); }).finally(() => { cvUtilPedido = null; });
       try { await cvUtilPedido; } catch { alvos.forEach((el) => { el.textContent = 'indisponível'; }); return; }
@@ -2998,6 +2998,8 @@
       <div class="alert a-info">${ic('i-info')}<p>O pedido fica registado no ERP. Nenhuma mensagem é enviada ao cliente.</p></div>
       <p role="alert" class="err" data-b-erro></p></form>`,
       `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" form="b-pedido-novo" class="btn btn-primary">Criar pedido</button>`);
+    // O clique que abriu a gaveta devolvia o foco ao botão (RD-QA-01 D-3).
+    setTimeout(() => $('#bp-c')?.focus(), 0);
   }
 
   function bVerPedido(id) {
@@ -3076,6 +3078,8 @@
     toast(`${lista.length} cliente${lista.length > 1 ? 's' : ''} exportado${lista.length > 1 ? 's' : ''} para CSV.`);
   }
 
+  // Cofre: após cancelar a confirmação, o botão volta a pedi-la sem recarregar (RD-QA-01 D-4).
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-cv-confirmar]')) { cvUtilRecusado = false; preencherCofre(); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-b]'); if (!a) return;
     if (a.dataset.b === 'cl-exportar') bExportarCarteira();
@@ -3240,9 +3244,9 @@
     const expirar = R.accesses.filter((a) => a.valid && a.valid >= R.TODAY && a.valid <= limite && a.state !== 'revogado' && filtroCarteira(a)).sort((x, y) => x.valid - y.valid);
     const cartoes = [];
     if (allowed('s18-pedidos-documentos')) cartoes.push(`<section class="card" aria-labelledby="a-h-ped"><div class="card-head"><span class="ico">${ic('i-inbox')}</span><div><h2 id="a-h-ped">Pendências de documentos</h2><div class="sub">Pedidos ao cliente em aberto</div></div></div>
-      <ul class="acc-recent"><li><a href="#/s18-pedidos-documentos?f=abertos">Em aberto</a><span class="pill">${abertos.length}</span></li><li><a href="#/s18-pedidos-documentos?f=atrasados">Com prazo ultrapassado</a><span class="pill">${atrasados.length}</span>${atrasados.length ? ' ' + tone('Atrasados', 'danger', 'st-at') : ''}</li></ul></section>`);
+      <ul class="acc-recent sem-ic"><li><a href="#/s18-pedidos-documentos?f=abertos">Em aberto</a><span class="pill">${abertos.length}</span></li><li><a href="#/s18-pedidos-documentos?e=aberto&at=1">Com prazo ultrapassado</a><span class="pill">${atrasados.length}</span>${atrasados.length ? ' ' + tone('Atrasados', 'danger', 'st-at') : ''}</li></ul></section>`);
     if (allowed('s07-cofre-acessos')) cartoes.push(`<section class="card" aria-labelledby="a-h-exp"><div class="card-head"><span class="ico">${ic('i-key')}</span><div><h2 id="a-h-exp">Acessos a expirar</h2><div class="sub">${expirar.length} ${expirar.length === 1 ? 'acesso perde' : 'acessos perdem'} a validade nos próximos 30 dias</div></div><a class="more" href="#/s07-cofre-acessos">Abrir cofre →</a></div>
-      ${expirar.length ? `<ul class="acc-recent">${expirar.slice(0, 4).map((a) => `<li><a href="${esc(urlCofre({ q: C(a.client)?.name || '' }))}">${esc((C(a.client)?.name || '').split(',')[0])}</a><span class="pill">${esc(a.platform)}</span><span class="when">${fmtD(a.valid)}</span></li>`).join('')}</ul>${expirar.length > 4 ? `<p class="muted">Mais ${expirar.length - 4}.</p>` : ''}` : '<p class="muted">Nenhum acesso expira nos próximos 30 dias.</p>'}</section>`);
+      ${expirar.length ? `<ul class="acc-recent sem-ic">${expirar.slice(0, 4).map((a) => `<li><a href="${esc(urlCofre({ q: C(a.client)?.name || '' }))}">${esc((C(a.client)?.name || '').split(',')[0])}</a><span class="pill">${esc(a.platform)}</span><span class="when">${fmtD(a.valid)}</span></li>`).join('')}</ul>${expirar.length > 4 ? `<p class="muted">Mais ${expirar.length - 4}.</p>` : ''}` : '<p class="muted">Nenhum acesso expira nos próximos 30 dias.</p>'}</section>`);
     return cartoes.length ? `<div class="grid g-2 mt-2 a-pendencias">${cartoes.join('')}</div>` : '';
   }
 

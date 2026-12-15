@@ -70,7 +70,7 @@ export async function registar(db, sessao, p, hoje = new Date()) {
   if (!Number.isFinite(segundos) || segundos < MIN_S || segundos > MAX_S) throw new Falha(422, 'O tempo deve estar entre 1 minuto e 12 horas.');
   if (!diaValido(p.date)) throw new Falha(422, 'Indique uma data válida.');
   const hojeIso = hoje.toISOString().slice(0, 10);
-  if (p.date > new Date(hoje.getTime() + 86400000).toISOString().slice(0, 10)) throw new Falha(422, 'Não é possível registar horas no futuro.');
+  if (p.date > diaEm(hoje.getTime())) throw new Falha(422, 'Não é possível registar horas no futuro.');
   if ((Date.parse(hojeIso) - Date.parse(p.date)) / 86400000 > JANELA_DIAS) throw new Falha(422, 'Só é possível registar horas dos últimos ' + JANELA_DIAS + ' dias.');
   const nota = typeof p.note === 'string' ? p.note.trim() : '';
   if (nota.length > 300) throw new Falha(422, 'A nota é demasiado longa.');

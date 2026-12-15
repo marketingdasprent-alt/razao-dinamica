@@ -1931,3 +1931,12 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 }
 /* Rodapé do menu: separa o nome do produto da ligação legal. */
 .sidebar-foot { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s-2); }
+
+/* RD-QA-01: correções do QA visual (D-1, D-2, D-5, D-6, D-15). */
+.acc-recent.sem-ic li { grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 700px) { .acc-recent.sem-ic li { grid-template-columns: minmax(0, 1fr) auto; } .acc-recent.sem-ic .pill { display: inline-block; } }
+.fc-kpi > div:last-child { min-width: 0; }
+.fc-kpi.team .v { white-space: normal; overflow-wrap: break-word; }
+.tabs { overflow-y: hidden; }
+.fc-card-head h2 { overflow-wrap: break-word; }
+.crumbs a, .crumbs span, .crumbs kbd, .topbar kbd { white-space: nowrap; }

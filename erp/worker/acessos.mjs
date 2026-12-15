@@ -55,7 +55,7 @@ export async function gravar(db, sessao, p) {
   if (ref.length > 120 || /\s{0}(senha|password|palavra-?passe)\s*[:=]/i.test(ref)) throw new Falha(422, 'A referência deve apontar para o gestor externo e nunca conter a senha.');
   if (p.valid && !dataOk(p.valid)) throw new Falha(422, 'Indique uma data de validade válida.');
   const linkNovo = p.url === undefined ? null : linkValido(p.url, plataforma);
-  const t = await db.prepare('SELECT id FROM utilizadores WHERE id = ? AND ativo = 1').bind(p.holder).first();
+  const t = await db.prepare('SELECT id FROM utilizadores WHERE id = ? AND ativo = 1').bind(typeof p.holder === 'string' ? p.holder : '').first();
   if (!t) throw new Falha(422, 'Titular inválido.');
   const agora = Date.now(); const atual = await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(p.id).first();
   // Sem url no pedido mantém o link guardado (clientes antigos não o apagam por omissão).

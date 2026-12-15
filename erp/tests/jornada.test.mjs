@@ -112,9 +112,11 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     assert.equal(await falha(enviar(s.pedidoOutro.id)), 404);
     const resultado = await (await enviar(s.pedido.id)).json();
     assert.equal(resultado.pedido.estado, 'recebido'); assert.equal(ficheiros.size, 1);
-    assert.equal(resultado.pedido.documentos[0].documento, resultado.documento.id);
-    assert.equal(resultado.pedido.documentos[0].origem, 'portal');
-    s.pedido = resultado.pedido;
+    // O portal só recebe id e estado (RD-QA-01 C2-2); a associação confere-se pela API da equipa.
+    const daEquipa = (await get('/api/arranque', 'cc1')).pedidos.find((p) => p.id === s.pedido.id);
+    assert.equal(daEquipa.documentos[0].documento, resultado.documento.id);
+    assert.equal(daEquipa.documentos[0].origem, 'portal');
+    s.pedido = daEquipa;
   });
 
   await t.test('13. contabilista valida o documento recebido', async () => {

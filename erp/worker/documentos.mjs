@@ -42,7 +42,7 @@ export const decodificarNome = (v) => { try { return decodeURIComponent(v || '')
 
 // Nome e conteúdo do ficheiro: devolve { nome, ext, formato, bytes }.
 export function validarFicheiro(nomeBruto, corpo) {
-  const nome = String(nomeBruto ?? '').replace(/[\\/\0]/g, '').trim();
+  const nome = String(nomeBruto ?? '').replace(/[\\/\x00-\x1f\x7f]/g, '').trim();
   if (!nome || nome.length > 160) throw new Falha(422, 'Nome de ficheiro inválido.');
   const ext = (nome.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase();
   const formato = FORMATOS[ext];
@@ -68,7 +68,7 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
   try {
     if (junto) await db.batch([inserir, ...junto(id)]); else await inserir.run();
   } catch (e) {
-    try { await armazenamento(env).delete(chave); } catch { console.error('Falha na limpeza de documento após erro na base de dados.', id); }
+    try { await armazenamento(env).delete(chave); } catch { console.error('Falha na limpeza de documento após erro na base de dados.', id, chave); }
     throw e;
   }
   return id;

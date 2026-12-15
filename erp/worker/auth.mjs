@@ -110,7 +110,14 @@ export async function sair(db, sessao, https) {
 }
 
 export async function mudarPalavra(db, pepper, sessao, { atual, nova }) {
-  if (!igual(await derivar(String(atual || ''), sessao.sal, pepper, sessao.iteracoes), sessao.hash)) throw new Falha(403, 'Palavra-passe atual incorreta.');
+  // Conta falhas como a reautenticação: sem isto, uma sessão roubada adivinhava a palavra sem limite (RD-QA-01 C1-1).
+  const agora = Date.now();
+  const u = await db.prepare('SELECT * FROM utilizadores WHERE id = ?').bind(sessao.id).first();
+  if (u.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
+  if (!igual(await derivar(String(atual || ''), u.sal, pepper, u.iteracoes), u.hash)) {
+    await falhaDeConta(db, u, agora, 'palavra.falhou');
+    throw new Falha(403, 'Palavra-passe atual incorreta.');
+  }
   validarPalavra(nova);
   const sal = aleatorio(16);
   await db.prepare('UPDATE utilizadores SET sal=?, hash=?, iteracoes=?, deve_mudar_pw=0 WHERE id=?')

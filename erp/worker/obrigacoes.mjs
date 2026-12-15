@@ -157,7 +157,9 @@ export async function alterar(db, sessao, pedidos) {
     const o = await db.prepare('SELECT o.*, c.cc, c.tc FROM obrigacoes o JOIN clientes c ON c.id = o.cliente WHERE o.id = ?').bind(idObr(p.y, p.m, p.c, p.o)).first();
     if (!o) throw new Falha(404, 'Obrigação indisponível.');
     const st = p.st;
-    if (!podeLer(sessao.perfil, sessao.id, o) || (sessao.perfil === 'TC' && ['su', 'ok', 'na'].includes(st))) throw new Falha(403, 'Sem permissão para esta obrigação ou operação.');
+    // Fora da carteira responde como inexistente, como o resto da API (RD-QA-01 C1-7).
+    if (!podeLer(sessao.perfil, sessao.id, o)) throw new Falha(404, 'Obrigação indisponível.');
+    if (sessao.perfil === 'TC' && ['su', 'ok', 'na'].includes(st)) throw new Falha(403, 'Sem permissão para esta obrigação ou operação.');
     if (p.ver !== o.ver) throw new Falha(409, 'A obrigação foi alterada. Reveja o estado e tente novamente.');
     const comentario = texto(p.comentario, 500), motivo = texto(p.motivo, 500), undo = p.anular === true;
     let anterior = null;
@@ -169,7 +171,8 @@ export async function alterar(db, sessao, pedidos) {
     const tipo = undo ? 'anulacao' : comentario ? 'comentario' : 'estado';
     if (!undo && (tipo === 'comentario' ? st !== o.estado : !destinos(o.estado, o.prev).includes(st))) throw new Falha(422, 'Esta alteração não é permitida no estado atual.');
     if (tipo === 'estado' && exigeMotivo(o.estado, st) && !motivo) throw new Falha(422, 'Indique o motivo da transição.');
-    if (tipo === 'estado' && st === 'su' && !evid) throw new Falha(422, 'Indique a referência do comprovativo.');
+    // Cada submissão pede a sua referência; a de um ciclo anterior não serve (RD-QA-01 A-1).
+    if (tipo === 'estado' && st === 'su' && !texto(p.evid, 200)) throw new Falha(422, 'Indique a referência do comprovativo.');
     const prev = undo ? anterior.prev_anterior : st === 'bl' ? (o.estado === 'bl' ? o.prev : o.estado) : null;
     const ver = o.ver + 1;
     // O evento só entra se a versão ainda for a lida: a subconsulta devolve NULL e viola o NOT NULL, o que desfaz o lote todo.

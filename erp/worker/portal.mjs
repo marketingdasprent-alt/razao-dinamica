@@ -30,12 +30,7 @@ async function entrar(db, pepper, { email, palavra }, https) {
   const hash = await derivar(String(palavra || ''), u?.sal || '00'.repeat(16), pepper, u?.iteracoes || ITERACOES);
   if (u?.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
   if (!u || !u.ativo || !igual(hash, u.hash)) {
-    if (u) {
-      const falhas = u.tentativas + 1;
-      await db.prepare('UPDATE portal_utilizadores SET tentativas = ?, bloqueado_ate = ? WHERE id = ?')
-        .bind(falhas >= MAX_FALHAS ? 0 : falhas, falhas >= MAX_FALHAS ? agora + BLOQUEIO_MS : null, u.id).run();
-      await auditar(db, u.id, falhas >= MAX_FALHAS ? 'portal.login.bloqueado' : 'portal.login.falhou', 'cliente', u.cliente);
-    }
+    if (u) await falhaPortal(db, u, agora, 'portal.login.falhou');
     throw new Falha(401, 'E-mail ou palavra-passe incorretos.');
   }
   const token = aleatorio(32);
@@ -47,8 +42,22 @@ async function entrar(db, pepper, { email, palavra }, https) {
   return { utilizador: publico(u, await cliente(db, u.cliente)), cookie: cookie(token, https, SESSAO_MS / 1000) };
 }
 
+async function falhaPortal(db, u, agora, acao) {
+  const falhas = u.tentativas + 1;
+  await db.prepare('UPDATE portal_utilizadores SET tentativas = ?, bloqueado_ate = ? WHERE id = ?')
+    .bind(falhas >= MAX_FALHAS ? 0 : falhas, falhas >= MAX_FALHAS ? agora + BLOQUEIO_MS : null, u.id).run();
+  await auditar(db, u.id, falhas >= MAX_FALHAS ? 'portal.login.bloqueado' : acao, 'cliente', u.cliente);
+}
+
 async function mudarPalavra(db, pepper, s, { atual, nova }) {
-  if (!igual(await derivar(String(atual || ''), s.sal, pepper, s.iteracoes), s.hash)) throw new Falha(403, 'Palavra-passe atual incorreta.');
+  // Mesma contagem de falhas da entrada (RD-QA-01 C1-1 e C2-3).
+  const agora = Date.now();
+  const u = await db.prepare('SELECT * FROM portal_utilizadores WHERE id = ?').bind(s.id).first();
+  if (u.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
+  if (!igual(await derivar(String(atual || ''), u.sal, pepper, u.iteracoes), u.hash)) {
+    await falhaPortal(db, u, agora, 'portal.palavra.falhou');
+    throw new Falha(403, 'Palavra-passe atual incorreta.');
+  }
   validarPalavra(nova);
   if (nova === atual) throw new Falha(400, 'A nova palavra-passe tem de ser diferente da atual.');
   const sal = aleatorio(16);
@@ -96,11 +105,11 @@ async function rotaEntregar(db, env, s, req) {
   if (!pedido) throw new Falha(404, 'Pedido indisponível.');
   if (!['aberto', 'recebido'].includes(pedido.estado)) throw new Falha(409, 'Este pedido já não aceita documentos.');
   let nome; try { nome = decodeURIComponent(req.headers.get('x-nome') || ''); } catch { nome = ''; }
-  nome = nome.replace(/[\\/\0]/g, '').trim();
+  nome = nome.replace(/[\\/\x00-\x1f\x7f]/g, '').trim();
   if (!nome || nome.length > 160) throw new Falha(422, 'Nome de ficheiro inválido.');
   const resultado = await receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
   await auditar(db, s.id, 'portal.documento.entregue', 'documento', resultado.documento, { cliente: s.cliente, pedido: pedido.id, autor_tecnico: pedido.criado_por });
-  return { documento: { id: resultado.documento, nome, em: Date.now() }, pedido: resultado.pedido };
+  return { documento: { id: resultado.documento, nome, em: Date.now() }, pedido: { id: resultado.pedido.id, estado: resultado.pedido.estado } };
 }
 
 // Rotas /api/portal/*: chamadas antes da sessão da equipa; o cookie da equipa não serve aqui.

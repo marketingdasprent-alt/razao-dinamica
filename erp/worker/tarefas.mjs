@@ -73,7 +73,8 @@ export async function operar(db, sessao, p) {
     if (typeof p.id !== 'string' || !ID.test(p.id)) throw new Falha(400, 'Identificador inválido.');
     const c = vis.get(p.client);
     if (!c) throw new Falha(404, 'Cliente indisponível.');
-    if (!titulo || titulo.length > 120 || !PRIORIDADES.includes(p.priority) || !(await responsavelOk(db, c, p.owner))) {
+    if (!titulo || titulo.length > 120) throw new Falha(400, 'O título tem de ter entre 1 e 120 caracteres.');
+    if (!PRIORIDADES.includes(p.priority) || !(await responsavelOk(db, c, p.owner))) {
       throw new Falha(400, 'Indique um título, um responsável da carteira e uma prioridade válidos.');
     }
     if (!prazoOk(p.due)) throw new Falha(400, 'Indique um prazo válido.');
@@ -101,7 +102,8 @@ export async function operar(db, sessao, p) {
     const prazo = p.due === undefined ? atual.prazo : p.due;
     const responsavel = p.owner === undefined ? atual.responsavel : p.owner;
     const prioridade = p.priority === undefined ? atual.prioridade : p.priority;
-    if (!titulo || titulo.length > 120 || !PRIORIDADES.includes(prioridade)) throw new Falha(400, 'Indique um título e uma prioridade válidos.');
+    if (!titulo || titulo.length > 120) throw new Falha(400, 'O título tem de ter entre 1 e 120 caracteres.');
+    if (!PRIORIDADES.includes(prioridade)) throw new Falha(400, 'Indique um título e uma prioridade válidos.');
     if (!prazoOk(prazo)) throw new Falha(400, 'Indique um prazo válido.');
     if (responsavel !== atual.responsavel && !(await responsavelOk(db, c, responsavel))) throw new Falha(400, 'O responsável tem de pertencer à equipa da carteira do cliente.');
     const obrigacao = p.obrigacao === undefined ? (atual.obrigacao || null) : await obrigacaoOk(db, atual.cliente, p.obrigacao);

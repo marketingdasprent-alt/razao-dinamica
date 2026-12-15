@@ -32,5 +32,8 @@ export async function corpo(req, limite = 65536) {
   if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new Falha(415, 'Formato inválido.');
   const texto = await req.text();
   if (texto.length > limite) throw new Falha(413, 'Pedido demasiado longo.');
-  try { return JSON.parse(texto); } catch { throw new Falha(400, 'Pedido inválido.'); }
+  let valor; try { valor = JSON.parse(texto); } catch { throw new Falha(400, 'Pedido inválido.'); }
+  // As rotas desestruturam o corpo: null ou valores soltos dariam 500 (RD-QA-01 C2-1).
+  if (!valor || typeof valor !== 'object') throw new Falha(400, 'Pedido inválido.');
+  return valor;
 }

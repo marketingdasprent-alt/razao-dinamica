@@ -65,3 +65,6 @@ Decisão do Luiz: a equipa real começa só com os cargos Administrador e Admini
 
 ## 2026-12-15: Matriz inicial do Administrativo confirmada
 Decisão do Luiz: as permissões iniciais do Administrativo ficam como implementadas (`INICIAIS.administrativo` em `worker/permissoes.mjs`, tabela em `docs/RD-CARGOS-01/RELATORIO.md`), incluindo revelar credenciais, validar regras fiscais, avença e contas do portal. Ajustes futuros fazem-se pelo painel, pelo Administrador.
+
+## 2026-12-15: Tela Cargos e permissões aprovada
+O Luiz conferiu a tela com o mockup aprovado e aprovou-a (homologação `3ecbcb1f`, commit `8bed2cb`). A aprovação cobre os cargos e permissões; a aprovação do RC1 (D5 do RD-QA-01) continua pendente.

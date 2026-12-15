@@ -75,5 +75,5 @@ Estados: Implementado (código no branch do agente), Em correção, Em testes (i
 | 8 | Portal do cliente | Validado em QA (RD-QA-01), aguarda PO | C2 integrado; ciclo de vida e isolamento validados no remoto; RC1 corrige C2-1 a C2-3 | Reativação de conta (fora do âmbito), C1-5 | Nenhum |
 
 Integração A, B, C1, C2 e D realizada na cópia local em 2026-12-14; os percursos completos continuam por validar. Atualização de 2026-12-15: RD-QA-01 concluído sobre a homologação; candidato RC1 `be5da15` (versão `0ab86794`). Evidências em [RD-QA-01/RELATORIO.md](RD-QA-01/RELATORIO.md).
-Transversal (2026-12-15): cargos e permissões editáveis (`38691fc`, homologação `6eafa503`), verificados no Worker a cada pedido; S23 com separador Cargos e permissões. Por validar pelo PO; decisões em `RD-CARGOS-01/RELATORIO.md`.
+Transversal (2026-12-15): cargos e permissões editáveis (`38691fc`, homologação `6eafa503`), verificados no Worker a cada pedido; S23 com separador Cargos e permissões. Tela aprovada pelo PO em 15/12 (homologação `3ecbcb1f`); matriz do Administrativo confirmada.
 Transversal: Agente D integrado (`aa06673`): OCULTOS_MVP, estado de erro com nova tentativa, Configurações só consulta, `tests/jornada.test.mjs`, `docs/MVP_QA.md`.

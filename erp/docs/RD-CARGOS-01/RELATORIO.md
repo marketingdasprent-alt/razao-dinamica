@@ -1,6 +1,6 @@
-Estado: Por validar
+Estado: Confirmado
 # RD-CARGOS-01: cargos e permissões editáveis
-Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, pronta para validação do PO; falta só conferir a disposição com o mockup (decisão 2). Não está aprovada.
+Cargos internos editáveis pelo Administrador, verificados no Worker a cada pedido. Homologação publicada, tela aprovada pelo Luiz em 15/12 após conferir o mockup; matriz do Administrativo confirmada.
 
 ## Resumo de 5 linhas
 - Os cargos substituem os perfis fixos: Administrador (sistema, imutável) e Administrativo, mais três cargos antigos que preservam o acesso das contas CC, TC e AU.
@@ -110,11 +110,11 @@ As listas do Administrativo e dos cargos antigos reproduzem o acesso que cada pe
 
 ## Decisões pendentes para o Luiz
 1. ~~Matriz inicial do Administrativo~~: **confirmada pelo Luiz em 15/12** (DECISIONS.md).
-2. **Conferência com o mockup aprovado:** não estava visível nesta sessão; a interface segue a descrição do pedido. Confirmar a disposição.
+2. ~~Conferência com o mockup aprovado~~: **feita pelo Luiz em 15/12; tela aprovada.** Nota original: não estava visível nesta sessão; a interface segue a descrição do pedido. Confirmar a disposição.
 3. **Auditor e Auditoria (antiga D2):** o Auditor antigo continua sem `auditoria.consultar`.
 4. **Administrativo e o ecrã de cargos:** a API deixa o Administrativo ver cargos, mas o menu só mostra o S23 a quem gere.
 
 ## Bloqueadores e riscos restantes
-- Decisão 2 acima (conferência visual com o mockup). Sem pontos de segurança ou migração por resolver.
+- Nenhum para os cargos. Decisões 3 e 4 são opcionais e não bloqueiam.
 - Módulo de leads (oculto no MVP) ainda decide pelo perfil antigo; volta a precisar de permissões se for reativado.
 - Validação fiscal por contabilista certificado continua por fazer (herdada do RC1).

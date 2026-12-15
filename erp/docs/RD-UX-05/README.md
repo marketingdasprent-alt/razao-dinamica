@@ -8,7 +8,7 @@ Resumo: painel em O meu trabalho para encontrar acessos por cliente ou serviço,
 | Pesquisa | Cliente ou serviço, sem distinguir acentos nem maiúsculas. Até 8 resultados; o resto abre no cofre. |
 | Linha | Cliente, serviço, URL, credencial mascarada e Mostrar credenciais. |
 | URL | Só https e sem utilizador ou senha embutidos. Abre noutro separador com `noopener noreferrer`. |
-| Revelar | Pede a palavra-passe se a opção da conta estiver ligada. Mostra 30 segundos; sair do ecrã ou pesquisar volta a ocultar. |
+| Revelar | Utilizador e senha lado a lado, sem aumentar a linha (valores longos quebram dentro do campo). Pede a palavra-passe se a opção da conta estiver ligada. Mostra 30 segundos; sair do ecrã ou pesquisar volta a ocultar. |
 | Estados | A procurar, sem resultados, erro com nova tentativa, sem permissão. |
 
 ## Opção "Exigir palavra-passe para consultar credenciais"
@@ -31,4 +31,5 @@ Auditoria: `cofre.pesquisado` (sem o termo, no máximo uma vez em 5 minutos por 
 ## Verificação
 - `npm run check`: 205/205 (9 novos em `tests/cofre-busca.test.mjs`), typecheck e build.
 - Homologação `ef5fad6a-28ce-46df-99b0-58f5d1a52ca8` (tag `ux05-a7eb5d5`): busca 24/24, RC1 33/33, cargos 32/32, D3/D4 12/12.
+- Ajustes pedidos depois: sem avisos no dashboard e credenciais lado a lado. Versão atual `e7d83220` (tag `ux05c-e6cc993`): check 205/205, busca 24/24, RC1 33/33.
 - Interface percorrida em ensaio local com dados fictícios, a 1280 e 375 px. Capturas em `screenshots/` (os valores visíveis são fictícios). Na homologação a verificação foi pela API; a interface não foi percorrida com sessão iniciada.

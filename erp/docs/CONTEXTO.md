@@ -1,12 +1,12 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `1a9822f` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `e6cc993` (docs no commit seguinte)
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 como um todo ainda aguarda aprovação (D5); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
-- RD-UX-05 (`a7eb5d5`): busca rápida de credenciais em O meu trabalho (`bcPainel` em `backoffice/app.js`, `procurar` em `worker/cofre.mjs`) e opção por conta `exigir_palavra_cofre` (migração 0020, ligada por omissão). Homologação atual `8f30ad2b` (tag `ux05b-1a9822f`, sem a faixa de avisos no dashboard, a pedido do Luiz; os avisos continuam na lista completa e no Painel), check 205/205, remotos 24/24, 33/33, 32/32 e 12/12. Detalhe em `docs/RD-UX-05/README.md`.
+- RD-UX-05 (`a7eb5d5`): busca rápida de credenciais em O meu trabalho (`bcPainel` em `backoffice/app.js`, `procurar` em `worker/cofre.mjs`) e opção por conta `exigir_palavra_cofre` (migração 0020, ligada por omissão). Homologação atual `e7d83220` (tag `ux05c-e6cc993`, utilizador e senha lado a lado, sem a faixa de avisos no dashboard, a pedido do Luiz; os avisos continuam na lista completa e no Painel), check 205/205, remotos 24/24, 33/33, 32/32 e 12/12. Detalhe em `docs/RD-UX-05/README.md`.
 - RD-UX-04 (`bfe1069`, `c4c2fd5`): O meu trabalho é um dashboard de operação no modelo do Painel, com a fila completa em `?f=`; cronómetro global na barra do topo com painel flutuante (`cronoMontar`, `cronoSincronizar`, `aLadoTrabalho` em `backoffice/app.js`). Homologação anterior `316a6560` (tag `ux04b-c4c2fd5`), check 196/196, regressão remota 33/33. Detalhe em `docs/RD-UX-04/README.md`.
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
 - Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.

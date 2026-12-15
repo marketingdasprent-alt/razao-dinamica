@@ -89,3 +89,6 @@ Decisões do Luiz: código do mapa "EA" em vez de "AT"; no portal, documentos em
 
 ## 2026-12-15: horas por cliente e tarefa, regras de teste e RGPD
 Decisões do Luiz: (1) resumo mensal de horas por cliente e por tarefa, com CSV; (2) tarefas concluídas aceitam tempo; (3) as 15 regras fiscais com fonte ficam validadas só como teste na homologação, com a validação real a seguir, antes de produção; (4) minutas do RGPD aprovadas, com campos do gabinete por preencher; (5) RC1 ainda não aprovado. O tempo por obrigação continua a passar por uma tarefa ligada a ela.
+
+## 2026-12-15: cronómetro em janela flutuante
+Pedido do Luiz: o relógio da barra do topo abre uma janela própria, por cima dos outros programas. Usa Document Picture-in-Picture, sem dependências nem instalação. Consequências: só Chrome e Edge no computador; os navegadores não dão botão de minimizar a esta janela, por isso há "Reduzir"; sem suporte, abre o painel arrastável na página.

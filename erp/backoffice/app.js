@@ -1540,7 +1540,11 @@
     if (cvUtilRecusado) { alvos.forEach((el) => { el.innerHTML = '<button type="button" class="btn btn-sm" data-cv-confirmar>Confirmar palavra-passe</button>'; }); return; }
     if (!cvUtil || Date.now() - cvUtilEm > 300000) {
       cvUtilPedido = cvUtilPedido || pedirC1('cofre/utilizadores').then((r) => { cvUtil = r.utilizadores || {}; cvUtilEm = Date.now(); }).finally(() => { cvUtilPedido = null; });
-      try { await cvUtilPedido; } catch { alvos.forEach((el) => { el.textContent = 'indisponível'; }); return; }
+      try { await cvUtilPedido; } catch {
+        // Cancelar a confirmação também cai aqui: mostra o botão para confirmar de novo e dá-lhe o foco (RD-QA-01 D-4).
+        if (cvUtilRecusado) { await preencherCofre(); setTimeout(() => $('[data-cv-confirmar]')?.focus(), 0); return; }
+        alvos.forEach((el) => { el.textContent = 'indisponível'; }); return;
+      }
     }
     document.querySelectorAll('[data-cv-u]').forEach((el) => { const u = cvUtil[el.dataset.cvU]; el.textContent = u || '(sem utilizador)'; el.classList.toggle('muted', !u); });
   }

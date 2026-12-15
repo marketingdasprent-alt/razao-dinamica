@@ -1940,3 +1940,4 @@ a.tab { text-decoration: none; display: inline-flex; align-items: center; }
 .tabs { overflow-y: hidden; }
 .fc-card-head h2 { overflow-wrap: break-word; }
 .crumbs a, .crumbs span, .crumbs kbd, .topbar kbd { white-space: nowrap; }
+.fc-tk li { flex-wrap: wrap; row-gap: 4px; } /* D-16: estado e data quebram linha em vez de sair do cartão */

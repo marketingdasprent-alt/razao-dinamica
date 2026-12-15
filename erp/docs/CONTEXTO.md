@@ -1,25 +1,26 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `4b46649` (docs no commit seguinte)
+Atualizado: 2026-12-15 · branch `mvp/integracao` · último commit de código `c7c2a75` (docs no commit seguinte)
 
 ## Objetivo atual
-Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 como um todo ainda aguarda aprovação (D5). Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
+Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 como um todo ainda aguarda aprovação (D5); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
 ## Feito nesta frente
 - Cargos (`38691fc`): `migrations/0017_cargos.sql`, `worker/permissoes.mjs` (catálogo, cargos iniciais, `podeLer` por âmbito), `worker/cargos.mjs` (criar, editar com versão, eliminar sem contas, atribuir). Todas as rotas verificam a permissão lida do cargo a cada pedido.
 - Administrador de sistema imutável; gerir contas e cargos só por ele; ninguém muda o próprio cargo; nunca zero Administradores ativos. Mudar o cargo termina as sessões da conta.
 - Divergência do AD corrigida: AD é Administrador em obrigações, tarefas e carteira.
 - S23 com separadores Utilizadores e Cargos e permissões (`backoffice/app.js`, fim do ficheiro); menu e atalhos seguem as permissões (`backoffice/perfis.js`: `papelDoCargo`, `REQUER_PERM`).
-- `npm run check`: 194/194, typecheck e build ok. Homologação `d7a532f6` (tag `cargos-4b46649`); regressão remota 33/33; teste remoto de cargos `.local/qa/cargos/remoto-cargos.mjs` 32/32.
+- `npm run check`: 196/196, typecheck e build ok. Homologação `087d61cd` (tag `d3d4-c7c2a75`, inclui cargos e 0018/0019); regressão remota 33/33; cargos `.local/qa/cargos/remoto-cargos.mjs` 32/32; D3/D4 `.local/qa/d3d4/remoto-d3d4.mjs` 12/12.
 - Equipa real (decisão de 15/12): só Administrador e Administrativo; cargos antigos não se atribuem (422); contas da preview preservadas, preview não reativada; ao autorizar pessoas reais, confirmar identidade e atribuir um dos dois cargos.
 - Relatório, matriz resultante e capturas: `docs/RD-CARGOS-01/RELATORIO.md`. RC1 anterior: `docs/RD-QA-01/RELATORIO.md`.
 
 ## Em aberto / próximo passo
-1. Decisões D3 a D5 do RD-QA-01 (rotas por URL, pedido validado sem documentos, aprovação do RC1); D1 e D2 resolvidas.
+1. D5 do RD-QA-01: aprovação do RC1 pelo PO. D1 a D4 resolvidas.
 2. P3 abertos do RD-QA-01: A-7a, C1-5, C2-4, D-7 a D-14.
 3. Validação fiscal das regras por contabilista certificado: não feita; obrigatória antes de dados reais.
 
 ## Decisões recentes
+- 2026-12-15: D3 (ecrã fora do menu do cargo não abre por URL) e D4 ("Concluir sem anexo" auditado; validar exige documentos), `c7c2a75`, homologação `087d61cd` (DECISIONS.md, `docs/RD-QA-01/RELATORIO.md`).
 - 2026-12-15: Auditor (antigo) consulta a Auditoria (migração 0018); S23 continua só para quem gere (DECISIONS.md).
 - 2026-12-15: tela Cargos e permissões aprovada após conferência com o mockup (DECISIONS.md).
 - 2026-12-15: matriz inicial do Administrativo confirmada (DECISIONS.md).
@@ -31,7 +32,7 @@ Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homolog
 - Conta sem cargo não tem permissões (falha fechada). Sessões montadas à mão em testes precisam de `acessoDe` (ver `tests/obrigacoes-regras.test.mjs`).
 - `POST /api/utilizadores` exige `cargo`; o perfil antigo só é aceite por `criarUtilizador` (sementes e testes).
 - Leads (oculto) ainda decide pelo perfil antigo.
-- Marcadores Time Travel da D1 de homologação: antes da 0018 `0000001c-00000000-00005142-6552e8cd6dc2022f118ed2feca9dc463`; antes da 0017: `0000001a-00000000-00005142-61fe7084c4af7db694e6b63dc38257f2`.
+- Marcadores Time Travel da D1 de homologação: antes da 0019 `0000001d-00000000-00005142-6a4d6068d8035a2ace9bce6877d53f6e`; antes da 0018 `0000001c-00000000-00005142-6552e8cd6dc2022f118ed2feca9dc463`; antes da 0017: `0000001a-00000000-00005142-61fe7084c4af7db694e6b63dc38257f2`.
 - Não reaplicar a semente na D1 de homologação. Credenciais fictícias em `.local/remoto/homolog-contas.txt` (fora do git). O teste remoto de cargos deixou duas tarefas "QA cargos: ..." no primeiro cliente.
 - Fins de linha mistos (`app.js`, `styles.css`, vários `worker/*.mjs`): editar sem converter (o `sed -i` do Git Bash converte).
 - O Cloudflare devolve 403 (1010) ao User-Agent padrão do Python; os scripts de QA usam UA próprio.

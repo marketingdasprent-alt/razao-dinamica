@@ -71,3 +71,6 @@ O Luiz conferiu a tela com o mockup aprovado e aprovou-a (homologação `3ecbcb1
 
 ## 2026-12-15: Auditor consulta o registo de ações; S23 fica só para quem gere
 Decisões do Luiz sobre as opções 3 e 4 do RD-CARGOS-01: (3) sim, o cargo Auditor (antigo) passa a consultar o registo de ações, pela migração `0018_auditor_auditoria.sql`, auditada como `cargo.permissoes_alteradas` (`4b46649`); (4) não, o Administrativo continua sem o ecrã Cargos e permissões no menu. Resolve a D2 do RD-QA-01.
+
+## 2026-12-15: D3 rotas por URL e D4 pedido concluído sem anexo
+Decisões do PO sobre o RD-QA-01. D3: em modo real, um ecrã fora do menu do cargo não abre por URL (mostra "Sem permissão" com volta ao início); a autorização continua no Worker em cada operação. D4: validar um pedido exige documentos ligados; sem documentos, só pela ação explícita "Concluir sem anexo", que deixa o pedido como "Concluído sem anexo" (estado `validado` com `sem_anexo = 1`, migração 0019), aceita uma nota opcional e fica na auditoria como `pedido.concluido_sem_anexo`. Reabrir limpa a marca. Commit `c7c2a75`, homologação `087d61cd`.

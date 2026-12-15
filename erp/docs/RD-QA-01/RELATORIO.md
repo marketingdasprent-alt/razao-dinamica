@@ -84,7 +84,7 @@ Sev.: P0 bloqueia, P1 grave, P2 relevante, P3 menor. "Corrigido" = alterado em `
 | D-16 | P3 | Linha de pedido na ficha sai do cartão (1 px de rolagem) | Corrigido em `3234801` | reverificação D |
 | A-5 | P3 | Mensagens a um Administrador "só de leitura" | Depende de D1 | |
 | A-7a | P3 | Finalizar cronómetro em paralelo duplica o evento de auditoria (horas não duplicam) | Aberto | |
-| B-3 | P3 | Pedido validado sem documentos | Decisão de negócio (D4) | |
+| B-3 | P3 | Pedido validado sem documentos | Decisão de negócio (D4) | Corrigido em `c7c2a75`: validar exige documentos; sem eles, ação "Concluir sem anexo" auditada |
 | B-4 | P3 | Pedido "recebido" sai das pendências do painel | Mantido: coincide com o passo 14 da checklist | |
 | B-5 | P3 | Indicador "Documentos válidos" sempre 0 | Falta de funcionalidade, registado | |
 | C1-5 | P3 | Portal sem expiração por inatividade nem limite por IP | Aberto, comportamento novo | |
@@ -92,7 +92,7 @@ Sev.: P0 bloqueia, P1 grave, P2 relevante, P3 menor. "Corrigido" = alterado em `
 | C2-4 | P3 | Auditoria mostra id cru do utilizador do portal | Aberto | |
 | D-7 | P3 | Erros de formulário sem `aria-invalid` nem foco no campo | Aberto | |
 | D-8, D-10 a D-14 | P3 | Aba ativa fora de vista, Permissões largas, título de rota inexistente, filtro persistido, período no resumo do portal, botão de ficheiro sem estilo | Abertos | capturas D |
-| D-9 | P3 | Painel e Fecho mensal abrem por URL fora do menu | Decisão (D3) | |
+| D-9 | P3 | Painel e Fecho mensal abrem por URL fora do menu | Decisão (D3) | Corrigido em `c7c2a75`: ecrã fora do menu do cargo mostra "Sem permissão" |
 | Falta | n/a | Reativar conta do portal; e-mail desativado fica preso; cliente não descarrega os seus documentos | Fora do âmbito congelado, registado | C2 |
 
 ## Exclusão no Supabase Storage
@@ -113,9 +113,17 @@ Todos com prefixo `[QA-A]`, `[QA-B]`, `[QA-C1]`, `[QA-C2]`: 6 tarefas concluída
 - Portal com `portal1`: exige troca de palavra no primeiro acesso; não foi trocada para preservar a conta.
 - Revelar e copiar senha no cofre pela interface; tema claro; perfis além do SG a 375 px.
 
+## D3 e D4: implementação e resultados (15/12/2026)
+- **D3:** `backoffice/perfis.js` (`noMenu`): em modo real, `permitido` exige que o ecrã esteja no menu do papel do cargo, além das permissões. O ecrã negado oferece "Voltar ao início" (antes apontava para Permissões, também vedada). Protótipo sem alteração.
+- **D4:** migração `0019_pedido_sem_anexo.sql`; `worker/pedidos.mjs` (ação `sem_anexo`, validar exige documentos, `UPDATE` com `NOT EXISTS` contra corrida com um documento ligado entretanto); estado "Concluído sem anexo" na equipa (lista, filtro, detalhe) e no portal (`worker/portal.mjs`).
+- Testes locais: `npm run check` 196/196, typecheck e build ok. Novos: `D3: em modo real, ecrã fora do menu...` (`tests/perfis-ui.test.mjs`) e `D4: concluir sem anexo...` (`tests/pedidos.test.mjs`). O teste de corrida do upload passou a fechar o pedido por cancelamento, porque validar sem documentos deixou de ser possível.
+- Homologação: migração 0019 aplicada só em `rd-erp-homolog` (marcador antes: `0000001d-00000000-00005142-6a4d6068d8035a2ace9bce6877d53f6e`); versão `087d61cd` (tag `d3d4-c7c2a75`); assets servidos iguais ao commit.
+- Remoto: regressão do RC1 33/33; cargos 32/32; `.local/qa/d3d4/remoto-d3d4.mjs` 12/12 (Worker recusa Auditoria ao Administrativo e cargos ao Auditor; validar sem documentos 422; Auditor 403; versão antiga 409; concluir sem anexo 200 e auditado; reabrir limpa a marca). O pedido sintético "QA D4: pedido sem anexo" ficou cancelado na homologação.
+- Visual no ensaio local (dados `@ensaio.test`), capturas `screenshots/d3d4-*`: Painel por URL negado ao Administrativo a 1280 e 375 px; detalhe do pedido sem documentos com "Concluir sem anexo" e sem "Validar documentos" a 1280 e 375 px; filtro "Concluído sem anexo"; registo na Auditoria. Defeito encontrado e corrigido no ensaio: o filtro de estado não encontrava os pedidos concluídos sem anexo.
+
 ## Decisões pendentes para o Luiz
-1. **D1** O AD deve alterar obrigações, validar regras e gerir tarefas como o SG (C1-2, A-5)? Hoje recebe 403.
-2. **D2** O AU deve ler a Auditoria (C1-6)? O gate diz que não.
-3. **D3** Painel (s03) e Fecho mensal (s14) devem abrir por URL para perfis sem esse item no menu (D-9)?
-4. **D4** Um pedido pode ser validado sem documentos (B-3)?
+1. ~~D1~~ Resolvida em 15/12 pelos cargos (RD-CARGOS-01): AD é Administrador.
+2. ~~D2~~ Resolvida em 15/12: o Auditor consulta a Auditoria (migração 0018).
+3. ~~D3~~ Resolvida em 15/12: ecrãs fora do menu do cargo não abrem por URL; Worker mantém a autorização.
+4. ~~D4~~ Resolvida em 15/12: "Concluir sem anexo" explícito e auditado; validar continua a exigir documentos.
 5. **D5** Aprovar ou recusar o RC1.

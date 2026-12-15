@@ -3713,7 +3713,7 @@
       try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
       escolherCargoC1('Mudar cargo de ' + nome, 'As sessões abertas de ' + nome + ' terminam para o novo acesso valer já.', b.dataset.cargo, 'Mudar cargo', async (cargo) => {
         const r = await pedir('utilizadores/cargo', { id, cargo }); closeLayer(); feito('Cargo alterado. ' + sessoesC1(r.sessoesTerminadas));
-      });
+      }, true);
     }
     if (acao === 'desativar') confirmModal('Desativar ' + nome, 'A conta deixa de entrar e as sessões abertas terminam já. Pode reativá-la depois.', 'Desativar ' + nome, () => pedir('utilizadores/desativar', { id }).then(() => feito('Utilizador desativado.'), falhou), true);
     if (acao === 'reativar') pedir('utilizadores/reativar', { id }).then(() => feito('Utilizador reativado.'), falhou);

@@ -33,6 +33,8 @@ export async function criar(db, pepper, sessao, b) {
   const gerada = b?.palavra ? null : palavraTemporaria();
   // Contas novas recebem sempre um cargo; o perfil antigo deixa de ser aceite pela API.
   if (typeof b?.cargo !== 'string') throw new Falha(422, 'Escolha um cargo válido.');
+  const g = await db.prepare('SELECT legado FROM cargos WHERE id = ?').bind(b.cargo).first();
+  if (g?.legado) throw new Falha(422, 'Os cargos antigos não podem ser atribuídos a contas novas.');
   const id = await criarUtilizador(db, pepper, { email: b?.email, nome: b?.nome, cargo: b.cargo, palavra: gerada || b.palavra, deveMudar: true });
   await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { cargo: b.cargo });
   return gerada ? { id, palavra: gerada } : { id };

@@ -122,6 +122,14 @@ test('validação: permissões exclusivas, desconhecidas, dependências, sistema
   assert.equal((await post(env, ck.sg, '/api/cargos/eliminar', { id: c.id })).status, 200);
 });
 
+test('cargos antigos não se atribuem a contas novas nem a outras contas (decisão de 15/12)', async () => {
+  const { env, ck, ids } = await ambiente();
+  assert.equal(await falha(post(env, ck.sg, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Novo', cargo: 'legado-cc' })), 422);
+  assert.equal(await falha(post(env, ck.sg, '/api/utilizadores/cargo', { id: ids.af, cargo: 'legado-tc' })), 422);
+  assert.equal((await post(env, ck.sg, '/api/utilizadores/cargo', { id: ids.cc1, cargo: 'legado-cc' })).status, 200); // já o tem: nada muda
+  for (const cargo of ['administrador', 'administrativo']) assert.equal((await post(env, ck.sg, '/api/utilizadores', { email: cargo + '@novo.pt', nome: 'N', cargo })).status, 201);
+});
+
 test('o gabinete nunca fica sem Administrador ativo; mudar o cargo termina as sessões da conta e fica auditado', async () => {
   const { env, ck, ids } = await ambiente();
   assert.equal(await falha(post(env, ck.sg, '/api/utilizadores/cargo', { id: ids.sg, cargo: 'administrativo' })), 422);

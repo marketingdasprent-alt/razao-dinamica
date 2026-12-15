@@ -82,6 +82,8 @@ export async function atribuir(db, sessao, b) {
   if (u.id === sessao.id) throw new Falha(422, 'Não pode mudar o seu próprio cargo. Peça a outro Administrador.');
   const novo = await cargo(db, b?.cargo);
   if (novo.id === u.cargo) return { ok: true, sessoesTerminadas: 0 };
+  // Decisão de 15/12: cargos antigos só ficam com as contas que já os tinham; ninguém é movido para eles.
+  if (novo.legado) throw new Falha(422, 'Os cargos antigos não podem ser atribuídos. Escolha outro cargo.');
   const atual = u.cargo ? await db.prepare('SELECT * FROM cargos WHERE id = ?').bind(u.cargo).first() : null;
   if (atual?.sistema && !novo.sistema && u.ativo && !(await restaAdministrador(db, u.id))) throw new Falha(409, 'O gabinete ficaria sem Administrador ativo.');
   await db.prepare('UPDATE utilizadores SET cargo = ?, perfil = ? WHERE id = ?').bind(novo.id, PERFIL_DO_CARGO(novo), u.id).run();

@@ -2176,13 +2176,13 @@ form [role="alert"]:not(.alert), form .err { color: var(--danger); font-size: va
   .content .grid > .field { margin-bottom: 0; }
 
   /* Ecrãs com altura fixa: cabeçalho e filtros parados, lista com rolagem própria */
-  .content:is([data-ecra="s03-dashboard"], [data-ecra="meu-trabalho"], [data-ecra="s04-clientes"], [data-ecra="s07-cofre-acessos"], [data-ecra="s08-mapa-mensal"], [data-ecra="s11-tarefas-lista"], [data-ecra="s12-tarefas-kanban"], [data-ecra="s17-documentos"], [data-ecra="s18-pedidos-documentos"], [data-ecra="s19-registo-horas"], [data-ecra="s23-permissoes"], [data-ecra="s25-auditoria"]) {
+  .content:is([data-ecra="s03-dashboard"], [data-ecra="meu-trabalho"], [data-ecra="s04-clientes"], [data-ecra="s07-cofre-acessos"], [data-ecra="s08-mapa-mensal"], [data-ecra="s11-tarefas-lista"], [data-ecra="s12-tarefas-kanban"], [data-ecra="s17-documentos"], [data-ecra="s18-pedidos-documentos"], [data-ecra="s19-registo-horas"], [data-ecra="s23-permissoes"], [data-ecra="s25-auditoria"], [data-ecra="regras-fiscais"]) {
     height: var(--altura-ecra); min-height: 480px; display: flex; flex-direction: column;
   }
   .content > *, .cl-page > *, .dash > * { flex: none; }
-  .content .table-wrap, .content .table-scroll, .k-col, .cv-grupos, .cl-card { scrollbar-width: thin; overscroll-behavior: contain; }
+  .content .table-wrap, .content .table-scroll, .k-col, .cv-grupos, .rf-grupos, .cl-card { scrollbar-width: thin; overscroll-behavior: contain; }
   .content[data-ecra="s11-tarefas-lista"] > .table-wrap, .content[data-ecra="s18-pedidos-documentos"] > .table-wrap,
-  .content[data-ecra="s07-cofre-acessos"] > .cv-grupos { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  .content[data-ecra="s07-cofre-acessos"] > .cv-grupos, .content[data-ecra="regras-fiscais"] > .rf-grupos { flex: 0 1 auto; min-height: 0; overflow: auto; }
 
   /* Auditoria e Permissões */
   [data-auditoria-lista], .content[data-ecra="s23-permissoes"] > :last-child, [data-c1-utilizadores] { flex: 0 1 auto !important; min-height: 0; display: flex; flex-direction: column; }
@@ -2429,7 +2429,8 @@ ul + .pg-auto, ol + .pg-auto { padding-top: 4px; }
 
 /* Regras fiscais */
 .alert.mb-2 { margin-bottom: var(--s-3); }
-.rf-grupo { margin-top: var(--s-3); padding: 0; overflow: hidden; }
+.rf-grupo { padding: 0; overflow: hidden; } .rf-grupo:not([data-fora]) ~ .rf-grupo { margin-top: var(--s-3); }
+@media (min-width: 1180px) { .content > .rf-grupos .rf-cab { padding: 8px 18px; } .content > .rf-grupos .rf-row { padding-block: 8px; } }
 .rf-cab { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; padding: 14px 18px; }
 .rf-cab h2 { margin: 0; font-size: 18px; } .rf-cab p { margin: 2px 0 0; }
 .rf-lista, .rf-conf { list-style: none; margin: 0; padding: 0; }

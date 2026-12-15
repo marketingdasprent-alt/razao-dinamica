@@ -1305,10 +1305,10 @@
     return page(titulo, 'Prazos que o ERP usa para criar a agenda. Confirme cada um uma vez, com o contabilista certificado.', '',
       (porValidar.length ? '' : `<div class="alert a-success mb-2">${ic('i-check')}<p>Todas as regras em uso estão validadas.</p></div>`) +
       `<div class="alert a-info mb-2">${ic('i-info')}<p>Fins de semana e feriados nacionais são ajustados automaticamente para o dia útil seguinte. Se um prazo estiver errado, não o valide: peça a correção da regra.</p></div>` +
-      grupo('Por validar', pode ? 'Já criam prazos na agenda. Selecione as que o contabilista confirmou.' : 'Já criam prazos na agenda. Só o administrador e o administrativo validam.', porValidar,
+      '<div class="rf-grupos">' + grupo('Por validar', pode ? 'Já criam prazos na agenda. Selecione as que o contabilista confirmou.' : 'Já criam prazos na agenda. Para as validar, o seu cargo precisa dessa permissão.', porValidar,
         pode ? btn('Validar selecionadas', { cls: 'btn-primary', icon: 'i-check', action: 'regras-validar', attrs: 'disabled' }) : '') +
       grupo('Sem data confirmada', 'Não criam prazos na agenda. Controle estas obrigações fora do ERP.', semData) +
-      grupo('Validadas', 'Só voltam a pedir confirmação se a regra mudar.', validadas));
+      grupo('Validadas', 'Só voltam a pedir confirmação se a regra mudar.', validadas) + '</div>');
   };
   const regrasMarcadas = () => $$('[data-regra]:checked').map((c) => c.dataset.regra);
   document.addEventListener('change', (e) => {
@@ -3387,7 +3387,7 @@
   const aDefinirCrono = (c) => { aCrono.estado = c || null; aCrono.recebido = Date.now(); };
   async function aCarregarCrono() { try { aDefinirCrono((await pedir('cronometro')).cronometro); } catch { aDefinirCrono(null); } }
   // As listas rolam dentro do ecrã: guarda a posição de cada uma e devolve a função que a repõe.
-  const LISTAS_FIXAS = '#conteudo .table-wrap, #conteudo .table-scroll, #conteudo .k-col, #conteudo .cv-grupos, #conteudo .cl-card, #conteudo .fc-body, #conteudo > .g-main-side, #conteudo .agenda';
+  const LISTAS_FIXAS = '#conteudo .table-wrap, #conteudo .table-scroll, #conteudo .k-col, #conteudo .cv-grupos, #conteudo .rf-grupos, #conteudo .cl-card, #conteudo .fc-body, #conteudo > .g-main-side, #conteudo .agenda';
   function posicoesListas() {
     const tops = $$(LISTAS_FIXAS).map((el) => el.scrollTop);
     return () => $$(LISTAS_FIXAS).forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
@@ -3397,7 +3397,7 @@
   const ECRA_FIXO = window.matchMedia('(min-width: 1180px)');
   const PG_LISTAS = [
     ['#conteudo .table-wrap, #conteudo .cl-card, #conteudo .fc-tw, #conteudo .bc .table-scroll, #conteudo .dash-bot .table-scroll, #conteudo .cv-registo[open]', 'tbody > tr'],
-    ['#conteudo .k-col', '.k-card'], ['#conteudo .cv-grupos', '.cv-grupo'],
+    ['#conteudo .k-col', '.k-card'], ['#conteudo .cv-grupos', '.cv-grupo'], ['#conteudo .rf-grupos', '.rf-grupo'],
     ['#conteudo .fc-body :is(ul.fc-tk, ul.fc-ob, ul.fc-al, ul.cv-lista, ul.bk-lista, ol.timeline)', ':scope > li'],
     ['#conteudo > .g-main-side .timeline, #conteudo .mt-lado .timeline', ':scope > li'],
   ];
@@ -3420,17 +3420,18 @@
   function pgAplicar(box, sel, chave) {
     const antes = box._pg; pgLimpar(box);
     const sair = () => { antes?.nav.remove(); delete box._pg; };
-    const cofre = box.matches('.cv-grupos');
-    const todos = cofre ? $$('.cv-grupo', box).flatMap((g) => g.open ? $$('.cv-row', g) : [g]) : $$(sel, box);
+    // Listas com grupos (cofre e regras fiscais): pagina-se por linha, com o cabeçalho do grupo à vista.
+    const grupos = box.matches('.cv-grupos, .rf-grupos'), LINHA = '.cv-row, .rf-row';
+    const todos = grupos ? $$(sel, box).flatMap((g) => g.open === false ? [g] : $$(LINHA, g)) : $$(sel, box);
     const itens = todos.filter((el) => !el.hidden && el.offsetHeight);
     if (!ECRA_FIXO.matches || itens.length < 2) return sair();
     if (antes) antes.nav.hidden = true;
     if (box.scrollHeight - box.clientHeight <= 1) return sair();
     const nav = antes?.nav?.isConnected ? antes.nav : pgNav(box); nav.hidden = false; box.scrollTop = 0;
     const r = itens.map((el) => {
-      const b = el.getBoundingClientRect(), g = cofre && el.closest('.cv-grupo');
+      const b = el.getBoundingClientRect(), g = grupos && el.closest(sel);
       if (!g || g === el) return { t: b.top, b: b.bottom };
-      const gb = g.getBoundingClientRect(), irm = $$('.cv-row', g);
+      const gb = g.getBoundingClientRect(), irm = $$(LINHA, g);
       return { t: el === irm[0] ? gb.top : b.top - (irm[0].getBoundingClientRect().top - gb.top), b: b.bottom + gb.bottom - irm[irm.length - 1].getBoundingClientRect().bottom };
     });
     const util = box.clientHeight - (box.scrollHeight - (r[r.length - 1].b - r[0].t));
@@ -3445,7 +3446,7 @@
     const alt = box.getBoundingClientRect().height;
     const p = Math.min(pgPagina.get(chave) || 0, ini.length - 1), de = ini[p], ate = ini[p + 1] ?? itens.length;
     itens.forEach((el, i) => { if (i < de || i >= ate) el.setAttribute('data-fora', ''); else el.removeAttribute('data-fora'); });
-    if (cofre) $$('.cv-grupo[open]', box).forEach((g) => { if ($$('.cv-row', g).every((x) => x.hasAttribute('data-fora'))) g.setAttribute('data-fora', ''); });
+    if (grupos) $$(sel, box).filter((g) => g.open !== false).forEach((g) => { if ($$(LINHA, g).every((x) => x.hasAttribute('data-fora'))) g.setAttribute('data-fora', ''); });
     itens.forEach((el, i) => { if (el.tagName === 'TR' || box.matches('.cl-card')) el.classList.toggle('pg-fim', i >= ate - 3 && i - de >= 3); });
     box.style.minHeight = alt + 'px';
     nav.firstChild.textContent = `${de + 1} a ${ate} de ${itens.length}`;

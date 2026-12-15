@@ -123,7 +123,7 @@
   // Meses de referência com prazos no mês de hoje: do próprio mês (IRC, IES) até três antes (IVA de junho vence em setembro).
   const periodosComPrazos = (hoje) => [3, 2, 1, 0].map((n) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - n, 1); return [d.getFullYear(), d.getMonth()]; });
 
-  // Igual a VALIDADORES em worker/obrigacoes.mjs; os outros perfis só consultam.
+  // Mesma permissão que worker/obrigacoes.mjs exige; sem ela só se consulta.
   const validaRegras = (perm) => !!perm?.has('obrigacoes.regras');
   // Prazo de uma regra por extenso. meses: mês fixo (0-11) das obrigações anuais.
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

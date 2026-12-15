@@ -190,3 +190,86 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     assert.equal(n, 6, 'histórico só de inserção com as seis transições');
   });
 });
+
+test('jornada integrada: cronómetro, pedido, comunicação, portal, validação e horas', async (t) => {
+  const { env, ids, ck, mk } = await ambiente();
+  const mem = new Map();
+  env.DOCS = { put: async (k, v) => { mem.set(k, v); }, get: async (k) => (mem.has(k) ? { body: mem.get(k) } : null), delete: async (k) => { mem.delete(k); } };
+  const chamar = (m, c, b, cookie) => tratar(pedido(m, c, b, cookie), env);
+  const get = async (c, k) => (await chamar('GET', c, null, ck[k])).json();
+  const post = async (c, b, k) => (await chamar('POST', c, b, ck[k])).json();
+  const A = await mk({ name: 'Alfa Sintética, Lda' });
+  const B = await mk({ name: 'Beta Sintética, Lda', nif: '502000007', cc: ids.cc2, tc: ids.tc2 });
+  const { tarefa } = await post('/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: A.id, title: 'Recolher extratos', owner: ids.tc1, due: prazoTarefa, priority: 'Alta' }, 'af');
+  const abertos = async (k) => (await get('/api/arranque', k)).pedidos.filter((p) => p.estado === 'aberto');
+  const s = {};
+
+  await t.test('6. cronómetro fica ativo no servidor e ligado à tarefa', async () => {
+    const { cronometro } = await post('/api/cronometro', { acao: 'iniciar', task: tarefa.id, activity: 'IVA' }, 'tc1');
+    assert.equal(cronometro.task, tarefa.id);
+    assert.equal((await get('/api/cronometro', 'tc1')).cronometro.registo, cronometro.registo);
+  });
+
+  await t.test('8. obrigação a aguardar documentos com pedido ligado', async () => {
+    const cel = (await get(`/api/periodo?y=${Y}&m=${M}`, 'af')).linhas.find((l) => l.c === A.id).celulas.efat;
+    await post('/api/obrigacoes/alterar', { pedidos: [{ y: Y, m: M, c: A.id, o: 'efat', st: 'ad', ver: cel.ver }] }, 'af');
+    const obrigacao = `${Y}-${M}-${A.id}-efat`;
+    s.pedido = (await post('/api/pedidos', { acao: 'criar', cliente: A.id, obrigacao, titulo: 'Extratos de novembro', prazo: prazoTarefa }, 'af')).pedido;
+    assert.equal(s.pedido.estado, 'aberto'); assert.equal(s.pedido.obrigacao, obrigacao);
+    assert.deepEqual((await abertos('tc1')).map((p) => p.id), [s.pedido.id]);
+  });
+
+  await t.test('9. comunicação registada aparece no arranque', async () => {
+    const { contacto } = await post('/api/contactos', { acao: 'criar', cliente: A.id, canal: 'telefone', tipo: 'contacto', assunto: 'Pedido de extratos', nota: '' }, 'af');
+    assert.ok((await get('/api/arranque', 'tc1')).contactos.some((k) => k.id === contacto.id && k.cliente === A.id));
+    assert.ok(!(await get('/api/arranque', 'tc2')).contactos.some((k) => k.id === contacto.id));
+  });
+
+  // Conta do portal com a palavra temporária já trocada.
+  const entrar = async (cliente, email) => {
+    const { palavra } = await post('/api/portal-contas', { cliente, email, nome: 'Contacto' }, 'sg');
+    const r = await chamar('POST', '/api/portal/entrar', { email, palavra });
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    await chamar('POST', '/api/portal/palavra', { atual: palavra, nova: 'Nova-Palavra-Cliente-42' }, cookie);
+    return cookie;
+  };
+  const resumo = async (cookie) => (await chamar('GET', '/api/portal/resumo', null, cookie)).json();
+
+  await t.test('10. cliente entra no portal com sessão separada da equipa', async () => {
+    s.pa = await entrar(A.id, 'a@cliente.test'); s.pb = await entrar(B.id, 'b@cliente.test');
+    assert.match(s.pa, /^rd_portal=/);
+    assert.equal(await falha(chamar('GET', '/api/arranque', null, s.pa)), 401);
+  });
+
+  await t.test('11. portal mostra o pedido criado pela equipa só ao próprio cliente', async () => {
+    assert.deepEqual((await resumo(s.pa)).pedidos.map((p) => p.id), [s.pedido.id]);
+    assert.equal((await resumo(s.pb)).pedidos.length, 0);
+  });
+
+  await t.test('12. entrega no portal passa o pedido da equipa a recebido, com o documento', async () => {
+    const r = await tratar(new Request('http://x.test/api/portal/entregar', { method: 'POST', body: new TextEncoder().encode('%PDF-1.7 a'),
+      headers: { origin: 'http://x.test', cookie: s.pa, 'content-type': 'application/octet-stream', 'x-pedido': s.pedido.id, 'x-nome': 'extratos.pdf' } }), env);
+    assert.equal(r.status, 200);
+    const a = await get('/api/arranque', 'tc1');
+    s.recebido = a.pedidos.find((p) => p.id === s.pedido.id);
+    assert.equal(s.recebido.estado, 'recebido'); assert.equal(s.recebido.documentos[0].origem, 'portal');
+    assert.ok(a.documentos.some((d) => d.id === s.recebido.documentos[0].documento));
+  });
+
+  await t.test('13 e 14. contabilista valida e a pendência sai da lista de abertos', async () => {
+    const v = (await post('/api/pedidos', { acao: 'estado', id: s.pedido.id, estado: 'validado', versao: s.recebido.versao }, 'cc1')).pedido;
+    assert.equal(v.estado, 'validado');
+    assert.equal((await abertos('af')).length, 0);
+    assert.equal((await resumo(s.pa)).pedidos[0].estado, 'validado');
+  });
+
+  await t.test('18 e 20b. tempo finalizado no servidor soma na tarefa e no cliente', async () => {
+    const real = Date.now; const agora = real() + 600000; Date.now = () => agora;
+    try {
+      const { registo } = await post('/api/cronometro', { acao: 'finalizar' }, 'tc1');
+      assert.equal(registo.task, tarefa.id); assert.ok(registo.seconds >= 600 && registo.seconds < 660, String(registo.seconds));
+      for (const q of ['tarefa=' + tarefa.id, 'cliente=' + A.id]) assert.equal((await get('/api/horas/totais?' + q, 'cc1')).segundos, registo.seconds);
+      assert.equal((await get('/api/cronometro', 'tc1')).cronometro, null);
+    } finally { Date.now = real; }
+  });
+});

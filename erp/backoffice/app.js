@@ -584,7 +584,7 @@
     acertarListas();
   }
   S['meu-trabalho'] = (q) => {
-    const filtros = { hoje: 'Vence hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', tarefas: 'Tarefas abertas', proximos: 'Próximos prazos', todas: 'Todas', prioridades: 'Prioridades', resposta: 'A aguardar resposta' };
+    const filtros = { hoje: 'Vence hoje', semana: 'Esta semana', atraso: 'Em atraso', espera: 'A aguardar terceiros', tarefas: 'Tarefas abertas', proximos: 'Próximos prazos', todas: 'Todas', prioridades: 'Prioridades', resposta: 'A aguardar resposta', impedimento: 'Com impedimento', 'tarefas-hoje': 'Tarefas de hoje' };
     // Sem filtro no endereço: dashboard do dia. Com filtro: lista completa.
     const resumoDia = !Object.hasOwn(filtros, q.f);
     const filtro = resumoDia ? 'todas' : q.f;
@@ -617,21 +617,8 @@
     const semana = new Date(R.TODAY);
     semana.setDate(semana.getDate() - (semana.getDay() + 6) % 7);
     const inicioSemana = qtdDias(semana);
-    const passa = (it, f) => {
-      const d = qtdDias(it.prazo);
-      // O cliente já entregou: o prazo do pedido deixou de contar como atraso.
-      if (it.conferir && ['hoje', 'atraso', 'proximos'].includes(f)) return false;
-      if (it.regime) return ['todas', 'prioridades'].includes(f);
-      if (f === 'hoje') return d === 0;
-      if (f === 'semana') return d >= inicioSemana && d < inicioSemana + 7;
-      if (f === 'atraso') return it.atraso || d < 0 && !it.porValidar;
-      if (f === 'espera') return it.espera;
-      if (f === 'tarefas') return it.tipo === 'Tarefa';
-      if (f === 'proximos') return d >= 0;
-      if (f === 'resposta') return it.tipo === 'Pedido' && !it.conferir;
-      if (f === 'prioridades') return it.conferir || it.tipo !== 'Pedido' && (d <= 0 || it.atraso || it.bloqueio || it.decidir);
-      return true;
-    };
+    // Regras dos filtros em perfis.js (UI.passaTrabalho), testadas em Node.
+    const passa = (it, f) => UI.passaTrabalho(it, f, qtdDias(it.prazo), inicioSemana);
     const todos = [...tarefas, ...obrigacoes, ...pendencias, ...regimes];
     // Atrasos e bloqueios primeiro; depois por prazo.
     const peso = (it) => (it.atraso ? 0 : it.bloqueio ? 1 : it.conferir || it.decidir || it.regime ? 2 : 3);
@@ -688,7 +675,7 @@
       return `<a class="mt-ind ${cls} ${n ? '' : 'zero'}${ativo ? ' on' : ''}" href="${url('meu-trabalho', { f: ativo ? 'todas' : id, a: ambito })}"${ativo ? ' aria-current="page"' : ''} aria-label="${label}: ${n}${ativo ? ', filtro ativo; clique para ver todas' : ''}">${ic(icon)}<span class="v">${n}</span><span class="l">${label}</span></a>`;
     }).join('')}</nav>`;
     // Filtros que o resumo não cobre ficam como ligações secundárias.
-    const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'proximos', 'todas', ...(['prioridades', 'resposta'].includes(filtro) ? [filtro] : [])].map((id) =>
+    const chips = estado !== 'ok' ? '' : '<nav class="toolbar mt-filtros" aria-label="Outros filtros">' + ['semana', 'proximos', 'todas', ...(['prioridades', 'resposta', 'impedimento', 'tarefas-hoje'].includes(filtro) ? [filtro] : [])].map((id) =>
       `<a class="btn btn-sm${filtro === id ? ' btn-primary' : ''}" href="${url('meu-trabalho', { f: id, a: ambito })}"${filtro === id ? ' aria-current="page"' : ''}>${filtros[id]}${contagem(id)}</a>`).join('') + '</nav>';
     const ambitos = `<div class="seg mt-ambito" role="group" aria-label="Âmbito">${[['eu', 'Atribuído a mim'], ['carteira', 'Toda a carteira']].map(([id, label]) =>
       `<a href="${url('meu-trabalho', { f: resumoDia ? '' : filtro, a: id })}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
@@ -740,8 +727,8 @@
       const minhas = resto.filter((it) => it.tarefa);
       const tarefasCard = minhas.length ? cartao('tar', 'i-tasks', prio.some((it) => it.tarefa) ? 'Outras tarefas' : 'Tarefas', '', lista('tarefas'), `<ul class="od-lista rola corta">${minhas.map(linha).join('')}</ul>`) : '';
       return `<div class="dash dash-op">${cab}
-        <div class="kpi-row">${kpi('ok', 'i-flag', 'Prioridades', conta('prioridades'), lista('prioridades'))}${kpi('danger', 'i-alert', 'Atrasadas', conta('atraso'), lista('atraso'))}${verPedidos ? kpi('doc', 'i-mail', 'A aguardar resposta', espera.length, lista('resposta')) : ''}${verTempo ? kpi('', 'i-clock', 'Tempo hoje', fmtHM(tempo.min * 60), '#/s19-registo-horas', ' data-tempo-kpi') : ''}</div>
-        <div class="painel-grelha duas od-colunas">${[prioCard + esperaCard + prazosCard, bcPainel() + tempoCard + tarefasCard].filter(Boolean).map((c) => `<div class="od-col">${c}</div>`).join('')}</div></div>`;
+        <div class="kpi-row mt-kpis">${kpi('ok', 'i-flag', 'Prioridades', conta('prioridades'), lista('prioridades'))}${kpi('danger', 'i-alert', 'Atrasadas', conta('atraso'), lista('atraso'))}${kpi('doc', 'st-ad', 'Com impedimento', conta('impedimento'), lista('impedimento'))}${kpi('', 'i-tasks', 'Tarefas de hoje', conta('tarefas-hoje'), lista('tarefas-hoje'))}${verPedidos ? kpi('doc', 'i-mail', 'A aguardar resposta', espera.length, lista('resposta')) : ''}${verTempo ? kpi('', 'i-clock', 'Tempo hoje', fmtHM(tempo.min * 60), '#/s19-registo-horas', ' data-tempo-kpi') : ''}</div>
+        <div class="painel-grelha duas od-colunas od-3">${[['od-c1', prioCard], ['od-c2', prazosCard + esperaCard], ['od-c3', bcPainel() + tempoCard + tarefasCard]].filter(([, c]) => c).map(([k, c]) => `<div class="od-col ${k}">${c}</div>`).join('')}</div></div>`;
     }
     const recent = fluxo.eventos.filter(e => e.actor === U(me).name).slice(-5).reverse();
     // Composição simples (2026-12-15): indicadores que filtram, uma fila única ordenada e, ao lado, avisos e atividade.
@@ -896,14 +883,17 @@
     return page(c ? 'Editar cliente' : lead ? 'Converter lead em cliente' : 'Novo cliente', lead ? 'Dados do lead já preenchidos. Complete o NIF, o enquadramento e os responsáveis.' : (app.real ? 'Preencha os campos obrigatórios.' : 'Preencha os campos obrigatórios com dados fictícios.'),
       lead ? link(url('s21-leads', { id: lead.id }), 'Voltar ao lead', '', 'i-left') : link(destinoCarteira(), 'Voltar à carteira', '', 'i-left'),
       '<form data-carteira-form data-id="' + (c?.id || '') + '" data-ver="' + (c?.ver || 0) + '"' + (lead ? ' data-lead="' + esc(lead.id) + '" data-lead-ver="' + lead.versao + '"' : '') + '>' +
-      panel('Identificação e contactos', '<div class="grid g-2">' +
+      // Três grupos (colunas no computador): identificação e morada; enquadramento; representante e empresa.
+      '<div class="cf-colunas"><div class="cf-grupo cf-g1">' + panel('Identificação e contactos', '<div class="grid g-2">' +
         input('name', 'Nome do cliente (obrigatório)', 130, v?.name, 'required') +
         input('nif', (app.real ? 'NIF (obrigatório)' : 'NIF fictício (obrigatório)'), 20, c?.nif, 'required inputmode="numeric"') +
         select('type', 'Tipo de pessoa (obrigatório)', tiposCliente, c?.type) +
         select('status', 'Estado (obrigatório)', estadosCliente, c?.status || 'Em onboarding') +
         input('email', (app.real ? 'Emails (separe vários com ;)' : 'Email fictício'), 400, v?.email, 'type="text" inputmode="email" autocomplete="off"') +
         input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, v?.phone, 'type="tel"') + '</div>') +
-      '<div class="mt-4">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
+      '<div class="mt-4">' + panel('Morada e sítio web', '<div class="grid g-2">' +
+        input('morada', 'Morada', 300, x.morada) + input('site', 'Sítio web', 200, x.site, 'type="text" inputmode="url" placeholder="www.exemplo.pt"') + '</div>') + '</div></div>' +
+      '<div class="mt-4 cf-grupo cf-g2">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
         select('regime', 'Regime de IVA (obrigatório)', opcoesIva, c?.regime) +
         input('cae', 'CAE', 5, c?.cae, 'inputmode="numeric"') +
         select('cc', 'Contabilista responsável (obrigatório)', comAtual(opcoesEquipa('CC'), c?.cc), c?.cc || '') +
@@ -919,15 +909,13 @@
         '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Obrigações adicionais</legend>' +
         [['intracom', 'Operações intracomunitárias'], ['selo', 'Imposto do selo'], ['naoRes', 'Pagamentos a não residentes']].map(([k, t]) =>
           '<label class="check"><input type="checkbox" name="' + k + '"' + (c?.[k] ? ' checked' : '') + '> ' + t + '</label>').join('') + '</fieldset></div>') + '</div>' +
-      '<div class="mt-4">' + panel('Morada e sítio web', '<div class="grid g-2">' +
-        input('morada', 'Morada', 300, x.morada) + input('site', 'Sítio web', 200, x.site, 'type="text" inputmode="url" placeholder="www.exemplo.pt"') + '</div>') + '</div>' +
-      '<div class="mt-4">' + panel('Representante legal', '<div class="grid g-2">' +
+      '<div class="cf-grupo cf-g3"><div class="mt-4">' + panel('Representante legal', '<div class="grid g-2">' +
         input('rep_nome', 'Nome', 130, x.rep_nome) + input('rep_nif', 'NIF', 20, x.rep_nif, 'inputmode="numeric"') +
         input('rep_funcao', 'Função', 60, x.rep_funcao, 'placeholder="Gerente"') + input('rep_contacto', 'Contacto', 160, x.rep_contacto) + '</div>') + '</div>' +
       '<div class="mt-4">' + panel('Detalhes da empresa', '<div class="grid g-2">' +
         input('capital', 'Capital social', 30, x.capital, 'placeholder="5 000 €"') + input('forma', 'Forma jurídica', 60, x.forma, 'placeholder="Sociedade por quotas"') +
         input('conservatoria', 'Conservatória', 120, x.conservatoria) + input('registo', 'N.º de registo', 40, x.registo) +
-        input('constituicao', 'Data de constituição', 10, x.constituicao, 'type="date"') + '</div>') + '</div>' +
+        input('constituicao', 'Data de constituição', 10, x.constituicao, 'type="date"') + '</div>') + '</div></div></div>' +
       '<p class="mt-2" role="alert" data-carteira-feedback></p><div class="form-pe"><button class="btn btn-primary" type="submit">Guardar cliente</button></div></form>');
   }
   function previaCarteira() {
@@ -1093,7 +1081,8 @@
       const docs = R.docs.filter((d) => d.client === c.id).slice(0, 8);
       const docCard = card('', 'i-file', 'Documentos recentes', '', docs.length ? verTudo('#/s17-documentos?c=' + c.id, 'documentos') : '', !docs.length ? vazio('i-folder', 'Sem documentos arquivados', 'Os documentos deste cliente aparecem aqui.', enviarDocsLink) :
         `<ul class="fc-docs rola">${docs.map((d) => `<li><span class="pdf" aria-hidden="true">PDF</span><a href="#/s17-documentos?c=${c.id}">${esc(d.kind)} – ${esc(d.period)}</a><span class="d">${esc(d.status)}</span></li>`).join('')}</ul>`);
-      return `${kpis}<div class="fc-grelha resumo">${obrig}${tks}${alertCard}${info}${docCard}${ativ}</div>`;
+      // Três colunas que empilham pela altura do conteúdo: sem cartões esticados nem buracos entre linhas.
+      return `${kpis}<div class="fc-grelha resumo fc-colunas"><div class="fc-col">${obrig}</div><div class="fc-col">${tks}${info}</div><div class="fc-col">${alertCard}${docCard}${ativ}</div></div>`;
     };
 
     const dl = (pares) => `<dl class="dl">${pares.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -1142,7 +1131,7 @@
         `<ul class="fc-cal-l rola">${prox.length ? prox.map((x) => `<li>${dateBlock(x.d)}<span><b title="${esc(x.t)}">${esc(x.t)}</b><i>${x.s}</i></span></li>`).join('') : `<li class="li-vazia">${vazio('i-cal', 'Sem prazos próximos', 'Nenhuma tarefa ou obrigação por vencer neste período.')}</li>`}</ul>`);
       const ult = card('', 'i-history', 'Última atividade', '', '', atividadeRecente(8));
       if (vista === 'tarefas') return `${sec('Tarefas e horas')}<div class="fc-grelha oito-quatro">${tks}${horasCard()}</div>`;
-      return `${sec('Obrigações')}${k}<div class="fc-grelha oito-quatro alta">${obrig}${cal}${ult}</div>`;
+      return `${sec('Obrigações')}${k}<div class="fc-grelha oito-quatro alta fc-colunas"><div class="fc-col">${obrig}</div><div class="fc-col">${cal}${ult}</div></div>`;
     };
     // Horas do cliente. /* B: trocar por totais */ quando GET /api/horas/totais?cliente= (Agente A) existir.
     const horasCard = () => {
@@ -1313,6 +1302,7 @@
       ${f.soon ? `<p class="filter-chip">Prazos de ${fmtDs(R.TODAY)} a ${fmtDs(new Date(R.TODAY.getTime() + 7 * 86400000))}</p>` : ''}
       <p class="map-hint">Deslize a tabela para ver mais obrigações. Toque numa célula para abrir o detalhe.</p>
       <div class="legend" id="map-legend" role="group" aria-label="Filtrar por estado" aria-describedby="map-count-scope"></div>
+      <ul class="map-marcas" aria-label="Cantos das células">${UI.MARCAS_CELULA.map((mk) => `<li><i class="mk mk-${mk.id}" aria-hidden="true"></i>${mk.label}<span class="sr-only">: ${mk.canto}</span></li>`).join('')}</ul>
       <div id="map-table"></div><div id="bulk"></div>`);
   };
   // Texto do contexto do mapa (mês e filtros) para o botão «Voltar ao mapa»; o estado vive em app.map e não se perde ao navegar.
@@ -1354,12 +1344,17 @@
       return `<tr aria-selected="${sel}"><th scope="row" class="sticky-col" style="font-weight:400"><div class="cli"><input type="checkbox" data-action="sel-row" data-id="${c.id}" ${sel ? 'checked' : ''} aria-label="Selecionar ${esc(c.name)}"><span style="min-width:0"><a class="nm" href="${esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id }))}" title="${esc(c.name)}">${esc(c.name)}</a><span class="meta">${c.nif} | ${U(c.tc).initials}</span></span><span class="rowprog" title="${done} de ${ap.length} concluídas">${done}/${ap.length}</span></div></th>${cols.map((o, ci) => {
         const cell = r.cells[o.id]; const s = ST(cell.shown);
         const match = celulaCorresponde(cell);
-        const label = `${c.name}, ${o.short}: ${s.label}${cell.due ? ', prazo ' + fmtD(cell.due) : ''}${cell.passouPorValidar ? ', por validar' : ''}${cell.decidir ? ', decidir se se mantém' : ''}${impTxt(cell) ? ', ' + impTxt(cell) : ''}`;
+        // Cantos: sinais extra (atraso, impedimento, prazo por validar), ditos também no rótulo e na dica.
+        const marcas = UI.marcasCelula(cell);
+        const sinais = marcas.length ? 'Sinais: ' + marcas.map((mk) => mk.label).join(', ') : '';
+        const dica = [sinais, impTxt(cell)].filter(Boolean).join('. ');
+        const label = `${c.name}, ${o.short}: ${s.label}${cell.due ? ', prazo ' + fmtD(cell.due) : ''}${cell.decidir ? ', decidir se se mantém' : ''}${sinais ? '. ' + sinais : ''}${impTxt(cell) ? '. ' + impTxt(cell) : ''}`;
         const ph = cell.phases ? `<span class="ph" style="grid-template-columns:repeat(${cell.phases.length},1fr)" aria-hidden="true">${cell.phases.map((p) => `<i class="${p.done ? 'on' : ''}"></i>`).join('')}</span>` : '';
-        return `<td class="cell ${match ? '' : 'cell-muted'}"><button type="button" class="cellbtn st-${s.id}" data-cell="${c.id}|${o.id}" data-r="${ri}" data-c="${ci}" tabindex="${ri === 0 && ci === 0 ? 0 : -1}" aria-label="${esc(label)}"${impTxt(cell) ? ` title="${esc(impTxt(cell))}"` : ''} aria-haspopup="dialog">${ic(s.icon)}${s.code}${cell.due && cell.st !== 'ok' && cell.st !== 'na' ? `<span class="due">${fmtDs(cell.due)}</span>` : ''}${ph}</button></td>`;
+        return `<td class="cell ${match ? '' : 'cell-muted'}"><button type="button" class="cellbtn st-${s.id}" data-cell="${c.id}|${o.id}" data-r="${ri}" data-c="${ci}"${marcas.length ? ` data-marcas="${marcas.map((mk) => mk.id).join(' ')}"` : ''} tabindex="${ri === 0 && ci === 0 ? 0 : -1}" aria-label="${esc(label)}"${dica ? ` title="${esc(dica)}"` : ''} aria-haspopup="dialog">${ic(s.icon)}${s.code}<span class="nome" aria-hidden="true">${esc(s.label)}</span>${cell.due && cell.st !== 'ok' && cell.st !== 'na' ? `<span class="due">${fmtDs(cell.due)}</span>` : ''}${ph}${marcas.map((mk) => `<i class="mk mk-${mk.id}" aria-hidden="true"></i>`).join('')}</button></td>`;
       }).join('')}</tr>`;
     }).join('');
-    $('#map-table').innerHTML = `<div class="table-wrap map-wrap" data-pos="${esc(chavePosicao())}" role="region" tabindex="0" aria-label="Mapa de ${MONTHS[f.m]} ${f.y}"><table class="dt map" role="grid" aria-rowcount="${rows.length + 1}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+    // Poucas obrigações (ex.: filtro por uma): a tabela ocupa a largura e cada célula diz o estado por extenso.
+    $('#map-table').innerHTML = `<div class="table-wrap map-wrap${cols.length <= 4 ? ' map-largo' : ''}" data-pos="${esc(chavePosicao())}" role="region" tabindex="0" aria-label="Mapa de ${MONTHS[f.m]} ${f.y}"><table class="dt map" role="grid" aria-rowcount="${rows.length + 1}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
     const tabela = $('.map-wrap');
     if (pos.key === tabela.dataset.pos) {
       tabela.scrollTop = pos.top;
@@ -2148,10 +2143,10 @@
       const dl = (linhas) => `<dl class="dl">${linhas.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`;
       return page('Configurações', '', '',
         `<div class="alert a-info">${ic('i-lock')}<p><strong>Só consulta.</strong> Nesta versão as configurações não se alteram a partir da aplicação. Para mudar um valor, fale com o administrador técnico.</p></div>
-        <div class="grid g-2 mt-4">${panel('Gabinete', dl([['Nome', 'Razão Dinâmica'], ['Fuso horário', 'Lisboa (Europe/Lisbon)']]))}
-        ${panel('Prazos', dl([['Prazo legal', 'Passa para o dia útil seguinte em fins de semana e feriados nacionais'], ['Prazo interno', '3 dias antes do prazo legal'], ['Feriados municipais', 'Não considerados nesta versão']]))}
-        ${panel('Segurança', dl([['Duração da sessão', '8 horas a contar da entrada'], ['Tentativas de entrada', '5 falhadas bloqueiam a conta durante 15 minutos']]) + link('#/s02-alterar-palavra', 'Alterar a minha palavra-passe', 'mt-4'))}
-        ${panel('Notificações', '<p>Nesta versão não são enviadas notificações por email. Os alertas aparecem no painel e em O meu trabalho.</p>')}</div>`);
+        <div class="grid g-2 mt-4 cfg-grelha"><div class="cfg-col">${panel('Gabinete', dl([['Nome', 'Razão Dinâmica'], ['Fuso horário', 'Lisboa (Europe/Lisbon)']]))}
+        ${panel('Prazos', dl([['Prazo legal', 'Passa para o dia útil seguinte em fins de semana e feriados nacionais'], ['Prazo interno', '3 dias antes do prazo legal'], ['Feriados municipais', 'Não considerados nesta versão']]))}</div>
+        <div class="cfg-col">${panel('Segurança', dl([['Duração da sessão', '8 horas a contar da entrada'], ['Tentativas de entrada', '5 falhadas bloqueiam a conta durante 15 minutos']]) + link('#/s02-alterar-palavra', 'Alterar a minha palavra-passe', 'mt-4'))}
+        ${panel('Notificações', dl([['Por email', 'Não enviadas nesta versão'], ['Alertas', 'No Painel e em O meu trabalho']]))}</div></div>`);
     }
     return page('Configurações', app.real ? 'Consulta. A gravação de configurações ainda não está disponível.' : ro ? 'Só leitura para o seu papel.' : 'Parâmetros do gabinete. Alterações registadas na auditoria.', ro ? '' : btn('Guardar alterações', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Configurações guardadas (simulação)."' }),
       `<div class="grid g-2">${panel('Gabinete', `<div class="field"><label for="cf1">Nome</label><input class="input" id="cf1" value="Razão Dinâmica" ${ro ? 'disabled' : ''}></div><div class="field"><label for="cf2">Prazo interno por defeito</label><select class="select" id="cf2" ${ro ? 'disabled' : ''}><option>3 dias antes do prazo legal</option><option>5 dias antes</option></select></div>`)}
@@ -4114,9 +4109,42 @@
   const aBotoesEstado = (t, curto) => !podeAlterarTarefa(t) ? '' : A_ESTADOS.filter((e) => e !== t.col).map((e) => btn(curto ? (e === 'Concluída' ? 'Concluir' : e === 'Em curso' ? (t.col === 'Concluída' ? 'Reabrir em curso' : 'Iniciar') : 'Voltar a fazer') : (e === 'Concluída' ? 'Concluir tarefa' : e === 'Em curso' ? 'Passar a Em curso' : 'Voltar a A fazer'),
     { cls: curto ? 'btn-sm' : e === 'Concluída' ? 'btn-primary' : '', action: 'mudar-tarefa', attrs: `data-id="${esc(t.id)}" data-acao="estado" data-para="${esc(e)}" aria-label="${esc(t.title)}: mover para ${esc(e)}"` })).join('');
   function aQuadro(lista) {
-    return `<div class="kanban">${A_ESTADOS.map((col) => { const l = lista.filter((t) => t.col === col); return `<section class="k-col" aria-label="${col}"><h3>${col}<span class="muted">${l.length}</span></h3>${l.map((t) => `<article class="k-card"><div><a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a></div><div class="sub muted">${esc(C(t.client)?.name || '')}${t.obr ? ' · ' + esc(aObrRotulo(t.obr)) : ''}</div>
+    const dica = lista.some(podeAlterarTarefa) ? '<p class="k-dica">Arraste um cartão para outra coluna para mudar o estado, ou use os botões do cartão.</p>' : '';
+    return `${dica}<div class="kanban">${A_ESTADOS.map((col) => { const l = lista.filter((t) => t.col === col); return `<section class="k-col" aria-label="${col}" data-k-col="${col}"><h3>${col}<span class="muted">${l.length}</span></h3>${l.map((t) => `<article class="k-card"${podeAlterarTarefa(t) ? ` draggable="true" data-k-id="${esc(t.id)}"` : ''}><div><a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a></div><div class="sub muted">${esc(C(t.client)?.name || '')}${t.obr ? ' · ' + esc(aObrRotulo(t.obr)) : ''}</div>
       <div class="meta"><span class="avatar sm" title="${esc(U(t.owner).name)}">${esc(U(t.owner).initials)}</span>${ic('i-cal', 'i-sm')}${fmtDs(t.due)}${aAtrasada(t) ? ' ' + tone('Atrasada', 'danger', 'st-at') : ''}${t.seconds ? `<span title="Tempo registado">${ic('i-clock', 'i-sm')} ${fmtHM(t.seconds)}</span>` : ''}</div>
       <div class="acoes-linha mt-2">${aBotoesEstado(t, true)}</div></article>`).join('') || vazio('i-tasks', col === 'Concluída' ? 'Nada concluído' : 'Sem tarefas', { 'A fazer': 'As tarefas novas entram aqui.', 'Em curso': 'As tarefas iniciadas ficam aqui.', 'Concluída': 'As tarefas concluídas ficam aqui.' }[col])}</section>`; }).join('')}</div>`;
+  }
+  // Arrastar um cartão para outra coluna muda o estado. Os botões do cartão continuam a ser a via pelo teclado e no telemóvel.
+  // Se a mudança pedir dados (UI.moverTarefa devolve campos), abre uma janela antes de gravar.
+  let aArrasto = null;
+  const aLimparArrasto = () => { aArrasto = null; document.querySelectorAll('.k-arrasta, .k-alvo').forEach((x) => x.classList.remove('k-arrasta', 'k-alvo')); };
+  const aColunaAlvo = (e) => { const col = aArrasto && e.target.closest?.('[data-k-col]'); const t = col && tarefasVisiveis().find((x) => x.id === aArrasto); return t && UI.moverTarefa(t, col.dataset.kCol) ? col : null; };
+  document.addEventListener('dragstart', (e) => {
+    const c = e.target.closest?.('.k-card[data-k-id]'); if (!c) return;
+    aArrasto = c.dataset.kId; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', aArrasto); c.classList.add('k-arrasta');
+  });
+  document.addEventListener('dragend', aLimparArrasto);
+  document.addEventListener('dragover', (e) => {
+    const col = aColunaAlvo(e); if (!col) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.k-alvo').forEach((x) => { if (x !== col) x.classList.remove('k-alvo'); }); col.classList.add('k-alvo');
+  });
+  document.addEventListener('dragleave', (e) => { const col = e.target.closest?.('[data-k-col]'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('k-alvo'); });
+  document.addEventListener('drop', (e) => {
+    const col = aColunaAlvo(e); if (!col) return;
+    e.preventDefault(); const id = aArrasto; aLimparArrasto(); aMoverPara(id, col.dataset.kCol);
+  });
+  async function aGravarEstado(t, para, extra = {}) {
+    const { tarefa } = await pedir('tarefas', { acao: 'estado', id: t.id, versao: t.versao, para, ...extra });
+    fluxo.tarefas = fluxo.tarefas.map((x) => x.id === tarefa.id ? tarefa : x);
+    aRepintar(); toast(tarefa.col === 'Concluída' ? 'Tarefa concluída.' : tarefa.col === 'Em curso' ? 'Tarefa em curso.' : 'Tarefa reaberta.');
+  }
+  function aMoverPara(id, para) {
+    const t = tarefasVisiveis().find((x) => x.id === id); if (!t || !podeAlterarTarefa(t)) return;
+    const m = UI.moverTarefa(t, para); if (!m) return;
+    if (!m.campos.length) { aGravarEstado(t, para).catch((x) => toast(x.status ? x.message : 'Servidor indisponível.', { error: true })); return; }
+    const campo = (c, i) => `<div class="field"><label for="km-${i}">${esc(c.rotulo)}</label>${c.tipo === 'nota' ? `<textarea class="input" id="km-${i}" name="${esc(c.nome)}" rows="3" maxlength="500" required></textarea>` : `<input class="input" id="km-${i}" name="${esc(c.nome)}" maxlength="300" required>`}</div>`;
+    janelaForm('Mover para ' + para, `<p>${esc(t.title)}. Para mudar o estado, preencha:</p>${m.campos.map(campo).join('')}`, 'Mover', (v) => aGravarEstado(t, para, { requisitos: v }));
   }
   function aLista(lista) {
     return table([
@@ -4154,20 +4182,21 @@
     const dados = `<dl class="dl"><dt>Cliente</dt><dd>${clientLink(cli)}</dd><dt>Responsável</dt><dd>${avatar(t.owner, true)}</dd><dt>Prazo</dt><dd>${fmtD(t.due)}${aAtrasada(t) ? ' ' + tone('Atrasada', 'danger', 'st-at') : ''}</dd><dt>Prioridade</dt><dd>${esc(t.priority)}</dd>
       <dt>Estado</dt><dd>${tone(t.col, aTom(t.col))}</dd><dt>Obrigação</dt><dd>${t.obr ? aObrLink(t.obr) : '<span class="muted">Sem obrigação ligada</span>'}</dd><dt>Tempo registado</dt><dd>${aDur(t.seconds)}</dd></dl>`;
     const equipa = R.users.filter((u) => responsavelTarefa(u, cli));
-    const editar = podeAlterarTarefa(t) ? panel('Editar tarefa', `<form data-a-form="editar-tarefa" data-id="${esc(t.id)}" novalidate>
+    const editar = podeAlterarTarefa(t) ? panel('Editar tarefa', `<form class="td-form" data-a-form="editar-tarefa" data-id="${esc(t.id)}" novalidate>
       <div class="field"><label for="a-et-titulo">Título</label><input id="a-et-titulo" class="input" name="title" maxlength="120" required value="${esc(t.title)}"></div>
-      <div class="grid g-2"><div class="field"><label for="a-et-prazo">Prazo</label><input id="a-et-prazo" class="input" type="date" name="due" required value="${diaIso(t.due)}"></div>
-      <div class="field"><label for="a-et-resp">Responsável</label><select id="a-et-resp" class="select" name="owner">${equipa.map((u) => `<option value="${esc(u.id)}" ${u.id === t.owner ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div></div>
-      <div class="field"><label for="a-et-obr">Obrigação associada (opcional)</label><select id="a-et-obr" class="select" name="obrigacao"><option value="">Sem obrigação</option>${aOpcoesObrigacao(t).map(([v, l]) => `<option value="${esc(v)}" ${v === t.obrigacao ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span class="hint">Obrigações deste cliente nos períodos de trabalho.</span></div>
+      <div class="grid g-3"><div class="field"><label for="a-et-prazo">Prazo</label><input id="a-et-prazo" class="input" type="date" name="due" required value="${diaIso(t.due)}"></div>
+      <div class="field"><label for="a-et-resp">Responsável</label><select id="a-et-resp" class="select" name="owner">${equipa.map((u) => `<option value="${esc(u.id)}" ${u.id === t.owner ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="a-et-obr">Obrigação (opcional)</label><select id="a-et-obr" class="select" name="obrigacao" title="Obrigações deste cliente nos períodos de trabalho"><option value="">Sem obrigação</option>${aOpcoesObrigacao(t).map(([v, l]) => `<option value="${esc(v)}" ${v === t.obrigacao ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
       <p role="alert" class="err" data-a-erro></p><button class="btn btn-primary" type="submit">Guardar alterações</button></form>`) : '';
-    const tempo = aPodeCronometrar() ? panel('Tempo', `<p>${aCronoBotoes(t)}</p><form data-a-form="horas-tarefa" data-id="${esc(t.id)}" class="mt-4" novalidate><h3 style="font-size:var(--fs-14)">Registar tempo manualmente</h3>
+    const tempo = aPodeCronometrar() ? panel('Tempo', `<div class="td-tempo-cab">${aCronoBotoes(t)}</div><form class="td-form" data-a-form="horas-tarefa" data-id="${esc(t.id)}" novalidate><h3>Registar tempo manualmente</h3>
       <div class="grid g-2"><div class="field"><label for="a-ht-dia">Data</label><input class="input" id="a-ht-dia" name="date" type="date" value="${diaIso(R.TODAY)}" max="${diaIso(R.TODAY)}" required></div>
-      <div class="field"><label for="a-ht-dur">Duração</label><input class="input" id="a-ht-dur" name="dur" placeholder="1:30 ou 1,5" required aria-describedby="a-ht-ajuda"><span class="hint" id="a-ht-ajuda">Horas e minutos (1:30) ou horas decimais (1,5).</span></div></div>
+      <div class="field"><label for="a-ht-dur">Duração</label><input class="input" id="a-ht-dur" name="dur" placeholder="1:30 ou 1,5" required aria-describedby="a-ht-ajuda"></div></div>
+      <p class="td-ajuda" id="a-ht-ajuda">Duração em horas e minutos (1:30) ou horas decimais (1,5).</p>
       <div class="grid g-2"><div class="field"><label for="a-ht-act">Atividade</label><select class="select" id="a-ht-act" name="activity">${ATIVIDADES.map((a) => `<option ${a === (atividadeDe(t.obr?.o) || 'Outra') ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
       <div class="field"><label for="a-ht-nota">Nota (opcional)</label><input class="input" id="a-ht-nota" name="note" maxlength="300"></div></div>
       <p role="alert" class="err" data-a-erro></p><button class="btn" type="submit">Registar tempo</button></form>`) : '';
     return page(t.title, 'Tarefa de ' + esc(cli?.name || ''), voltar + aBotoesEstado(t, false),
-      `<div class="grid g-main-side"><div class="grid">${panel('Detalhes da tarefa', dados)}${editar}</div><div class="grid">${tempo}${panel('Histórico', aHistorico(t))}</div></div>`);
+      `<div class="grid g-main-side td"><div class="grid">${panel('Detalhes da tarefa', `<div class="td-dados">${dados}</div>`)}${editar}</div><div class="grid">${tempo}${panel('Histórico', aHistorico(t))}</div></div>`);
   }
   document.addEventListener('submit', async (e) => {
     const f = e.target.dataset?.aForm; if (!f) return;

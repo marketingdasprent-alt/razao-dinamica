@@ -142,7 +142,50 @@
     return out;
   }
 
-  const api = { papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
+  // Filtros da fila de O meu trabalho (?f=). d: dias até ao prazo (negativo = passou); inicioSemana: dias até segunda-feira.
+  // Cada indicador do topo conta com o mesmo filtro que abre ao clicar.
+  function passaTrabalho(it, f, d, inicioSemana) {
+    // O cliente já entregou: o prazo do pedido deixou de contar como atraso.
+    if (it.conferir && ['hoje', 'atraso', 'proximos'].includes(f)) return false;
+    if (it.regime) return ['todas', 'prioridades'].includes(f);
+    if (f === 'hoje') return d === 0;
+    if (f === 'semana') return d >= inicioSemana && d < inicioSemana + 7;
+    // Com impedimento e já fora do prazo continua «Em atraso» (decisão de 17/12).
+    if (f === 'atraso') return it.atraso || d < 0 && !it.porValidar;
+    if (f === 'espera') return it.espera;
+    if (f === 'tarefas') return it.tipo === 'Tarefa';
+    if (f === 'impedimento') return it.tipo === 'Obrigação' && !!it.bloqueio;
+    if (f === 'tarefas-hoje') return it.tipo === 'Tarefa' && d === 0;
+    if (f === 'proximos') return d >= 0;
+    if (f === 'resposta') return it.tipo === 'Pedido' && !it.conferir;
+    if (f === 'prioridades') return it.conferir || it.tipo !== 'Pedido' && (d <= 0 || it.atraso || it.bloqueio || it.decidir);
+    return true;
+  }
+
+  // Sinais extra de uma célula do Mapa, além do código e da cor da etapa: atraso, impedimento aberto e prazo por validar.
+  const MARCAS_CELULA = [
+    { id: 'at', label: 'Em atraso', canto: 'canto vermelho em cima à direita' },
+    { id: 'imp', label: 'Com impedimento', canto: 'canto âmbar em baixo à esquerda' },
+    { id: 'pv', label: 'Prazo por validar', canto: 'canto âmbar em cima à esquerda' }
+  ];
+  function marcasCelula(cell) {
+    if (!cell || cell.st === 'na') return [];
+    const on = { at: cell.shown === 'at', imp: !!cell.trava, pv: !!cell.passouPorValidar };
+    return MARCAS_CELULA.filter((m) => on[m.id]);
+  }
+
+  // Quadro de tarefas: o que é preciso para largar uma tarefa noutra coluna.
+  // Hoje o servidor só pede o novo estado, por isso REQUISITOS_MOVER está vazio e a mudança grava logo.
+  // Uma regra { para, de?, campos: [{ nome, rotulo, tipo: 'texto' | 'nota' }] } faz abrir uma janela antes de gravar.
+  const ESTADOS_TAREFA = ['A fazer', 'Em curso', 'Concluída'];
+  const REQUISITOS_MOVER = [];
+  function moverTarefa(t, para, regras = REQUISITOS_MOVER) {
+    if (!t || !ESTADOS_TAREFA.includes(para) || t.col === para) return null;
+    const campos = regras.filter((r) => r.para === para && (!r.de || r.de === t.col)).flatMap((r) => r.campos || []);
+    return { para, campos };
+  }
+
+  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

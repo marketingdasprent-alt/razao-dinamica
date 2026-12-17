@@ -46,7 +46,9 @@ test('opção A: tipo e motivo aparecem no Mapa, na Ficha e em O meu trabalho; P
   assert.match(app, /kpi\('doc', 'st-ad', 'Com impedimento', n\.ad/);
   assert.match(app, /const impItem = \(i\) => \(IMP_TIPOS\[i\.tipo\].*i\.motivo.*'resolve ' \+ U\(i\.resolve\)\.name.*'desde '/);
   assert.match(app, /const impTxt = \(c\) => c && c\.trava \? \(c\.imp \|\| \[\]\)\.map\(impItem\)/);
-  assert.match(app, /title="\$\{esc\(impTxt\(cell\)\)\}"/);
+  // Mapa: a dica da célula junta os sinais dos cantos (item 3) e o tipo e motivo do impedimento.
+  assert.match(app, /const dica = \[sinais, impTxt\(cell\)\]\.filter\(Boolean\)\.join\('\. '\)/);
+  assert.match(app, /title="\$\{esc\(dica\)\}"/);
   assert.equal((app.match(/\$\{impNota\(rows\.cells\[o\.id\]\)\}/g) || []).length, 2, 'Resumo e Obrigações da Ficha');
   assert.match(app, /\(IMP_TIPOS\[i\.tipo\] \|\| 'Outro'\) \+ ': ' \+ i\.motivo \+ \(i\.resolve/);
 });

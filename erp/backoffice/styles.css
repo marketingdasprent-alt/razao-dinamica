@@ -46,6 +46,7 @@
   --st-su-fg: #FFFFFF; --st-su-bg: #2C5F64; --st-su-bd: #2C5F64;
   --st-ok-fg: #1D6B3A; --st-ok-bg: #E2F2E7; --st-ok-bd: #1D6B3A;
   --st-at-fg: #A3201B; --st-at-bg: #FCE8E6; --st-at-bd: #A3201B;
+  --mk-at: #B42318; --mk-imp: #C98A12; --mk-pv: #7A4A00; /* cantos das células do Mapa */
   --st-bl-fg: #FFFFFF; --st-bl-bg: #26323C; --st-bl-bd: #26323C;
 
   /* Tipografia: Plex se instalada, senão fonte do sistema */
@@ -407,7 +408,15 @@ table.map { font-size: var(--fs-12); }
 .cellbtn .ph i.on { opacity: 0.9; }
 .cellbtn .due { margin-left: auto; font-weight: 400; font-size: var(--fs-11); opacity: 0.9; }
 .cellbtn.st-na { font-weight: 400; }
-.cellbtn.st-at::after { content: ""; position: absolute; top: -1px; right: -1px; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--st-at-bd) transparent transparent; }
+/* Cantos (sinal extra, o código e a cor da etapa mantêm-se): atraso em cima à direita, impedimento em baixo à esquerda, prazo por validar em cima à esquerda. */
+.mk { position: absolute; inset: -1px; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.mk::after { content: ""; position: absolute; width: 0; height: 0; border-style: solid; }
+.mk-at::after { top: 0; right: 0; border-width: 0 10px 10px 0; border-color: transparent var(--mk-at) transparent transparent; }
+.mk-imp::after { bottom: 0; left: 0; border-width: 10px 0 0 10px; border-color: transparent transparent transparent var(--mk-imp); }
+.mk-pv::after { top: 0; left: 0; border-width: 10px 10px 0 0; border-color: var(--mk-pv) transparent transparent transparent; }
+.map-marcas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-12); color: var(--ink-2); }
+.map-marcas li { display: inline-flex; align-items: center; gap: 6px; }
+.map-marcas .mk { position: relative; inset: auto; display: inline-block; flex: none; width: 18px; height: 18px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); }
 .cellbtn:focus-visible { box-shadow: var(--focus); z-index: 1; }
 .cellbtn.pulse { animation: cell-pulse 0.9s ease-out; }
 @keyframes cell-pulse { 0% { box-shadow: 0 0 0 0 rgba(203, 169, 104, 0.9); } 100% { box-shadow: 0 0 0 8px rgba(203, 169, 104, 0); } }
@@ -928,6 +937,7 @@ table.map { font-size: var(--fs-12); }
   --st-su-fg: #04201A; --st-su-bg: #3FB57F; --st-su-bd: #3FB57F;
   --st-ok-fg: #54C68B; --st-ok-bg: rgba(84, 198, 139, 0.12); --st-ok-bd: rgba(84, 198, 139, 0.5);
   --st-at-fg: #E77C76; --st-at-bg: rgba(231, 124, 118, 0.14); --st-at-bd: rgba(231, 124, 118, 0.55);
+  --mk-at: #F0857F; --mk-imp: #E2B65C; --mk-pv: #F3DFA8;
   --st-bl-fg: #F1F5F4; --st-bl-bg: #2A3F42; --st-bl-bd: #5C7375;
 
   --font: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -2034,7 +2044,10 @@ table.dt { font-size: var(--fs-14); } .dt:not(.map) .sticky-col { border-right: 
   .kanban { grid-template-columns: minmax(0, 1fr); } .content .map-wrap { max-height: 70vh; }
   .od-lista button.box { width: 20px; height: 20px; }
 }
-@media (min-width: 760px) and (max-width: 1179px) { .fc-grelha.dados, .fc-grelha.resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-row:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 760px) and (max-width: 1179px) { .fc-grelha.dados, .fc-grelha.resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-row:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpi-row.mt-kpis:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* O meu trabalho: seis indicadores numa linha no computador, ícone e folga mais contidos. */
+@media (min-width: 1180px) { .mt-kpis .kpi-card { gap: 8px; padding-inline: 12px; } .mt-kpis .kpi-card .ico { width: 28px; height: 28px; border-radius: 8px; } .mt-kpis .kpi-card .ico svg { width: 17px; height: 17px; } .mt-kpis .kpi-card .val { font-size: 22px; } .mt-kpis .kpi-card .lbl { overflow-wrap: normal; } }
+@media (min-width: 1180px) and (max-width: 1599px) { .mt-kpis .kpi-card .ico { display: none; } }
 @media (max-width: 760px) {
   .cv-cab { display: none; } .cv-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 2px var(--s-3); padding: 10px var(--s-4); } .cv-id { grid-column: 1 / 3; } .cv-acts { grid-column: 3; grid-row: 1; } .cv-d { grid-column: 1 / -1; } .cv-d + .cv-f + .cv-f { grid-column: 2 / -1; }
   .sup-barra > *, .sup-barra h2 + .doc-filtros { flex: 1 1 100%; min-width: 0; } .doc-filtros .field, .cv-filtros .field { flex: 1 1 100%; max-width: none; flex-direction: column; align-items: stretch; } :is(.doc-filtros, .cv-filtros) :is(.select, .input) { flex: none; width: 100%; } .toolbar .select { max-width: none; }
@@ -2123,3 +2136,133 @@ table.dt { font-size: var(--fs-14); } .dt:not(.map) .sticky-col { border-right: 
 .od-colunas > .od-col { display: flex; flex-direction: column; gap: var(--lacuna); min-width: 0; }
 .od-colunas > .od-col > .card { flex: none; }
 @media (min-width: 1180px) { .dash.dash-op { height: auto; min-height: 0; } .od-colunas { align-items: start; } }
+
+/* RD-UX-10, ajuste de painéis (17/12): cada painel tem a altura do seu conteúdo, com teto.
+   Pouco conteúdo: o painel encolhe e não fica espaço vazio. Muito conteúdo: o painel para no fim do ecrã e rola por dentro. */
+.td-dados .dl dd .badge, .dl dd .badge { vertical-align: middle; margin-block: -2px; }
+.dl :is(dt, dd) { padding: 8px 0; line-height: 22px; }
+.sup .dt .linha-vazia > td, .lista-form .dt .linha-vazia > td, .lista-so .dt .linha-vazia > td { padding-block: 28px !important; }
+/* Quadro de tarefas: arrastar entre colunas. */
+.k-card[draggable="true"] { cursor: grab; } .k-card[draggable="true"]:active { cursor: grabbing; } .k-card.k-arrasta { opacity: .5; }
+.k-col.k-alvo { outline: 2px dashed var(--brand, var(--petrol-700)); outline-offset: -2px; background: var(--marca-fundo, var(--surface-2)); }
+.k-dica { margin: 0 0 var(--s-2); font-size: var(--fs-12); color: var(--ink-3); }
+/* Detalhe da tarefa: dados em duas colunas de pares, linhas da mesma altura, formulários compactos. */
+.td-dados .dl dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.td-form .field { margin-bottom: var(--s-3); } .td-form .grid { gap: 0 var(--s-3); } .td-form h3 { margin: 0 0 var(--s-2); font-size: var(--fs-14); }
+.td-form .hint { display: block; margin-top: 4px; } .td-form .err:empty { display: none; } .td-form .td-ajuda { margin: calc(-1 * var(--s-2)) 0 var(--s-3); font-size: var(--fs-12); color: var(--ink-3); }
+.td-tempo-cab { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+@media (max-width: 899px) { .td-dados .dl { grid-template-columns: minmax(96px, 34%) minmax(0, 1fr); column-gap: var(--s-3); } }
+@media (min-width: 900px) {
+  .td-dados .dl { grid-template-columns: minmax(96px, auto) minmax(0, 1fr) minmax(96px, auto) minmax(0, 1fr); column-gap: var(--s-4); }
+  .td-form .g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1180px) {
+  /* Listagens, Mapa e Clientes: o painel acaba na última linha. */
+  .content > .sup, .cl-page > .sup, .sup > :is(.table-wrap, .cv-grupos, .rf-grupos), .sup > #cl-table, .sup > [data-auditoria-lista], .cl-card, #c1-painel, :is([data-c1-utilizadores], [data-c1-cargos]), :is([data-auditoria-lista], [data-c1-utilizadores], [data-c1-cargos]) > .table-wrap, .content > #map-table, #map-table > .table-wrap { flex: 0 1 auto; min-height: 0; }
+  .cl-page > .sup, .content > .sup { max-height: 100%; }
+  /* Mapa com poucas colunas (uma obrigação filtrada): a tabela fica com a largura do conteúdo. */
+  .content > #map-table { max-width: 100%; }
+  /* Quadro: colunas pela altura dos cartões; com muitos cartões a coluna rola por dentro. */
+  .content > .kanban { flex: 0 1 auto; min-height: 0; grid-auto-rows: auto; grid-template-rows: minmax(0, auto); align-items: start; }
+  .content > .kanban > .k-col { max-height: 100%; min-height: 0; }
+  /* Registo de horas e outras listas com formulário ao lado. */
+  .content > :is(.lista-form, .lista-so) { flex: 0 1 auto; grid-template-rows: minmax(0, auto); align-items: start; }
+  :is(.lista-form, .lista-so) > * { max-height: 100%; } :is(.lista-form, .lista-so) > .grid { grid-template-rows: minmax(0, auto); align-items: start; } :is(.lista-form, .lista-so) > .grid > * { max-height: 100%; }
+  :is(.lista-form, .lista-so) .panel > .table-wrap, .lista-form > .panel > .panel-body { flex: 0 1 auto; min-height: 0; }
+  /* Painel: cada cartão com a sua altura. */
+  .dash > .painel-grelha { align-items: start; }
+  /* O meu trabalho: cabe no ecrã. As listas mais longas param no fim e rolam por dentro, linha a linha. */
+  .dash.dash-op { height: var(--tela); min-height: 0; }
+  .dash-op > .od-colunas { flex: 1 1 0; min-height: 0; grid-auto-rows: auto; grid-template-rows: minmax(0, 1fr); align-items: start; }
+  .dash-op .od-col { max-height: 100%; min-height: 0; }
+  .dash-op .od-col > .card { flex: none; min-height: 0; }
+  .dash-op .od-col > .card:has(> .rola > li, > [data-tempo] .rola > li) { flex: 0 1 auto; }
+  .dash-op .od-col > .card > .rola, .dash-op .od-col > .card > [data-tempo], .dash-op .od-col .card [data-tempo] > .rola { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  .dash-op .od-col .card [data-tempo] { display: flex; flex-direction: column; }
+  .dash-op .od-col > .card > [data-tempo] > :not(.rola) { flex: none; }
+  .dash-op .card .card-head { margin-bottom: var(--s-2); }
+  .dash-op .od-lista > li { min-height: 36px; padding-block: 1px; } .dash-op .od-prazos > li, .dash-op .od-tempos > li { min-height: 32px; } .dash-op .od-abre { min-height: 36px; }
+  .dash-op .od-lista .btn-icon { width: 28px; height: 28px; }
+  .dash .card .state-box { flex: none; margin: 0; padding: var(--s-1) 0; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: var(--s-3); }
+  .dash .card .state-box .st-ico { width: 32px; height: 32px; margin: 0; flex: none; }
+  .dash .card .state-box > div, .dash .card .state-box :is(h3, p) { margin: 0; text-align: left; }
+  .dash .card > .rola:has(> .state-box) { display: block; }
+  /* Detalhe da tarefa: o último cartão de cada coluna também não estica. */
+  .content > .g-main-side.td { align-items: start; }
+}
+
+/* RD-UX-10, ajuste 2 (17/12): sem rolagem da página nem cartões esticados; o texto não fica por baixo da barra de rolagem. */
+/* Listas com rolagem própria: espaço reservado à barra, para ela não tapar o texto. */
+.card .rola, .fc-card > :is(ul, .rola, .fc-tw, .fc-card-lista), .fc-body :is(.bk-lista, .timeline) { scrollbar-gutter: stable; }
+/* Cronómetro aberto: título e estado em duas linhas curtas, nada parte a meio. */
+.crono-flutuante:not(.min) .crono-tit { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.25; }
+.crono-cab h2, .crono-est, .crono-cab [data-action="crono-pip"] { white-space: nowrap; }
+.crono-cab [data-action="crono-pip"] { flex: none; }
+/* Mapa com poucas obrigações: a tabela ocupa a largura e cada célula diz o estado por extenso. */
+.cellbtn .nome { display: none; }
+@media (min-width: 701px) { .map-largo .cellbtn .nome { display: inline; margin-left: 2px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .map-largo table.map { width: 100%; } }
+/* Cliente (novo e editar): três grupos; o botão Guardar fica no fim do formulário, sem flutuar a meio. */
+.cf-grupo { display: flex; flex-direction: column; min-width: 0; }
+form[data-carteira-form] .form-pe { position: static; border-top: 0; background: none; padding-block: var(--s-3) 0; }
+/* Configurações: duas colunas que empilham pela altura do conteúdo. */
+.cfg-col { display: flex; flex-direction: column; gap: var(--lacuna, var(--s-4)); min-width: 0; }
+.cfg-col > .panel { margin: 0; }
+/* Ficha: colunas de cartões (em todas as larguras os cartões de uma coluna ficam separados). */
+.fc-col { display: flex; flex-direction: column; gap: var(--lacuna, var(--s-4)); min-width: 0; }
+@media (min-width: 1180px) {
+  /* O meu trabalho: três colunas (prioridades; prazos e espera; credenciais, tempo e tarefas). */
+  .dash-op > .od-colunas.od-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .painel-grelha.duas.od-3 > :last-child:nth-child(odd) { grid-column: auto; }
+  /* Estado vazio nos cartões do painel: ícone à esquerda, título e frase um por baixo do outro (não em três colunas estreitas). */
+  .dash .card .state-box { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--s-3); row-gap: 2px; }
+  .dash .card .state-box .st-ico { grid-row: 1 / span 2; }
+  .dash .card .state-box > :not(.st-ico) { grid-column: 2; justify-self: start; }
+  /* Ficha, Resumo e Obrigações: colunas de cartões pela altura do conteúdo; tudo dentro do ecrã. */
+  .fc:has(.fc-grelha.fc-colunas) { height: var(--tela); min-height: 0; }
+  .fc-body > .fc-grelha.fc-colunas { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; align-items: start; }
+  .fc-grelha.fc-colunas.alta > :first-child { grid-row: auto; }
+  .fc-colunas > .fc-col { display: flex; flex-direction: column; gap: var(--lacuna); min-width: 0; min-height: 0; max-height: 100%; }
+  .fc-colunas > .fc-col > .fc-card { flex: none; min-height: 0; }
+  .fc-colunas > .fc-col > .fc-card:has(> :is(ul, .rola, .fc-tw, .fc-dl, .fc-card-lista)) { flex: 0 1 auto; }
+  .fc-grelha.fc-colunas .fc-card > :is(ul, .rola, .fc-tw, .fc-dl, .fc-card-lista) { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  .fc-grelha.fc-colunas .fc-card > * { min-height: 0; }
+  /* Estado vazio num cartão: uma faixa curta (ícone, título e frase), sem ocupar o cartão inteiro. */
+  .fc-colunas .fc-card .state-box { flex: none; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; column-gap: var(--s-3); row-gap: 2px; margin: 0; padding: var(--s-1) 0; text-align: left; }
+  .fc-colunas .fc-card .state-box .st-ico { grid-row: 1 / span 2; width: 32px; height: 32px; margin: 0; }
+  .fc-colunas .fc-card .state-box > :not(.st-ico) { grid-column: 2; margin: 0; text-align: left; justify-self: start; }
+  .fc-colunas .fc-card ul:has(> .li-vazia:not([hidden])) { display: block; }
+  /* Obrigações do mês: uma linha por obrigação (nome, estado, prazo). */
+  .fc-colunas .fc-ob:not(.fc-ob2) li { grid-template-columns: max-content minmax(0, 1fr) 48px; column-gap: var(--s-3); row-gap: 2px; padding: 4px 0; }
+  .fc-colunas .fc-ob:not(.fc-ob2) li > .fc-st { grid-row: 1; grid-column: 2; justify-content: flex-end; }
+  .fc-colunas .fc-ob:not(.fc-ob2) li > .d { grid-row: 1; grid-column: 3; }
+  .fc-colunas .fc-ob:not(.fc-ob2) li > .imp-nota { grid-row: 2; grid-column: 1 / -1; }
+  /* Histórico e outros separadores com um painel: o painel acaba no último registo. */
+  .fc-body > .panel:not(.fc-portal) { flex: 0 1 auto; }
+  .fc-body .panel-body { flex: 0 1 auto; }
+  .fc-body :is(.bk-lista, .timeline, .cv-ficha) { flex: 0 1 auto; }
+  .tl-larga > li { grid-template-columns: 150px minmax(0, 1fr) auto; column-gap: var(--s-5, 20px); border-bottom: 1px solid var(--line); }
+  .tl-larga > li:last-child { border-bottom: 0; }
+  .tl-larga .tl-meta > span:first-child { justify-self: end; text-align: right; white-space: nowrap; }
+  /* Cliente: colunas pela altura dos painéis; o formulário inteiro cabe no ecrã. */
+  .content > form[data-carteira-form] { display: flex; flex-direction: column; flex: none; gap: var(--lacuna); overflow: visible; }
+  .cf-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--lacuna); align-items: start; }
+  form[data-carteira-form] .field:has(> [name="firstMonth"]) { grid-column: 1 / -1; } form[data-carteira-form] [name="firstMonth"] { max-width: calc(50% - var(--s-2)); }
+  form[data-carteira-form] .cf-g2 fieldset.field { gap: 4px var(--s-4); }
+  .cf-colunas > .cf-grupo, .cf-grupo > .mt-4 { margin: 0; }
+  .cf-grupo { gap: var(--lacuna); }
+  form[data-carteira-form] .cf-grupo .panel-body { padding-block: var(--s-3); } form[data-carteira-form] .cf-grupo .grid { row-gap: 10px; }
+  form[data-carteira-form] .form-pe { padding: 0; }
+  /* Configurações. */
+  .content[data-ecra="s27-configuracoes"] > .grid.cfg-grelha { flex: none; grid-auto-rows: auto; align-items: start; }
+  .cfg-grelha .dl { grid-template-columns: minmax(140px, 32%) minmax(0, 1fr); }
+}
+/* Cliente em ecrãs de 1180 a 1399 px: duas colunas (identificação, representante e empresa à esquerda; enquadramento à direita), campos legíveis. */
+@media (min-width: 1180px) and (max-width: 1399px) {
+  .cf-colunas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cf-colunas > .cf-g1 { grid-area: 1 / 1; } .cf-colunas > .cf-g2 { grid-area: 1 / 2 / span 2; }
+  /* Representante por baixo da identificação; detalhes da empresa numa faixa a toda a largura, cinco campos lado a lado. */
+  .cf-colunas > .cf-g3 { display: contents; } .cf-g3 > :first-child { grid-area: 2 / 1; } .cf-g3 > :last-child { grid-area: 3 / 1 / auto / span 2; }
+  form[data-carteira-form] .cf-g3 > :last-child .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+/* Configurações no telemóvel: rótulo por cima do valor, o texto usa a largura toda. */
+@media (max-width: 640px) { .cfg-grelha .dl { grid-template-columns: minmax(0, 1fr); } .cfg-grelha .dl dt { padding-bottom: 0; border-bottom: 0; } .cfg-grelha .dl dd { padding-top: 2px; } }

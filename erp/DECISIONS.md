@@ -101,3 +101,6 @@ Aprovado pelo Luiz: a fase 0 e um mês único de arranque para toda a carteira. 
 
 ## 2026-12-16: composição dos ecrãs (RD-UX-10)
 Pedido do Luiz: os cartões deixam de encolher até à altura do conteúdo. A área principal ocupa o espaço útil, os cartões da mesma linha partilham topo e fundo e a ficha e os painéis deixam de usar colunas independentes. Substitui a regra "cada cartão tem a altura do conteúdo" da RD-UX-09; o conteúdo e os critérios dos cartões mantêm-se. Consequências: cartões com poucos dados têm folga por dentro, com estado vazio quando não há registos; ecrãs novos usam `superficie()`, `vazio()`, `.painel-grelha` ou `.fc-grelha` em vez de regras próprias.
+
+## 2026-12-17: critério do MVP de 18/12
+Decisão do Luiz: o prazo de 18/12/2026 mantém-se e o MVP é a homologação validada por ele, com dados sintéticos. A produção com dados reais fica fora deste marco e mantém os bloqueios de `docs/PRODUCTION_GATE.md`.

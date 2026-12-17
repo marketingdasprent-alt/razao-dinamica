@@ -1,11 +1,18 @@
 Estado: Confirmado
 # Contexto: ERP Razão Dinâmica
-Atualizado: 2026-12-17 · branch `mvp/integracao` em `C:/dev/razao-dinamica/erp` · último commit de código `80eec8e` (publicação registada neste commit de documentação)
+Atualizado: 2026-12-17 · branch `mvp/ux10-ajustes` (a partir de `mvp/integracao`) em `C:/dev/razao-dinamica/erp` · último commit de código `13f305e`, publicado em homologação
 
 ## Objetivo atual
 Cargos e permissões editáveis (RD-CARGOS-01) sobre o candidato RC1, em homologação para validação do PO (Luiz). Tela de cargos aprovada pelo Luiz em 15/12 e matriz do Administrativo confirmada. RC1 **não aprovado** pelo Luiz em 15/12 (D5): pediu ajustes de UI/UX e conferência de todos os fluxos, só em computador (telemóvel suspenso até ordem dele); D1 a D4 resolvidas. Dados só sintéticos; produção, `rd-erp-preview` e CRM intocados.
 
-## Publicação atual em homologação (2026-12-17)
+## Publicação atual em homologação (2026-12-17, 14:25)
+- Autorização: Luiz, para incluir as alterações locais antes de validar. Código `13f305e`, tag `ux10-13f305e`, versão `be9135b2-08f8-4942-a405-13040e3895af`. Sem push para GitHub.
+- Entrou: seis indicadores em O meu trabalho, sinais nos cantos do Mapa, arrastar tarefas no quadro e ajuste dos painéis. Só `backoffice/` e testes; sem alterações no Worker nem migrações.
+- Check em cópia limpa do commit: tipos, 297/297 testes e build. Regressões remotas: RC1 33/33, cofre 24/24, cargos 32/32, D3/D4 12/12. Ficheiros servidos iguais ao commit.
+- Versão candidata à validação do MVP pelo Luiz (issue ENG-7 no Linear). Reverter: `npx wrangler rollback 4cfe8a3b-7d82-4a4b-b09a-9edfb7acf7bd -c wrangler.homolog.jsonc`.
+- Fora desta versão: o redesenho de Permissões e cargos, em curso e por gravar em `backoffice/app.js` e `backoffice/styles.css`.
+
+## Publicação anterior em homologação (2026-12-17, 10:29)
 - Autorização: Luiz, «5- sim», para commit e homologação. Código `80eec8e8a2ac47bd3a6855fd687e426a93647888`; tag local e Cloudflare `ux10-80eec8e`. Sem push para GitHub.
 - Versão ativa a 100%: `4cfe8a3b-7d82-4a4b-b09a-9edfb7acf7bd`, confirmada na lista de deployments. Endereço: https://rd-erp-homolog.marketing-dasprent.workers.dev.
 - D1 `rd-erp-homolog`: marcador Time Travel ANTES das migrações 0021/0022: `0000004c-00000000-00005144-5d96fe151b41c1def4c54400e85d4b9f`. Guardado antes de qualquer migração; sujeito ao prazo de retenção da D1.

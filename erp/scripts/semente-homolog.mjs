@@ -40,13 +40,14 @@ const ck = (await chamar('POST', '/api/auth/entrar', { email: 'administrador@hom
 
 const nomes = ['Padaria Ensaio, Lda', 'Oficina Teste, Lda', 'Clínica Fictícia, Lda', 'Têxteis Exemplo, SA', 'Café Demonstração, Lda', 'Gráfica Ensaio, Unip. Lda'];
 const cli = [];
+const mesRef = emDias(-new Date().getDate()).slice(0, 7); // mês anterior: o de referência
 for (const [i, name] of nomes.entries()) {
-  const { cliente } = await json('POST', '/api/clientes', { cliente: { name, nif: nif(2000 + i * 41), type: 'Coletiva', status: 'Ativo', regime: i % 3 ? 'mensal' : 'trimestral', cc: ids.contabilista, tc: i < 3 ? ids.tecnico : ids.administrativo, workers: i % 2 ? 0 : 3, contab: 'Organizada', email: `geral${i}@cliente.invalid` } }, ck);
+  const { cliente } = await json('POST', '/api/clientes', { cliente: { name, nif: nif(2000 + i * 41), type: 'Coletiva', status: 'Ativo', regime: i % 3 ? 'mensal' : 'trimestral', cc: ids.contabilista, tc: i < 3 ? ids.tecnico : ids.administrativo, workers: i % 2 ? 0 : 3, contab: 'Organizada', firstMonth: mesRef, email: `geral${i}@cliente.invalid` } }, ck);
   if (!cliente) throw new Error('Falhou a criação do cliente sintético ' + name);
   cli.push(cliente);
 }
 const hoje = new Date(); const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-await json('GET', `/api/periodo?y=${ref.getFullYear()}&m=${ref.getMonth()}`, null, ck); // gera as obrigações do período
+await json('GET', `/api/periodo?y=${ref.getFullYear()}&m=${ref.getMonth()}`, null, ck); // confirma que o período responde (as obrigações nascem ao criar os clientes)
 const tarefas = [];
 for (const [c, title, d] of [[0, 'Pedir extratos bancários', -3], [1, 'Conferir faturas de fornecedores', 0], [2, 'Atualizar dados de contacto', 4], [4, 'Rever avença anual', 9]]) {
   const { tarefa } = await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[c].id, title, owner: c < 3 ? ids.tecnico : ids.administrativo, due: emDias(d), priority: 'Normal' }, ck);

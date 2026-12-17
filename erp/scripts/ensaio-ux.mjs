@@ -1,12 +1,13 @@
 // Ensaio visual isolado: Worker real sobre D1 em memória, com dados descartáveis. Nada é gravado em disco.
 // Uso: node scripts/ensaio-ux.mjs [--porta=8791] [--vazio]   (--vazio: contas sem clientes)
-// Contas: administrativo@ensaio.test (AF) e administrador@ensaio.test (SG); palavra-passe abaixo, só para este ensaio.
+// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) e tecnico@ensaio.test (TC); palavra-passe abaixo, só para este ensaio.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { d1 } from '../tests/_helpers.mjs';
 import { tratar, MODULOS_OCULTOS } from '../worker/index.mjs';
+import { rotinaDiaria } from '../worker/geracao.mjs';
 import { criarUtilizador } from '../worker/auth.mjs';
 import { aleatorio, derivar, ITERACOES } from '../worker/util.mjs';
 
@@ -30,25 +31,32 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const emDias = (n) => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 const ids = {};
-for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio']]) {
+for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio'], ['contabilista', 'CC', 'Rita Ensaio'], ['tecnico', 'TC', 'Tomás Ensaio']]) {
   ids[k] = await criarUtilizador(env.DB, env.PEPPER, { email: k + '@ensaio.test', nome, perfil, palavra: PALAVRA, deveMudar: false });
 }
 const ck = {};
 for (const k of Object.keys(ids)) ck[k] = (await chamar('POST', '/api/auth/entrar', { email: k + '@ensaio.test', palavra: PALAVRA })).headers.get('set-cookie').split(';')[0];
 
 if (!VAZIO) {
+  const mesRef = iso(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth() - 1, 15))).slice(0, 7); // mês de referência
   const nomes = ['Padaria Ensaio, Lda', 'Oficina Teste, Lda', 'Clínica Fictícia, Lda', 'Têxteis Exemplo, SA', 'Café Demonstração, Lda', 'Gráfica Ensaio, Unip. Lda'];
   const cli = [];
   for (const [i, name] of nomes.entries()) {
     const tc = i < 4 ? ids.administrativo : ids.administrador; // 4 clientes com o Administrativo como técnico
-    const { cliente } = await json('POST', '/api/clientes', { cliente: { name, nif: nif(1000 + i * 37), type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.administrador, tc, workers: i % 2 ? 0 : 3, contab: 'Organizada', tags: [] } }, ck.administrador);
+    const { cliente } = await json('POST', '/api/clientes', { cliente: { name, nif: nif(1000 + i * 37), type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.administrador, tc, workers: i % 2 ? 0 : 3, contab: 'Organizada', firstMonth: mesRef, tags: [] } }, ck.administrador);
     cli.push(cliente);
   }
   // Conta de portal descartável para o ensaio visual local.
   const salPortal = aleatorio(16);
   await env.DB.prepare('INSERT INTO portal_utilizadores (id,cliente,email,nome,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,0,?)')
     .bind('pu_ensaio', cli[0].id, 'portal@ensaio.test', 'Cliente Ensaio', salPortal, await derivar(PALAVRA, salPortal, env.PEPPER), ITERACOES, Date.now()).run();
-  // Estados variados no período de referência (mês anterior): execução, revisão, pronta, bloqueada, a aguardar documentos.
+  // Regras validadas menos o SAF-T, para ver lado a lado atrasos e prazos por validar.
+  for (const id of ['ivad', 'ivap', 'dmr', 'ret', 'ssdr', 'ssp']) await json('POST', '/api/obrigacoes/regras/validar', { id, nota: 'Ensaio' }, ck.administrador);
+  // Regime por confirmar: sem obrigações de IVA até alguém confirmar (RD-FLUXOS-01, B09).
+  await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1 WHERE id = ?').bind(cli[3].id).run();
+  await env.DB.prepare("DELETE FROM obrigacoes WHERE cliente = ? AND def IN ('efat','ivad','ivap')").bind(cli[3].id).run();
+  await rotinaDiaria(env.DB);
+  // Estados variados no período de referência (mês anterior): execução, revisão, pronta e duas com impedimento.
   const hoje = new Date(); const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); const y = ref.getFullYear(), m = ref.getMonth();
   const per = await json('GET', `/api/periodo?y=${y}&m=${m}`, null, ck.administrador);
   const cel = (c, o) => per.linhas.find((l) => l.c === c)?.celulas[o];
@@ -57,10 +65,11 @@ if (!VAZIO) {
     const [e] = (await json('POST', '/api/obrigacoes/alterar', { pedidos: [{ y, m, c, o, st, ver: x.ver, ...extra }] }, ck.administrador)).eventos || [];
     if (e) { x.st = st; x.ver = e.ver; }
   };
+  const impedir = (c, o, tipo, motivo) => json('POST', '/api/obrigacoes/impedimento', { acao: 'abrir', pedidos: [{ y, m, c, o, ver: cel(c, o).ver }], tipo, motivo }, ck.administrador);
   await passo(cli[0].id, 'ivad', 'ex');
   await passo(cli[1].id, 'ivad', 'ex'); await passo(cli[1].id, 'ivad', 'rv');
-  await passo(cli[2].id, 'dmr', 'bl', { motivo: 'Cliente sem acesso ao portal (ensaio).' });
-  await passo(cli[0].id, 'ssp', 'ad');
+  await impedir(cli[2].id, 'dmr', 'acesso', 'Cliente sem acesso ao portal (ensaio)');
+  await impedir(cli[0].id, 'ssp', 'documentos', 'Falta o mapa de férias (ensaio)');
   await passo(cli[4].id, 'ivad', 'ex'); await passo(cli[4].id, 'ivad', 'rv'); await passo(cli[4].id, 'ivad', 'ps');
   await passo(cli[5].id, 'efat', 'ex'); await passo(cli[5].id, 'efat', 'rv');
   // Tarefas: atrasada, hoje, esta semana e mais tarde; uma da equipa.
@@ -87,7 +96,7 @@ createServer(async (req, res) => {
     const corpo = ['GET', 'HEAD'].includes(req.method) ? undefined : await new Promise((ok) => { const b = []; req.on('data', (x) => b.push(x)); req.on('end', () => ok(Buffer.concat(b))); });
     const pedidoW = new Request(ORIGEM + req.url, { method: req.method, headers: req.headers, body: corpo });
     let r;
-    try { r = await tratar(pedidoW, env); } catch (e) { r = Response.json({ erro: e.status ? e.message : 'Erro interno.' }, { status: e.status || 500 }); if (!e.status) console.error(e); }
+    try { r = await tratar(pedidoW, env); } catch (e) { r = Response.json({ ...(e.extra || {}), erro: e.status ? e.message : 'Erro interno.' }, { status: e.status || 500 }); if (!e.status) console.error(e); }
     if (r) { res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); return; }
     const caminho = normalize(join(raiz, decodeURIComponent(new URL(req.url, ORIGEM).pathname === '/' ? 'index.html' : new URL(req.url, ORIGEM).pathname)));
     if (!caminho.startsWith(normalize(raiz))) { res.writeHead(403).end(); return; }

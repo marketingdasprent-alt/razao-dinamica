@@ -20,5 +20,8 @@ Pontos de entrada para desenvolver e retomar a aplicação local.
 - [RD-UX-04/README.md](RD-UX-04/README.md): O meu trabalho simplificado e cronómetro global na barra do topo. Capturas em `RD-UX-04/screenshots/`.
 - [RD-UX-05/README.md](RD-UX-05/README.md): busca rápida de credenciais e palavra-passe do cofre por utilizador. Capturas em `RD-UX-05/screenshots/`.
 - [RD-UX-06/README.md](RD-UX-06/README.md): conferência de todos os fluxos, ajustes de UI/UX e decisões pendentes do PO. Capturas em `RD-UX-06/screenshots/`.
+- [RD-UX-10/README.md](RD-UX-10/README.md): sistema de composição de todos os ecrãs, estados vazios e acabamentos. Por validar. Capturas em `RD-UX-10/screenshots/`.
+- [RD-UX-09/README.md](RD-UX-09/README.md): Painel e O meu trabalho redesenhados, restantes menus com menos texto e sem espaço vazio. Por validar. Capturas antes e depois em `RD-UX-09/screenshots/`.
 - [RD-UX-08/README.md](RD-UX-08/README.md): listas em páginas e ficha do cliente sem rolagem.
 - [RD-UX-07/README.md](RD-UX-07/README.md): ecrãs estáticos e mais compactos no computador. Capturas em `RD-UX-07/screenshots/`.
+- [RD-FLUXOS-01/README.md](RD-FLUXOS-01/README.md): proposta para fechar o ciclo operacional (diagnóstico, referências, transições, decisões, backlog e cenários). Fase 0 feita em local; fases 1 a 4 por decidir.

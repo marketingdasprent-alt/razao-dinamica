@@ -1,6 +1,7 @@
 import { Falha, json, corpo } from './util.mjs';
-import { listar, gravar, prever, importar } from './clientes.mjs';
-import { periodo, alterar, validarRegra, confirmarRegime } from './obrigacoes.mjs';
+import { listar, gravar, previa, prever, importar } from './clientes.mjs';
+import { periodo, alterar, impedir, manter, validarRegra, confirmarRegime } from './obrigacoes.mjs';
+import * as geracao from './geracao.mjs';
 import * as tarefas from './tarefas.mjs';
 import * as horas from './horas.mjs';
 import * as acessos from './acessos.mjs';
@@ -60,6 +61,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/utilizadores/cargo') return json(200, await cargos.atribuir(db, sessao, await corpo(req)));
   if (rota === 'GET /api/utilizadores') return json(200, await utilizadores.listar(db, sessao));
   if (rota === 'POST /api/utilizadores') return json(201, await utilizadores.criar(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'POST /api/utilizadores/trabalho') return json(200, await utilizadores.trabalho(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/desativar') return json(200, await utilizadores.desativar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/reativar') return json(200, await utilizadores.reativar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/repor') return json(200, await utilizadores.repor(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
@@ -73,7 +75,8 @@ export async function tratar(req, env) {
     return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
       email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
   }
-  if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
+  if (rota === 'POST /api/clientes') { const b = await corpo(req); return json(200, { cliente: await gravar(db, sessao, b?.cliente, b?.mudanca, b?.marca) }); }
+  if (rota === 'POST /api/clientes/previa') { const b = await corpo(req); return json(200, await previa(db, sessao, b?.cliente, b?.mudanca)); }
   if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
   if (rota === 'POST /api/clientes/importar') return json(200, { importados: await importar(db, sessao, (await corpo(req))?.csv) });
   if (rota === 'GET /api/periodo') {
@@ -84,6 +87,10 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/obrigacoes/regras/validar') { const c = await corpo(req); return json(200, await validarRegra(db, sessao, c?.id, c?.nota)); }
   if (rota === 'POST /api/obrigacoes/regime/confirmar') return json(200, await confirmarRegime(db, sessao, (await corpo(req))?.cliente));
   if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
+  if (rota === 'POST /api/obrigacoes/impedimento') return json(200, await impedir(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/obrigacoes/manter') return json(200, await manter(db, sessao, await corpo(req)));
+  if (rota === 'GET /api/geracao') return json(200, await geracao.estado(db, sessao));
+  if (rota === 'POST /api/geracao') return json(200, await geracao.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/leads' && !MODULOS_OCULTOS.has('leads')) return json(200, await leads.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
   if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '', url.searchParams.get('utilizador') || '') });
@@ -141,5 +148,9 @@ export default {
     for (const [k, v] of Object.entries(CABECALHOS)) r.headers.set(k, v);
     if (env.HOMOLOGACAO === '1') r.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return r;
+  },
+  // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
+  async scheduled(_evento, env) {
+    try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); throw e; }
   },
 };

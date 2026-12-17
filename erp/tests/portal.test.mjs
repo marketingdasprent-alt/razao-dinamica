@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { ambiente, falha, origem, pedido } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 import { periodosPortal } from '../worker/portal.mjs';
+import { OBRIGACOES, versaoRegra } from '../worker/obrigacoes.mjs';
 
 const r2 = () => { const m = new Map(); return { m, put: async (k, v) => { m.set(k, v); }, get: async (k) => (m.has(k) ? { body: m.get(k) } : null), delete: async (k) => { m.delete(k); } }; };
 const PDF = (t = 'a') => new TextEncoder().encode('%PDF-1.7 ' + t);
@@ -161,18 +162,20 @@ test('obrigações: só estado resumido, sem notas, comentários, responsáveis 
   await env.DB.prepare('DELETE FROM obrigacoes WHERE cliente IN (?, ?)').bind(A.id, B.id).run();
   const ob = (c, def, p, estado, nota) => env.DB.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel,evid,nota) VALUES (?,?,?,?,?,?,'2099-12-20','2026-12-17',?,'COMPROVATIVO-INTERNO',?)")
     .bind(`o_${c}_${def}_${p.m}`, c, def, p.y, p.m, estado, ids.tc1, nota).run();
-  await ob(A.id, 'ivad', atual, 'ad', 'NOTA INTERNA SECRETA');
+  for (const o of OBRIGACOES) if (o.confirmado) await env.DB.prepare('INSERT INTO obrigacoes_regras_validacao (regra,versao,validado_por,validado_em) VALUES (?,?,?,1)').bind(o.id, versaoRegra(o), ids.af).run();
+  await ob(A.id, 'ivad', atual, 'pe', 'NOTA INTERNA SECRETA');
+  await env.DB.prepare("INSERT INTO impedimentos (id,obrigacao,tipo,motivo,resolve,aberto_em,aberto_por) VALUES ('i1',?,'documentos','MOTIVO INTERNO',?,1,?)").bind(`o_${A.id}_ivad_${atual.m}`, ids.tc1, ids.tc1).run();
   await ob(A.id, 'efat', atual, 'rv', '');
   await ob(A.id, 'dmr', anterior, 'su', '');
   await ob(A.id, 'ret', anterior, 'ok', '');
   await ob(A.id, 'ssp', atual, 'na', '');
   await ob(A.id, 'fecho', atual, 'ex', '');
   await ob(B.id, 'ivap', atual, 'pe', 'nota de B');
-  await env.DB.prepare("INSERT INTO obrigacoes_eventos (obrigacao,ver,em,utilizador,perfil,tipo,de,para,comentario) VALUES (?,1,?,?,'TC','comentario','ad','ad','COMENTARIO INTERNO')")
+  await env.DB.prepare("INSERT INTO obrigacoes_eventos (obrigacao,ver,em,utilizador,perfil,tipo,de,para,comentario) VALUES (?,1,?,?,'TC','comentario','pe','pe','COMENTARIO INTERNO')")
     .bind(`o_${A.id}_ivad_${atual.m}`, Date.now(), ids.tc1).run();
   const r = await (await resumo(env, pa)).json();
   const txt = JSON.stringify(r.obrigacoes);
-  for (const proibido of ['NOTA INTERNA', 'COMENTARIO INTERNO', 'COMPROVATIVO', ids.tc1, '2026-12-17', 'nota de B', 'Fecho']) assert.ok(!txt.includes(proibido), proibido);
+  for (const proibido of ['NOTA INTERNA', 'MOTIVO INTERNO', 'COMENTARIO INTERNO', 'COMPROVATIVO', ids.tc1, '2026-12-17', 'nota de B', 'Fecho']) assert.ok(!txt.includes(proibido), proibido);
   assert.deepEqual(Object.keys(r.obrigacoes[0]).sort(), ['ano', 'estado', 'mes', 'nome', 'prazo', 'semPedido']);
   const por = Object.fromEntries(r.obrigacoes.map((o) => [o.nome, o.estado]));
   assert.equal(por['Declaração periódica de IVA'], 'Precisamos de documentos');
@@ -213,7 +216,10 @@ test('obrigações no portal: prazo ultrapassado e documentos em falta sem pedid
   await env.DB.prepare('DELETE FROM obrigacoes WHERE cliente = ?').bind(A.id).run();
   const ob = (def, estado, prazo) => env.DB.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel) VALUES (?,?,?,?,?,?,?,'2020-01-01',?)")
     .bind('o_' + def, A.id, def, p.y, p.m, estado, prazo, ids.tc1).run();
-  await ob('efat', 'pe', '2020-01-05'); await ob('dmr', 'su', '2020-01-10'); await ob('ret', 'ex', '2099-01-20'); await ob('ivad', 'ad', '2020-01-20');
+  await ob('efat', 'pe', '2020-01-05'); await ob('dmr', 'su', '2020-01-10'); await ob('ret', 'ex', '2099-01-20'); await ob('ivad', 'pe', '2020-01-20');
+  await env.DB.prepare("INSERT INTO impedimentos (id,obrigacao,tipo,motivo,resolve,aberto_em,aberto_por) VALUES ('i1','o_ivad','documentos','Faltam extratos',?,1,?)").bind(ids.tc1, ids.tc1).run();
+  assert.deepEqual((await (await resumo(env, pa)).json()).obrigacoes, [], 'prazos por validar não chegam ao cliente');
+  for (const o of OBRIGACOES) if (o.confirmado) await env.DB.prepare('INSERT INTO obrigacoes_regras_validacao (regra,versao,validado_por,validado_em) VALUES (?,?,?,1)').bind(o.id, versaoRegra(o), ids.af).run();
   const ver = async () => Object.fromEntries((await (await resumo(env, pa)).json()).obrigacoes.map((o) => [o.nome.split(' ').slice(0, 2).join(' '), [o.estado, o.semPedido]]));
   let v = await ver();
   assert.deepEqual(v['Comunicação de'], ['Prazo ultrapassado', false]);

@@ -6,6 +6,8 @@
   "workers_dev": false,
   // Domínio próprio na zona razaodinamica.pt (DNS e certificado criados no deploy).
   "routes": [{ "pattern": "app.razaodinamica.pt", "custom_domain": true }],
+  // Geração diária das obrigações, 05:00 UTC (worker/geracao.mjs). Só passa a correr no próximo deploy.
+  "triggers": { "crons": ["0 5 * * *"] },
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   // Ficheiros dos documentos dos clientes (worker/documentos.mjs).
   "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-docs" }],

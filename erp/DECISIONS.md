@@ -92,3 +92,12 @@ Decisões do Luiz: (1) resumo mensal de horas por cliente e por tarefa, com CSV;
 
 ## 2026-12-15: cronómetro em janela flutuante
 Pedido do Luiz: o relógio da barra do topo abre uma janela própria, por cima dos outros programas. Usa Document Picture-in-Picture, sem dependências nem instalação. Consequências: só Chrome e Edge no computador; os navegadores não dão botão de minimizar a esta janela, por isso há "Reduzir"; sem suporte, abre o painel arrastável na página.
+
+## 2026-12-15: estrutura do Painel e de O meu trabalho (RD-UX-09)
+Pedido do Luiz: menos texto e menos espaço vazio. O Painel perde o cartão Pendências de documentos, cujos pedidos fora do prazo passam para o indicador Pedidos de documentos. O meu trabalho fica com quatro cartões: Prioridades, Credenciais, A aguardar resposta e Tempo de hoje; Próximos prazos e Tarefas só aparecem com itens que não estejam em Prioridades. Cada cartão tem a altura do conteúdo. O cronómetro da página começa no canto inferior direito; no Chrome e no Edge o relógio do topo continua a abrir a janela flutuante. Escolha de implementação, por validar: como o pedido não tem responsável, "Atribuído a mim" inclui os que a pessoa criou e os dos clientes por que responde.
+
+## 2026-12-16: primeiro mês a tratar por cliente (RD-FLUXOS-01, fase 0)
+Aprovado pelo Luiz: a fase 0 e um mês único de arranque para toda a carteira. Cada cliente guarda o primeiro mês de referência a tratar e o gerador ignora os anteriores. É obrigatório ao criar e não tem valor sugerido, porque um mês tardio esconde prazos reais (o IVA de outubro vence em dezembro). Adiar o mês não apaga obrigações existentes. Consequências: migração `0021`, com novembro de 2026 nos clientes já existentes, a confirmar pelo Luiz; a importação de produção recebe o mês por parâmetro.
+
+## 2026-12-16: composição dos ecrãs (RD-UX-10)
+Pedido do Luiz: os cartões deixam de encolher até à altura do conteúdo. A área principal ocupa o espaço útil, os cartões da mesma linha partilham topo e fundo e a ficha e os painéis deixam de usar colunas independentes. Substitui a regra "cada cartão tem a altura do conteúdo" da RD-UX-09; o conteúdo e os critérios dos cartões mantêm-se. Consequências: cartões com poucos dados têm folga por dentro, com estado vazio quando não há registos; ecrãs novos usam `superficie()`, `vazio()`, `.painel-grelha` ou `.fc-grelha` em vez de regras próprias.

@@ -1,0 +1,1324 @@
+{
+  "resultados": [
+    {
+      "perfil": "1440",
+      "tela": "s03-dashboard",
+      "captura": "1440__s03-dashboard.png",
+      "titulo": "Bom dia, Helena 👋",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [
+        {
+          "el": "div.table-scroll «table-scroll rola»",
+          "vertical": 40,
+          "horizontal": 0,
+          "altura": 201
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Café Demonstração, Lda",
+        "Gráfica Ensaio, Unip. Lda"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «Acessos a expirarPróximos 30 diasVer tudo →» → Acessos a expirar Próximos 30 dias Ver tudo → Nenhum acesso a expirar Não há acessos com fim de validade nos próximos 30"
+      ],
+      "erro": false,
+      "url": "#/s03-dashboard"
+    },
+    {
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "1440__meu-trabalho.png",
+      "titulo": "O meu trabalho",
+      "rolagemPagina": 326,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1142,
+      "internos": [
+        {
+          "el": "ul.od-lista «od-lista rola»",
+          "vertical": 88,
+          "horizontal": 0,
+          "altura": 176
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Em atraso,",
+        "Em atraso,",
+        "Pesquisar cliente ou serviço"
+      ],
+      "vazios": [
+        {
+          "cartao": "section.card «TarefasVer tudo →»",
+          "altura": 354,
+          "vazio": 253
+        }
+      ],
+      "semConteudo": [
+        "section.card «CredenciaisVer tudo →» → Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem ",
+        "section.card «A aguardar resposta» → A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+        "section.card «Tempo de hojeVer registos →» → Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Re"
+      ],
+      "erro": false,
+      "url": "#/meu-trabalho"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s11-tarefas-lista",
+      "captura": "1440__s11-tarefas-lista.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente",
+        "Cronómetro"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s11-tarefas-lista"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s12-tarefas-kanban",
+      "captura": "1440__s12-tarefas-kanban.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s12-tarefas-kanban"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s10-calendario-fiscal",
+      "captura": "1440__s10-calendario-fiscal.png",
+      "titulo": "Agenda fiscal",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s10-calendario-fiscal"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s04-clientes",
+      "captura": "1440__s04-clientes.png",
+      "titulo": "Carteira de clientes",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Pesquisar clientes",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+    },
+    {
+      "perfil": "1440",
+      "tela": "s05-novo-cliente",
+      "captura": "1440__s05-novo-cliente.png",
+      "titulo": "Novo cliente",
+      "rolagemPagina": 269,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1085,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s05-novo-cliente"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s18-pedidos-documentos",
+      "captura": "1440__s18-pedidos-documentos.png",
+      "titulo": "Pedidos de documentos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s18-pedidos-documentos"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s17-documentos",
+      "captura": "1440__s17-documentos.png",
+      "titulo": "Gestão documental",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s17-documentos"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s07-cofre-acessos",
+      "captura": "1440__s07-cofre-acessos.png",
+      "titulo": "Cofre de acessos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [
+        "details.card «Nenhum resultado para estes filtros» → Registo do cofre Últimos 200 eventos, só o administrador vê"
+      ],
+      "erro": false,
+      "url": "#/s07-cofre-acessos"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s08-mapa-mensal",
+      "captura": "1440__s08-mapa-mensal.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 136,
+          "altura": 526
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "1440",
+      "tela": "s14-fecho-mensal",
+      "captura": "1440__s14-fecho-mensal.png",
+      "titulo": "Sem permissão",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s14-fecho-mensal"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s19-registo-horas",
+      "captura": "1440__s19-registo-horas.png",
+      "titulo": "Registo de horas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Colaborador",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s19-registo-horas"
+    },
+    {
+      "perfil": "1440",
+      "tela": "regras-fiscais",
+      "captura": "1440__regras-fiscais.png",
+      "titulo": "Regras fiscais",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/regras-fiscais"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s23-permissoes",
+      "captura": "1440__s23-permissoes.png",
+      "titulo": "Permissões",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s23-permissoes"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s25-auditoria",
+      "captura": "1440__s25-auditoria.png",
+      "titulo": "Auditoria",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s25-auditoria"
+    },
+    {
+      "perfil": "1440",
+      "tela": "s27-configuracoes",
+      "captura": "1440__s27-configuracoes.png",
+      "titulo": "Configurações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s27-configuracoes"
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha",
+      "captura": "1440__ficha.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s06-ficha-cliente?id=c_8b6e473637d51000"
+    },
+    {
+      "perfil": "1440",
+      "tela": "detalhe-tarefa",
+      "captura": "1440__detalhe-tarefa.png",
+      "titulo": "Pedir extratos bancários de novembro",
+      "rolagemPagina": 74,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 890,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s13-detalhe-tarefa?id=A-22334ca1-0b13-4892-a88a-c959480c7f7d"
+    },
+    {
+      "perfil": "1440",
+      "tela": "mapa-popover",
+      "captura": "1440__mapa-popover.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 136,
+          "altura": 526
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "1440",
+      "tela": "obrigacao-detalhe",
+      "captura": "1440__obrigacao-detalhe.png",
+      "titulo": "Comunicação de faturas (e-fatura)",
+      "rolagemPagina": 168,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 984,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=c_8b6e473637d51000&o=efat"
+    },
+    {
+      "perfil": "1440",
+      "tela": "modal-nova-tarefa",
+      "captura": "1440__modal-nova-tarefa.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente",
+        "Cronómetro"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s11-tarefas-lista?acao=nova"
+    },
+    {
+      "perfil": "1440",
+      "tela": "modal-novo-pedido",
+      "captura": "1440__modal-novo-pedido.png",
+      "titulo": "Pedidos de documentos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 816,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s18-pedidos-documentos?new=1"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s03-dashboard",
+      "captura": "1280__s03-dashboard.png",
+      "titulo": "Bom dia, Helena 👋",
+      "rolagemPagina": 7,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 643,
+      "internos": [
+        {
+          "el": "div.table-scroll «table-scroll rola»",
+          "vertical": 129,
+          "horizontal": 0,
+          "altura": 112
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Café Demonstração, Lda",
+        "Clínica Fictícia, Lda",
+        "Padaria Ensaio, Lda",
+        "Gráfica Ensaio, Unip. Lda",
+        "Oficina Teste, Lda"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «Acessos a expirarPróximos 30 diasVer tudo →» → Acessos a expirar Próximos 30 dias Ver tudo → Nenhum acesso a expirar Não há acessos com fim de validade nos próximos 30"
+      ],
+      "erro": false,
+      "url": "#/s03-dashboard"
+    },
+    {
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "1280__meu-trabalho.png",
+      "titulo": "O meu trabalho",
+      "rolagemPagina": 314,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 950,
+      "internos": [
+        {
+          "el": "ul.od-lista «od-lista rola»",
+          "vertical": 120,
+          "horizontal": 0,
+          "altura": 120
+        },
+        {
+          "el": "div.rola «Sem acessos na sua carteira»",
+          "vertical": 56,
+          "horizontal": 0,
+          "altura": 73
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Em atraso,",
+        "Em atraso,",
+        "Pesquisar cliente ou serviço"
+      ],
+      "vazios": [
+        {
+          "cartao": "section.card «TarefasVer tudo →»",
+          "altura": 346,
+          "vazio": 253
+        }
+      ],
+      "semConteudo": [
+        "section.card «CredenciaisVer tudo →» → Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem ",
+        "section.card «A aguardar resposta» → A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+        "section.card «Tempo de hojeVer registos →» → Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Re"
+      ],
+      "erro": false,
+      "url": "#/meu-trabalho"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s11-tarefas-lista",
+      "captura": "1280__s11-tarefas-lista.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente",
+        "Cronómetro"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s11-tarefas-lista"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s12-tarefas-kanban",
+      "captura": "1280__s12-tarefas-kanban.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s12-tarefas-kanban"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s10-calendario-fiscal",
+      "captura": "1280__s10-calendario-fiscal.png",
+      "titulo": "Agenda fiscal",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "IRC 3.º PPC: 6 clientes",
+        "Retenções: 3 clientes",
+        "SS contrib.: 3 clientes"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s10-calendario-fiscal"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s04-clientes",
+      "captura": "1280__s04-clientes.png",
+      "titulo": "Carteira de clientes",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Pesquisar clientes",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+    },
+    {
+      "perfil": "1280",
+      "tela": "s05-novo-cliente",
+      "captura": "1280__s05-novo-cliente.png",
+      "titulo": "Novo cliente",
+      "rolagemPagina": 441,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1077,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s05-novo-cliente"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s18-pedidos-documentos",
+      "captura": "1280__s18-pedidos-documentos.png",
+      "titulo": "Pedidos de documentos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "div.table-wrap «Ainda não há pedidos de documentos»",
+          "vertical": 16,
+          "horizontal": 0,
+          "altura": 394
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s18-pedidos-documentos"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s17-documentos",
+      "captura": "1280__s17-documentos.png",
+      "titulo": "Gestão documental",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "div.table-wrap «O arquivo está pronto para receber documentos»",
+          "vertical": 96,
+          "horizontal": 0,
+          "altura": 314
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s17-documentos"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s07-cofre-acessos",
+      "captura": "1280__s07-cofre-acessos.png",
+      "titulo": "Cofre de acessos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [
+        "details.card «Nenhum resultado para estes filtros» → Registo do cofre Últimos 200 eventos, só o administrador vê"
+      ],
+      "erro": false,
+      "url": "#/s07-cofre-acessos"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s08-mapa-mensal",
+      "captura": "1280__s08-mapa-mensal.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 284,
+          "altura": 378
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "1280",
+      "tela": "s14-fecho-mensal",
+      "captura": "1280__s14-fecho-mensal.png",
+      "titulo": "Sem permissão",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s14-fecho-mensal"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s19-registo-horas",
+      "captura": "1280__s19-registo-horas.png",
+      "titulo": "Registo de horas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Colaborador",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s19-registo-horas"
+    },
+    {
+      "perfil": "1280",
+      "tela": "regras-fiscais",
+      "captura": "1280__regras-fiscais.png",
+      "titulo": "Regras fiscais",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/regras-fiscais"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s23-permissoes",
+      "captura": "1280__s23-permissoes.png",
+      "titulo": "Permissões",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s23-permissoes"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s25-auditoria",
+      "captura": "1280__s25-auditoria.png",
+      "titulo": "Auditoria",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s25-auditoria"
+    },
+    {
+      "perfil": "1280",
+      "tela": "s27-configuracoes",
+      "captura": "1280__s27-configuracoes.png",
+      "titulo": "Configurações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s27-configuracoes"
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha",
+      "captura": "1280__ficha.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "ul.fc-ob «fc-ob»",
+          "vertical": 281,
+          "horizontal": 0,
+          "altura": 147
+        },
+        {
+          "el": "dl.fc-dl «fc-dl»",
+          "vertical": 29,
+          "horizontal": 0,
+          "altura": 111
+        },
+        {
+          "el": "ul.fc-tl «fc-tl rola»",
+          "vertical": 44,
+          "horizontal": 0,
+          "altura": 88
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Novembro 2026",
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s06-ficha-cliente?id=c_8b6e473637d51000"
+    },
+    {
+      "perfil": "1280",
+      "tela": "detalhe-tarefa",
+      "captura": "1280__detalhe-tarefa.png",
+      "titulo": "Pedir extratos bancários de novembro",
+      "rolagemPagina": 230,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 866,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": "",
+      "url": "#/s13-detalhe-tarefa?id=A-22334ca1-0b13-4892-a88a-c959480c7f7d"
+    },
+    {
+      "perfil": "1280",
+      "tela": "mapa-popover",
+      "captura": "1280__mapa-popover.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 284,
+          "altura": 378
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "1280",
+      "tela": "obrigacao-detalhe",
+      "captura": "1280__obrigacao-detalhe.png",
+      "titulo": "Comunicação de faturas (e-fatura)",
+      "rolagemPagina": 364,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1000,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s09-detalhe-obrigacao?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=&c=c_8b6e473637d51000&o=efat"
+    },
+    {
+      "perfil": "1280",
+      "tela": "modal-nova-tarefa",
+      "captura": "1280__modal-nova-tarefa.png",
+      "titulo": "Tarefas",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Estado",
+        "Responsável",
+        "Cliente",
+        "Cronómetro"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s11-tarefas-lista?acao=nova"
+    },
+    {
+      "perfil": "1280",
+      "tela": "modal-novo-pedido",
+      "captura": "1280__modal-novo-pedido.png",
+      "titulo": "Pedidos de documentos",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 636,
+      "internos": [
+        {
+          "el": "div.table-wrap «Ainda não há pedidos de documentos»",
+          "vertical": 16,
+          "horizontal": 0,
+          "altura": 394
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s18-pedidos-documentos?new=1"
+    },
+    {
+      "perfil": "1440-escuro",
+      "tela": "s03-dashboard",
+      "captura": "1440-escuro__s03-dashboard.png",
+      "titulo": "Bom dia, Helena 👋",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [
+        {
+          "el": "div.table-scroll «table-scroll rola»",
+          "vertical": 89,
+          "horizontal": 0,
+          "altura": 152
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Café Demonstração, Lda",
+        "Gráfica Ensaio, Unip. Lda"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «Acessos a expirarPróximos 30 diasVer tudo →» → Acessos a expirar Próximos 30 dias Ver tudo → Nenhum acesso a expirar Não há acessos com fim de validade nos próximos 30"
+      ],
+      "erro": false,
+      "url": "#/s03-dashboard"
+    },
+    {
+      "perfil": "1440-escuro",
+      "tela": "meu-trabalho",
+      "captura": "1440-escuro__meu-trabalho.png",
+      "titulo": "O meu trabalho",
+      "rolagemPagina": 326,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1134,
+      "internos": [
+        {
+          "el": "ul.od-lista «od-lista rola»",
+          "vertical": 88,
+          "horizontal": 0,
+          "altura": 176
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Em atraso,",
+        "Em atraso,",
+        "Pesquisar cliente ou serviço"
+      ],
+      "vazios": [
+        {
+          "cartao": "section.card «TarefasVer tudo →»",
+          "altura": 354,
+          "vazio": 253
+        }
+      ],
+      "semConteudo": [
+        "section.card «CredenciaisVer tudo →» → Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem ",
+        "section.card «A aguardar resposta» → A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+        "section.card «Tempo de hojeVer registos →» → Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Re"
+      ],
+      "erro": false,
+      "url": "#/meu-trabalho"
+    },
+    {
+      "perfil": "1440-escuro",
+      "tela": "s04-clientes",
+      "captura": "1440-escuro__s04-clientes.png",
+      "titulo": "Carteira de clientes",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Pesquisar clientes",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+    },
+    {
+      "perfil": "1440-escuro",
+      "tela": "s08-mapa-mensal",
+      "captura": "1440-escuro__s08-mapa-mensal.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 140,
+          "altura": 518
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "1440-escuro",
+      "tela": "ficha",
+      "captura": "1440-escuro__ficha.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s06-ficha-cliente?id=c_8b6e473637d51000"
+    },
+    {
+      "perfil": "390",
+      "tela": "s03-dashboard",
+      "captura": "390__s03-dashboard.png",
+      "titulo": "Bom dia, Helena 👋",
+      "rolagemPagina": 929,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1673,
+      "internos": [
+        {
+          "el": "div.table-scroll «table-scroll rola»",
+          "vertical": 0,
+          "horizontal": 31,
+          "altura": 115
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Café Demonstração, Lda",
+        "DMR, SS decl.",
+        "Clínica Fictícia, Lda",
+        "DMR, SS decl.",
+        "Padaria Ensaio, Lda",
+        "DMR, SS decl.",
+        "Gráfica Ensaio, Unip. Lda",
+        "Oficina Teste, Lda"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «Acessos a expirarPróximos 30 diasVer tudo →» → Acessos a expirar Próximos 30 dias Ver tudo → Nenhum acesso a expirar Não há acessos com fim de validade nos próximos 30"
+      ],
+      "erro": false,
+      "url": "#/s03-dashboard"
+    },
+    {
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "390__meu-trabalho.png",
+      "titulo": "O meu trabalho",
+      "rolagemPagina": 1231,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1975,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Em atraso,",
+        "Em atraso,",
+        "Café Demonstração, Lda",
+        "Gráfica Ensaio, Unip. Lda",
+        "Café Demonstração, Lda",
+        "Pesquisar cliente ou serviço"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «CredenciaisVer tudo →» → Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem ",
+        "section.card «A aguardar resposta» → A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+        "section.card «Tempo de hojeVer registos →» → Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Re"
+      ],
+      "erro": false,
+      "url": "#/meu-trabalho"
+    },
+    {
+      "perfil": "390",
+      "tela": "s04-clientes",
+      "captura": "390__s04-clientes.png",
+      "titulo": "Carteira de clientes",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 717,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Pesquisar clientes",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+    },
+    {
+      "perfil": "390",
+      "tela": "s08-mapa-mensal",
+      "captura": "390__s08-mapa-mensal.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 244,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 988,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 0,
+          "horizontal": 794,
+          "altura": 351
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Café Demonstração, Lda",
+        "Clínica Fictícia, Lda",
+        "Gráfica Ensaio, Unip. Lda",
+        "Oficina Teste, Lda",
+        "Padaria Ensaio, Lda",
+        "Têxteis Exemplo, SA"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "390",
+      "tela": "ficha",
+      "captura": "390__ficha.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 1383,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 2127,
+      "internos": [
+        {
+          "el": "nav.fc-tabs «Secções do cliente»",
+          "vertical": 0,
+          "horizontal": 641,
+          "altura": 44
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Novembro 2026",
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s06-ficha-cliente?id=c_8b6e473637d51000"
+    },
+    {
+      "perfil": "zoom200",
+      "tela": "s03-dashboard",
+      "captura": "zoom200__s03-dashboard.png",
+      "titulo": "Bom dia, Helena 👋",
+      "rolagemPagina": 1199,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1549,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «Acessos a expirarPróximos 30 diasVer tudo →» → Acessos a expirar Próximos 30 dias Ver tudo → Nenhum acesso a expirar Não há acessos com fim de validade nos próximos 30"
+      ],
+      "erro": false,
+      "url": "#/s03-dashboard"
+    },
+    {
+      "perfil": "zoom200",
+      "tela": "meu-trabalho",
+      "captura": "zoom200__meu-trabalho.png",
+      "titulo": "O meu trabalho",
+      "rolagemPagina": 1523,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 1873,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Em atraso,",
+        "Em atraso,",
+        "Pesquisar cliente ou serviço"
+      ],
+      "vazios": [],
+      "semConteudo": [
+        "section.card «CredenciaisVer tudo →» → Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem ",
+        "section.card «A aguardar resposta» → A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+        "section.card «Tempo de hojeVer registos →» → Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Re"
+      ],
+      "erro": false,
+      "url": "#/meu-trabalho"
+    },
+    {
+      "perfil": "zoom200",
+      "tela": "s04-clientes",
+      "captura": "zoom200__s04-clientes.png",
+      "titulo": "Carteira de clientes",
+      "rolagemPagina": 557,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 907,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Pesquisar clientes",
+        "Ações"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico="
+    },
+    {
+      "perfil": "zoom200",
+      "tela": "s08-mapa-mensal",
+      "captura": "zoom200__s08-mapa-mensal.png",
+      "titulo": "Mapa mensal de obrigações",
+      "rolagemPagina": 323,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 673,
+      "internos": [
+        {
+          "el": "div.table-wrap «Mapa de Novembro 2026»",
+          "vertical": 75,
+          "horizontal": 604,
+          "altura": 313
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due="
+    },
+    {
+      "perfil": "zoom200",
+      "tela": "ficha",
+      "captura": "zoom200__ficha.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 1713,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 2063,
+      "internos": [
+        {
+          "el": "nav.fc-tabs «Secções do cliente»",
+          "vertical": 0,
+          "horizontal": 311,
+          "altura": 44
+        }
+      ],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false,
+      "url": "#/s06-ficha-cliente?id=c_8b6e473637d51000"
+    }
+  ],
+  "errosConsola": [
+    "1440: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "1440: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "1280: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "1440-escuro: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "390: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "zoom200: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

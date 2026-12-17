@@ -8,6 +8,8 @@
   "vars": { "HOMOLOGACAO": "1", "ARMAZENAMENTO": "supabase", "SUPABASE_BUCKET": "rd-erp-homolog-docs", "SUPABASE_URL": "https://hwrhtyzprzboxypzplnd.supabase.co" },
   "preview_urls": false,
   "observability": { "enabled": true },
+  // Geração diária das obrigações, 05:00 UTC (worker/geracao.mjs). Só passa a correr no próximo deploy.
+  "triggers": { "crons": ["0 5 * * *"] },
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [
     { "binding": "DB", "database_name": "rd-erp-homolog", "database_id": "9487bafb-979a-465e-b51e-abbe9cb1db18", "migrations_dir": "migrations" }

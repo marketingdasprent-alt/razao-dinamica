@@ -70,16 +70,19 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     s.inicio = Date.now();
   });
 
-  await t.test('7. documentação em falta: obrigação passa a "Aguardar docs"', async () => {
-    const e = await mudar('ad', 'af');
-    assert.equal(e.from, 'pe'); assert.equal(e.st, 'ad');
+  await t.test('7. documentação em falta: impedimento com dono, sem mudar a etapa', async () => {
+    const r = await post('/api/obrigacoes/impedimento', { acao: 'abrir', pedidos: [{ y: Y, m: M, c: cliente.id, o: 'efat', ver: s.ver }], tipo: 'documentos', motivo: 'Faltam faturas' }, 'af');
+    assert.ok(r.ok); const c = await celula('af'); s.ver = c.ver; s.imp = c.imp[0].id;
+    assert.equal(c.st, 'pe'); assert.equal(c.imp[0].tipo, 'documentos'); assert.equal(c.imp[0].resolve, ids.tc1);
   });
 
   await t.test('8. pedido de documentos fica ligado à obrigação em espera', async () => {
     const ob = await env.DB.prepare('SELECT id FROM obrigacoes WHERE cliente = ? AND ano = ? AND mes = ? AND def = ?').bind(cliente.id, Y, M, 'efat').first();
     assert.ok(ob);
     s.pedido = (await post('/api/pedidos', { acao: 'criar', cliente: cliente.id, obrigacao: ob.id, titulo: 'Documentos para e-fatura', prazo: prazoTarefa }, 'cc1')).pedido;
-    assert.equal(s.pedido.estado, 'aberto'); assert.equal(s.pedido.obrigacao, ob.id); assert.equal((await celula('cc1')).st, 'ad');
+    assert.equal(s.pedido.estado, 'aberto'); assert.equal(s.pedido.obrigacao, ob.id);
+    // O pedido abre sozinho o seu impedimento "Documentos", ao lado do registado à mão no passo 7.
+    assert.deepEqual((await celula('cc1')).imp.map((i) => i.motivo), ['Faltam faturas', 'Documentos para e-fatura']);
     assert.ok((await get('/api/arranque', 'cc1')).pedidos.some(p => p.id === s.pedido.id && p.obrigacao === ob.id));
     s.pedidoOutro = (await post('/api/pedidos', { acao: 'criar', cliente: outro.id, titulo: 'Faturas de outra empresa', prazo: prazoTarefa }, 'cc2')).pedido;
   });
@@ -122,6 +125,9 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
   await t.test('13. contabilista valida o documento recebido', async () => {
     s.pedido = (await post('/api/pedidos', { acao: 'estado', id: s.pedido.id, estado: 'validado', versao: s.pedido.versao }, 'cc1')).pedido;
     assert.equal(s.pedido.estado, 'validado');
+    assert.deepEqual((await celula('cc1')).imp.map((i) => i.motivo), ['Faltam faturas'], 'validar fecha o impedimento do pedido; o manual fecha-se à mão');
+    await post('/api/obrigacoes/impedimento', { acao: 'fechar', id: s.imp, nota: 'Documentos validados' }, 'cc1');
+    const c = await celula('cc1'); s.ver = c.ver; assert.equal(c.imp.length, 0);
   });
 
   await t.test('14. pedido validado deixa de estar entre pendências abertas', async () => {
@@ -187,7 +193,7 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
     const a = await get('/api/arranque', 'af');
     assert.equal(a.tarefas.find((x) => x.id === s.tarefa.id).col, 'Concluída');
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM obrigacoes_eventos').first();
-    assert.equal(n, 6, 'histórico só de inserção com as seis transições');
+    assert.equal(n, 9, 'cinco etapas, mais abrir e resolver o impedimento manual e o do pedido');
   });
 });
 
@@ -212,7 +218,7 @@ test('jornada integrada: cronómetro, pedido, comunicação, portal, validação
 
   await t.test('8. obrigação a aguardar documentos com pedido ligado', async () => {
     const cel = (await get(`/api/periodo?y=${Y}&m=${M}`, 'af')).linhas.find((l) => l.c === A.id).celulas.efat;
-    await post('/api/obrigacoes/alterar', { pedidos: [{ y: Y, m: M, c: A.id, o: 'efat', st: 'ad', ver: cel.ver }] }, 'af');
+    await post('/api/obrigacoes/impedimento', { acao: 'abrir', pedidos: [{ y: Y, m: M, c: A.id, o: 'efat', ver: cel.ver }], tipo: 'documentos', motivo: 'Faltam extratos' }, 'af');
     const obrigacao = `${Y}-${M}-${A.id}-efat`;
     s.pedido = (await post('/api/pedidos', { acao: 'criar', cliente: A.id, obrigacao, titulo: 'Extratos de novembro', prazo: prazoTarefa }, 'af')).pedido;
     assert.equal(s.pedido.estado, 'aberto'); assert.equal(s.pedido.obrigacao, obrigacao);

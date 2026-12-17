@@ -42,7 +42,7 @@ test('leads: permissões por perfil', async () => {
 test('leads: converter cria o cliente na mesma base e liga-o ao lead', async () => {
   const { env, ids, ck } = await ambiente();
   const { lead } = await (await post(env, ck.af, { acao: 'criar', lead: contacto })).json();
-  const cliente = { id: 'c_alheio', name: 'Exemplo Beta, Lda', nif: '501442600', type: 'Coletiva', status: 'Em onboarding', regime: 'mensal', cc: ids.cc1, tc: ids.tc1, email: contacto.email, tags: ['Contabilidade'] };
+  const cliente = { id: 'c_alheio', name: 'Exemplo Beta, Lda', nif: '501442600', type: 'Coletiva', status: 'Em onboarding', regime: 'mensal', firstMonth: '2024-01', cc: ids.cc1, tc: ids.tc1, email: contacto.email, tags: ['Contabilidade'] };
   assert.equal(await falha(post(env, ck.af, { acao: 'converter', id: lead.id, versao: 1, cliente: { ...cliente, nif: '123' } })), 422);
   assert.equal(await falha(post(env, ck.au, { acao: 'converter', id: lead.id, versao: 1, cliente })), 403);
   const r = await (await post(env, ck.af, { acao: 'converter', id: lead.id, versao: 1, cliente })).json();

@@ -1,11 +1,13 @@
 import { Falha, aleatorio } from './util.mjs';
+import { planear } from './mudancas.mjs';
+import { gerar, gerarCliente, mesesDoCliente } from './geracao.mjs';
 import { auditar } from './auth.mjs';
 import { tem, exigir, podeLer as leCarteira, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 const ESTADOS = ['Ativo', 'Em onboarding', 'Suspenso'];
 const REGIMES = ['mensal', 'trimestral', 'isento53'];
 const TIPOS = ['Coletiva', 'Singular', 'Sem fins lucrativos'];
-const COLUNAS = { nome: 'name', nif: 'nif', tipo: 'type', estado: 'status', regime: 'regime', cc: 'cc', tecnico: 'tc', cae: 'cae', email: 'email', telefone: 'phone', servicos: 'tags' };
+const COLUNAS = { nome: 'name', nif: 'nif', tipo: 'type', estado: 'status', regime: 'regime', cc: 'cc', tecnico: 'tc', cae: 'cae', email: 'email', telefone: 'phone', servicos: 'tags', primeiro_mes: 'firstMonth' };
 
 export const nifLimpo = (v) => String(v ?? '').replace(/[ .-]/g, '');
 // NIF português: prefixos válidos e dígito de controlo módulo 11.
@@ -25,7 +27,7 @@ const podeEditar = (sessao, c) => tem(sessao, 'clientes.editar') && podeLer(sess
 export const paraFront = (l) => ({
   id: l.id, name: l.nome, nif: l.nif.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'), type: l.tipo, status: l.estado, regime: l.regime,
   cc: l.cc, tc: l.tc, cae: l.cae, caeLabel: l.cae_label, email: l.email, phone: l.telefone, tags: JSON.parse(l.servicos),
-  workers: l.trabalhadores, contab: l.contab, intracom: !!l.intracom, selo: !!l.selo, naoRes: !!l.nao_res, fee: l.honorario, since: l.desde, debt: 0, ver: l.ver,
+  workers: l.trabalhadores, contab: l.contab, intracom: !!l.intracom, selo: !!l.selo, naoRes: !!l.nao_res, fee: l.honorario, since: l.desde, firstMonth: l.primeiro_mes, lastMonth: l.ultimo_mes, suspendedWhy: l.suspenso_motivo, regimePending: !!l.regime_por_definir, debt: 0, ver: l.ver,
   extra: JSON.parse(l.dados || '{}'),
 });
 
@@ -51,6 +53,13 @@ export async function listar(db, sessao) {
   return results.filter((c) => podeLer(sessao, c)).map(paraFront);
 }
 
+// Primeiro mês de referência a tratar: AAAA-MM do formulário ou MM/AAAA das folhas. Devolve '' se for inválido.
+export function mesInicial(v, hoje = new Date()) {
+  const t = String(v ?? '').trim(), iso = /^(\d{4})-(\d{2})$/.exec(t), pt = /^(\d{1,2})\/(\d{4})$/.exec(t);
+  const ano = Number(iso?.[1] ?? pt?.[2]), mes = Number(iso?.[2] ?? pt?.[1]);
+  return ano >= 2000 && ano <= hoje.getFullYear() + 1 && mes >= 1 && mes <= 12 ? ano + '-' + String(mes).padStart(2, '0') : '';
+}
+
 // Um cliente pode ter vários emails (geral, RH, contas): até 5, separados por "; ".
 export function emails(v) {
   const lista = String(v ?? '').split(/[;,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -69,6 +78,8 @@ async function validar(db, sessao, entrada, anterior) {
   // O responsável pode vir como id (formulário) ou como email (folhas CSV).
   // Responsável: conta ativa cujo cargo trabalha obrigações (permissoes.lugarResponsavel); cargos antigos mantêm o seu lugar.
   const achar = async (v, lugar) => {
+    // Responsável que não mudou: uma conta entretanto desativada não trava a edição dos outros campos.
+    if (anterior && v === anterior[lugar]) return v;
     const u = await db.prepare('SELECT id, cargo FROM utilizadores WHERE (id = ? OR email = ?) AND ativo = 1').bind(v, v.toLowerCase()).first();
     const l = u ? lugarResponsavel(await carregarAcesso(db, u)) : '';
     return l === 'ambos' || l === lugar ? u.id : undefined;
@@ -91,11 +102,27 @@ async function validar(db, sessao, entrada, anterior) {
   if (!Number.isFinite(honorario) || honorario < 0 || honorario > 100000) throw new Falha(422, 'A avença deve estar entre 0 e 100 000 €.');
   const desde = entrada?.since === undefined || entrada.since === '' ? (anterior?.desde ?? new Date().getFullYear()) : Number(entrada.since);
   if (!Number.isInteger(desde) || desde < 1900 || desde > new Date().getFullYear()) throw new Falha(422, 'Indique o ano de início como cliente.');
-  return { nome, nif, tipo, estado, regime, cc, tc, cae, email, telefone, servicos: JSON.stringify(tags), trabalhadores, contab, honorario, desde, dados: extra(entrada, anterior),
+  // Decide a partir de quando há obrigações: obrigatório ao criar, para ninguém nascer com atrasos anteriores à entrada.
+  const primeiro_mes = entrada?.firstMonth === undefined && anterior ? anterior.primeiro_mes : mesInicial(entrada?.firstMonth);
+  if (!primeiro_mes && !(anterior && anterior.primeiro_mes === '' && !entrada?.firstMonth)) throw new Falha(422, 'Indique o primeiro mês a tratar (mês e ano).');
+  return { nome, nif, tipo, estado, regime, cc, tc, cae, email, telefone, servicos: JSON.stringify(tags), trabalhadores, contab, honorario, desde, primeiro_mes, dados: extra(entrada, anterior),
     intracom: bool('intracom', anterior?.intracom), selo: bool('selo', anterior?.selo), nao_res: bool('naoRes', anterior?.nao_res) };
 }
 
-export async function gravar(db, sessao, entrada) {
+const ENQUADRAMENTO = `INSERT INTO clientes_enquadramento (cliente,desde,tipo,regime,trabalhadores,contab,intracom,selo,nao_res,autor,em)
+  SELECT id,'',tipo,regime,trabalhadores,contab,intracom,selo,nao_res,?,? FROM clientes WHERE id IN (SELECT value FROM json_each(?))`;
+
+// Prévia de uma edição: diz o que é preciso decidir e o que vai acontecer. Não grava nada.
+export async function previa(db, sessao, entrada, mudanca) {
+  exigir(sessao, 'clientes.editar', 'O seu cargo tem acesso só de leitura à carteira.');
+  const anterior = typeof entrada?.id === 'string' ? await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(entrada.id).first() : null;
+  if (!anterior || !podeEditar(sessao, anterior)) throw new Falha(404, 'Cliente indisponível.');
+  if (entrada.ver !== anterior.ver) throw new Falha(409, 'O cliente foi alterado. Volte à ficha e tente novamente.');
+  const { pede, faltam, plano, marca } = await planear(db, sessao, anterior, await validar(db, sessao, entrada, anterior), mudanca || {});
+  return { pede, faltam, plano, marca };
+}
+
+export async function gravar(db, sessao, entrada, mudanca = null, marca = null) {
   if (!entrada || typeof entrada !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
   exigir(sessao, entrada.id ? 'clientes.editar' : 'clientes.criar', 'O seu cargo tem acesso só de leitura à carteira.');
   const agora = Date.now();
@@ -106,17 +133,29 @@ export async function gravar(db, sessao, entrada) {
   const repetido = await db.prepare('SELECT id FROM clientes WHERE nif = ? AND id <> ?').bind(c.nif, anterior?.id ?? '').first();
   if (repetido) throw new Falha(409, 'Já existe um cliente com este NIF.');
   if (anterior) {
-    // O rótulo do CAE só se mantém se o CAE não mudou.
-    const res = await db.prepare(`UPDATE clientes SET nome=?,nif=?,tipo=?,estado=?,regime=?,cc=?,tc=?,cae=?,cae_label=?,email=?,telefone=?,servicos=?,trabalhadores=?,contab=?,honorario=?,intracom=?,selo=?,nao_res=?,desde=?,dados=?,ver=ver+1,atualizado_em=?
-      WHERE id=? AND ver=?`).bind(c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.cae === anterior.cae ? anterior.cae_label : '', c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.dados, agora, anterior.id, anterior.ver).run();
-    if ((res.meta?.changes ?? res.changes) === 0) throw new Falha(409, 'O cliente foi alterado. Volte à ficha e tente novamente.');
-    await auditar(db, sessao.id, 'cliente.alterado', 'cliente', anterior.id, { campos: Object.keys(c).filter((k) => String(c[k]) !== String(anterior[k])) });
+    const p = await planear(db, sessao, anterior, c, mudanca || {});
+    if (Object.values(p.pede).some(Boolean)) {
+      if (p.faltam.length || !marca) throw new Falha(422, 'Esta alteração mexe em trabalho existente. Veja a prévia e confirme.', { previa: true });
+      if (marca !== p.marca) throw new Falha(409, 'Os dados mudaram desde a prévia. Reveja a nova prévia antes de confirmar.', { previa: true });
+    }
+    // O rótulo do CAE só se mantém se o CAE não mudou. Versão diferente dá NULL em "ver" e desfaz o lote inteiro.
+    const dados = db.prepare(`UPDATE clientes SET nome=?,nif=?,tipo=?,estado=?,regime=?,cc=?,tc=?,cae=?,cae_label=?,email=?,telefone=?,servicos=?,trabalhadores=?,contab=?,honorario=?,intracom=?,selo=?,nao_res=?,desde=?,primeiro_mes=?,dados=?,regime_por_definir=?,ultimo_mes=?,suspenso_motivo=?,ver=CASE WHEN ver=? THEN ver+1 END,atualizado_em=?
+      WHERE id=?`).bind(c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.cae === anterior.cae ? anterior.cae_label : '', c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.primeiro_mes, c.dados, c.regime_por_definir, c.ultimo_mes, c.suspenso_motivo, anterior.ver, agora, anterior.id);
+    try { await db.batch([dados, ...p.stmts]); } catch (e) {
+      if (/NOT NULL/i.test(String(e.message))) throw new Falha(409, 'O cliente foi alterado. Volte à ficha e tente novamente.', { previa: true });
+      throw e;
+    }
+    // Sem decisões em jogo, uma falha a gerar fica registada e não impede de guardar.
+    if (!p.gerado) await gerarCliente(db, anterior.id);
+    await auditar(db, sessao.id, 'cliente.alterado', 'cliente', anterior.id, { campos: Object.keys(c).filter((k) => String(c[k]) !== String(anterior[k])), ...p.resumo });
     return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(anterior.id).first());
   }
   const id = 'c_' + aleatorio(8);
-  await db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,dados,criado_em,atualizado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.dados, agora, agora).run();
+  await db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,dados,criado_em,atualizado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.primeiro_mes, c.dados, agora, agora).run();
+  await db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify([id])).run();
   await auditar(db, sessao.id, 'cliente.criado', 'cliente', id);
+  await gerarCliente(db, id);
   return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(id).first());
 }
 
@@ -146,7 +185,7 @@ export async function prever(db, sessao, csv) {
   exigir(sessao, 'clientes.criar', 'Sem permissão para preparar importações.');
   const [cab, ...regs] = lerCsv(csv);
   const campos = cab?.row.map((c) => c.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
-  if (!campos || !regs.length || !['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico'].every((c) => campos.includes(c)) || campos.some((c) => !Object.hasOwn(COLUNAS, c)) || new Set(campos).size !== campos.length) {
+  if (!campos || !regs.length || !['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico', 'primeiro_mes'].every((c) => campos.includes(c)) || campos.some((c) => !Object.hasOwn(COLUNAS, c)) || new Set(campos).size !== campos.length) {
     throw new Falha(422, 'Cabeçalho inválido. Use o modelo e retire colunas não suportadas.');
   }
   const { results } = await db.prepare('SELECT nif FROM clientes').all();
@@ -167,8 +206,12 @@ export async function importar(db, sessao, csv) {
   const linhas = await prever(db, sessao, csv);
   if (linhas.some((l) => l.erro)) throw new Falha(422, 'Corrija os erros da prévia antes de importar.');
   const agora = Date.now(); const ano = new Date().getFullYear();
-  await db.batch(linhas.map(({ cliente: c }) => db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,criado_em,atualizado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind('c_' + aleatorio(8), c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, ano, agora, agora)));
+  const ids = linhas.map(() => 'c_' + aleatorio(8));
+  await db.batch(linhas.map(({ cliente: c }, i) => db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,criado_em,atualizado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(ids[i], c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, ano, c.primeiro_mes, agora, agora)));
+  await db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify(ids)).run();
   await auditar(db, sessao.id, 'clientes.importados', 'cliente', null, { total: linhas.length });
+  const { results } = await db.prepare('SELECT * FROM clientes WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all();
+  await gerar(db, results, (c) => mesesDoCliente(c));
   return linhas.length;
 }

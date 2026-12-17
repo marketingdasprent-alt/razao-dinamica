@@ -4,7 +4,7 @@ import { Falha, json, corpo, aleatorio, derivar, igual, sha256, ITERACOES } from
 import { auditar, validarPalavra } from './auth.mjs';
 import { MAXIMO } from './documentos.mjs';
 import { receberDocumento } from './pedidos.mjs';
-import { OBRIGACOES } from './obrigacoes.mjs';
+import { OBRIGACOES, regrasValidadas } from './obrigacoes.mjs';
 import { exigir, podeLer } from './permissoes.mjs';
 
 const SESSAO_MS = 8 * 3600 * 1000;
@@ -76,16 +76,17 @@ export function periodosPortal(agora = new Date()) {
   return [recuar(1), recuar(2)];
 }
 // Estado resumido para o cliente; o estado interno, notas, comentários e responsáveis nunca saem.
-const RESUMO = { pe: 'Em preparação', ex: 'Em preparação', rv: 'Em preparação', ps: 'Em preparação', bl: 'Em preparação', ad: 'Precisamos de documentos', su: 'Entregue', ok: 'Concluída' };
+const RESUMO = { pe: 'Em preparação', ex: 'Em preparação', rv: 'Em preparação', ps: 'Em preparação', su: 'Entregue', ok: 'Concluída' };
+const FALTAM = 'Precisamos de documentos';
 const hojeLisboa = (agora = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(agora);
 // Pedido ligado já entregue: não volta a pedir documentos. Prazo passado só conta no que ainda está com o gabinete.
 function estadoCliente(o, pedidos, hoje) {
-  const ligados = o.estado === 'ad' ? pedidos.filter((p) => p.obrigacao === o.id) : [];
+  const ligados = o.documentos ? pedidos.filter((p) => p.obrigacao === o.id) : [];
   const aberto = ligados.some((p) => p.estado === 'aberto');
-  let estado = RESUMO[o.estado];
+  let estado = o.documentos ? FALTAM : RESUMO[o.estado];
   if (ligados.length && !aberto) estado = RESUMO.ex;
   if (estado === RESUMO.ex && o.prazo < hoje) estado = 'Prazo ultrapassado';
-  return { estado, semPedido: estado === RESUMO.ad && !aberto };
+  return { estado, semPedido: estado === FALTAM && !aberto };
 }
 const NOMES = Object.fromEntries(OBRIGACOES.map((o) => [o.id, o.nome]));
 
@@ -97,11 +98,13 @@ async function resumo(db, s) {
     JOIN pedidos p ON p.id = pd.pedido JOIN documentos d ON d.id = pd.documento
     WHERE p.cliente = ? AND d.cliente = ? ORDER BY pd.em DESC`).bind(s.cliente, s.cliente).all();
   const pedidos = ped.map(({ sem_anexo, obrigacao, ...p }) => ({ ...p, semAnexo: sem_anexo === 1, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
-  const obrigacoes = [], hoje = hojeLisboa();
+  // Prazos que o gabinete ainda não validou não se mostram ao cliente (B05).
+  const obrigacoes = [], hoje = hojeLisboa(), validadas = await regrasValidadas(db);
   for (const { y, m } of periodosPortal()) {
-    const { results } = await db.prepare(`SELECT id, def, ano, mes, prazo, estado FROM obrigacoes
+    const { results } = await db.prepare(`SELECT id, def, ano, mes, prazo, estado,
+        estado NOT IN ('su','ok') AND EXISTS (SELECT 1 FROM impedimentos i WHERE i.obrigacao = obrigacoes.id AND i.tipo = 'documentos' AND i.fechado_em IS NULL) AS documentos FROM obrigacoes
       WHERE cliente = ? AND ano = ? AND mes = ? AND estado <> 'na' AND def <> 'fecho' ORDER BY prazo, def`).bind(s.cliente, y, m).all();
-    for (const o of results) if (RESUMO[o.estado]) obrigacoes.push({ nome: NOMES[o.def] || o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, ...estadoCliente(o, ped, hoje) });
+    for (const o of results) if (RESUMO[o.estado] && validadas.has(o.def)) obrigacoes.push({ nome: NOMES[o.def] || o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, ...estadoCliente(o, ped, hoje) });
   }
   return { cliente: { nome: c?.nome || '' }, pedidos, obrigacoes };
 }
@@ -146,7 +149,7 @@ export async function tratar(req, env, url) {
 
 /* ---------- Gestão das contas pela equipa (/api/portal-contas) ---------- */
 async function clienteGerivel(db, sessao, id) {
-  const c = await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(String(id || '')).first();
+  const c = await db.prepare('SELECT id, cc, tc, estado FROM clientes WHERE id = ?').bind(String(id || '')).first();
   if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.'); // fora da carteira responde como inexistente
   return c;
 }
@@ -171,6 +174,7 @@ export async function contas(req, env, url, sessao) {
   if (rota === 'POST /api/portal-contas') {
     const b = await corpo(req);
     const c = await clienteGerivel(db, sessao, b?.cliente);
+    if (c.estado === 'Suspenso') throw new Falha(409, 'O cliente está suspenso. Reative-o antes de criar contas do portal.');
     const email = String(b?.email || '').trim().toLowerCase(); const nome = String(b?.nome || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new Falha(400, 'E-mail inválido.');
     if (!nome || nome.length > 120) throw new Falha(400, 'Nome inválido.');

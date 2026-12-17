@@ -101,13 +101,13 @@
 
   // Próxima ação descrita a partir das transições existentes; nunca executa nada sozinha.
   const PROXIMA_OBRIGACAO = {
-    pe: 'Iniciar execução', ad: 'Aguardar documentos do cliente', ex: 'Enviar para revisão', rv: 'Rever e aprovar',
-    ps: 'Submeter e registar comprovativo', su: 'Confirmar conclusão', bl: 'Resolver o bloqueio'
+    pe: 'Iniciar execução', ad: 'Resolver o impedimento', ex: 'Enviar para revisão', rv: 'Rever e aprovar',
+    ps: 'Submeter e registar comprovativo', su: 'Confirmar conclusão', bl: 'Resolver o impedimento'
   };
   function proximaAcao(tipo, estado) {
     if (tipo === 'Obrigação') return PROXIMA_OBRIGACAO[estado] || 'Abrir detalhe';
     if (tipo === 'Tarefa') return estado === 'Concluída' ? 'Reabrir se necessário' : 'Concluir tarefa';
-    if (tipo === 'Pedido') return 'Aguardar resposta do cliente';
+    if (tipo === 'Pedido') return /por validar/.test(estado) ? 'Conferir documentos' : 'Aguardar resposta do cliente';
     return 'Abrir detalhe';
   }
 

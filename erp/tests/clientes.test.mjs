@@ -29,7 +29,7 @@ async function ambiente() {
   return { env, ids, ck };
 }
 const falha = async (p) => { try { await p; } catch (e) { return e.status; } return 0; };
-const cli = (ids, extra = {}) => ({ name: 'Padaria Teste, Lda', nif: '501 442 600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.cc1, tc: ids.tc1, cae: '10711', email: 'geral@padaria.pt', phone: '+351 210 000 000', tags: ['Salários'], ...extra });
+const cli = (ids, extra = {}) => ({ name: 'Padaria Teste, Lda', nif: '501 442 600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', firstMonth: '2024-01', cc: ids.cc1, tc: ids.tc1, cae: '10711', email: 'geral@padaria.pt', phone: '+351 210 000 000', tags: ['Salários'], ...extra });
 
 test('validação do NIF português', () => {
   assert.equal(nifValido('501442600'), true);
@@ -102,15 +102,15 @@ test('responsáveis têm de ser utilizadores ativos com o perfil certo', async (
 
 test('importação CSV: prévia não grava; com erros recusa; sem erros grava tudo', async () => {
   const { env, ids, ck } = await ambiente();
-  const cab = 'nome;nif;tipo;estado;regime;cc;tecnico';
-  const bom = `${cab}\nA, Lda;501442600;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1}\nB, Lda;502000007;Coletiva;Ativo;trimestral;${ids.cc1};${ids.tc1}`;
+  const cab = 'nome;nif;tipo;estado;regime;cc;tecnico;primeiro_mes';
+  const bom = `${cab}\nA, Lda;501442600;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1};2026-11\nB, Lda;502000007;Coletiva;Ativo;trimestral;${ids.cc1};${ids.tc1};2026-11`;
   const prev = await (await tratar(pedido('POST', '/api/clientes/prever', { csv: bom }, ck.sg), env)).json();
   assert.equal(prev.linhas.filter((l) => l.erro).length, 0);
   assert.equal((await (await tratar(pedido('GET', '/api/arranque', null, ck.sg), env)).json()).clientes.length, 0);
-  const mau = bom + `\nC, Lda;501442601;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1}`;
+  const mau = bom + `\nC, Lda;501442601;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1};2026-11`;
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes/importar', { csv: mau }, ck.sg), env)), 422);
   assert.equal((await (await tratar(pedido('GET', '/api/arranque', null, ck.sg), env)).json()).clientes.length, 0);
-  const porEmail = `${cab}\nD, Lda;503000000;Coletiva;Ativo;mensal;cc1@t.pt;tc1@t.pt`;
+  const porEmail = `${cab}\nD, Lda;503000000;Coletiva;Ativo;mensal;cc1@t.pt;tc1@t.pt;11/2026`;
   assert.equal((await (await tratar(pedido('POST', '/api/clientes/prever', { csv: porEmail }, ck.sg), env)).json()).linhas[0].erro, undefined);
   const r = await (await tratar(pedido('POST', '/api/clientes/importar', { csv: bom }, ck.sg), env)).json();
   assert.equal(r.importados, 2);

@@ -87,6 +87,7 @@ test('clientes com regime por definir ficam em pendências e não geram IVA', as
   const { env, ids, mk, api } = await ambiente();
   const a = await mk({ name: 'Pendente', nif: '502000007', intracom: true, workers: 1 }); const b = await mk({ name: 'Definido', nif: '503000000' });
   await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1 WHERE id = ?').bind(a.id).run();
+  await env.DB.prepare('DELETE FROM obrigacoes').run(); await gerarPeriodo(env.DB, 2026, 10);
   const p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   const ob = (id) => Object.keys(p.linhas.find((l) => l.c === id).celulas).sort();
   assert.deepEqual(ob(a.id), ['dmr', 'ret', 'ssdr', 'ssp']); // sem efat, ivad, ivap, recap
@@ -113,6 +114,7 @@ test('definir o regime ou confirmá-lo resolve a pendência e liberta o IVA', as
 test('geração para vários clientes ativos é idempotente e os suspensos ficam de fora', async () => {
   const { env, mk } = await ambiente();
   for (let i = 0; i < 5; i++) await mk({ name: 'C' + i, nif: ['500000018','500000026','500000034','500000042','500000050'][i], regime: i % 2 ? 'trimestral' : 'mensal' });
+  await env.DB.prepare('DELETE FROM obrigacoes').run();
   const n1 = await gerarPeriodo(env.DB, 2026, 11); const n2 = await gerarPeriodo(env.DB, 2026, 11);
   assert.ok(n1 > 0); assert.equal(n2, 0);
 });

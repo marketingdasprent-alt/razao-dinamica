@@ -43,7 +43,7 @@ test('próxima ação descreve as transições existentes, sem inventar estados'
   assert.equal(UI.proximaAcao('Obrigação', 'pe'), 'Iniciar execução');
   assert.equal(UI.proximaAcao('Obrigação', 'ex'), 'Enviar para revisão');
   assert.equal(UI.proximaAcao('Obrigação', 'rv'), 'Rever e aprovar');
-  assert.equal(UI.proximaAcao('Obrigação', 'bl'), 'Resolver o bloqueio');
+  assert.equal(UI.proximaAcao('Obrigação', 'bl'), 'Resolver o impedimento');
   assert.equal(UI.proximaAcao('Tarefa', 'A fazer'), 'Concluir tarefa');
 });
 

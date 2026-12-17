@@ -4,6 +4,7 @@ import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { classificar } from './documentos-nome.mjs';
 import { exigir } from './permissoes.mjs';
+import { impedimentoDoPedido } from './obrigacoes.mjs';
 import { carteira, validarFicheiro, guardar, semArmazenamento, decodificarNome, paraFront as docFront } from './documentos.mjs';
 
 export const ESTADOS = ['aberto', 'recebido', 'validado', 'cancelado'];
@@ -73,6 +74,7 @@ export async function operar(db, sessao, b) {
     await db.prepare('INSERT INTO pedidos (id,cliente,obrigacao,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
       .bind(id, c.id, obrigacao, titulo, descricao, b.prazo, 'aberto', sessao.id, agora, agora).run();
     await auditar(db, sessao.id, 'pedido.criado', 'pedido', id, { cliente: c.id, obrigacao });
+    await impedimentoDoPedido(db, sessao, { id, obrigacao, titulo, estado: 'aberto' }, true);
     return umPedido(db, id);
   }
   const p = await pedidoEditavel(db, sessao, b.id);
@@ -86,6 +88,8 @@ export async function operar(db, sessao, b) {
     const r = await db.prepare('UPDATE pedidos SET estado = ?, sem_anexo = 0, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver).run();
     if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
     await auditar(db, sessao.id, 'pedido.estado', 'pedido', p.id, { cliente: p.cliente, de: p.estado, para: b.estado, ...(motivo ? { motivo } : {}) });
+    // Reaberto volta a travar a obrigação; validado ou cancelado deixa de travar. 'recebido' não muda nada: falta validar.
+    if (b.estado !== 'recebido') await impedimentoDoPedido(db, sessao, { ...p, estado: b.estado }, b.estado === 'aberto');
     return umPedido(db, p.id);
   }
   if (b.acao === 'sem_anexo') {
@@ -98,6 +102,7 @@ export async function operar(db, sessao, b) {
     const r = await db.prepare("UPDATE pedidos SET estado = 'validado', sem_anexo = 1, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND NOT EXISTS (SELECT 1 FROM pedido_documentos WHERE pedido = ?)").bind(agora, p.id, p.ver, p.id).run();
     if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
     await auditar(db, sessao.id, 'pedido.concluido_sem_anexo', 'pedido', p.id, { cliente: p.cliente, de: p.estado, ...(motivo ? { motivo } : {}) });
+    await impedimentoDoPedido(db, sessao, { ...p, estado: 'validado' }, false);
     return umPedido(db, p.id);
   }
   // ligar: documento já carregado do mesmo cliente.

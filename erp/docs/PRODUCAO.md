@@ -41,7 +41,7 @@ Resumo: a base e os segredos existem na Cloudflare; falta publicar, importar e c
 ## Importação de produção (a executar só quando o integrador mandar)
 Só existem 2 perfis em uso: Administrador (SG: Luiz, Beatriz) e Administrativo (AF: Cláudia, Rafaelle, Sara, Valdir). CC, TC, AD e AU deixam de ser usados.
 1. `.local/utilizadores-reais.csv` (`nome;perfil;email`) já existe.
-2. `node scripts/preparar-producao.mjs --xlsx="C:/Users/Luiz Denkil/Downloads/acessos clientes.xlsx"` lê o Excel diretamente e gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes com todos os emails, 106 acessos e 106 credenciais já cifradas com a `CHAVE_COFRE` de produção), `credenciais-temporarias.csv` e `pendencias.txt`. Não toca na Cloudflare. As senhas em claro só existem em memória. O Excel tem de estar fora do repositório.
+2. `node scripts/preparar-producao.mjs --primeiro-mes=AAAA-MM --xlsx="C:/Users/Luiz Denkil/Downloads/acessos clientes.xlsx"` lê o Excel diretamente e gera `.local/producao/producao.sql` (6 utilizadores, 40 clientes com todos os emails, 106 acessos e 106 credenciais já cifradas com a `CHAVE_COFRE` de produção), `credenciais-temporarias.csv` e `pendencias.txt`. Não toca na Cloudflare. As senhas em claro só existem em memória. O Excel tem de estar fora do repositório.
 3. O técnico de cada cliente é o utilizador com o mesmo primeiro nome (Beatriz, Sara, Cláudia, Valdir). Os 15 clientes com técnico "Viseu" ou sem técnico ficam com a Beatriz como responsável provisória; o titular dos acessos segue o técnico.
 4. Os 7 clientes sem regime de IVA entram como `trimestral` com `regime_por_definir = 1` (não geram obrigações de IVA até alguém confirmar o regime na ficha).
 5. Depois do deploy (com as migrations 0008 a 0012 aplicadas e o R2 criado): `npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql`. Entregar as senhas temporárias por canal à parte e apagar `credenciais-temporarias.csv` e `producao.sql`.
@@ -53,7 +53,7 @@ npx wrangler whoami                       # confirmar marketing.dasprent@gmail.c
 npm run check
 npx wrangler d1 migrations apply rd-erp --remote   # se houver migrations novas (0007+)
 npx wrangler deploy
-node scripts/preparar-producao.mjs --xlsx="<Excel fora do repo>"
+node scripts/preparar-producao.mjs --primeiro-mes=AAAA-MM --xlsx="<Excel fora do repo>"
 npx wrangler d1 execute rd-erp --remote --file .local/producao/producao.sql
 node scripts/backup-d1.mjs                # backup logo após importar; conferir contagens
 curl -I https://app.razaodinamica.pt/     # CSP, X-Frame-Options, HSTS

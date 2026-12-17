@@ -1,5 +1,5 @@
 // Gera (NÃO executa) o SQL da carteira: utilizadores, clientes, acessos e credenciais já cifradas (AES-GCM).
-// Uso: node scripts/preparar-producao.mjs --xlsx=<Excel fora do repo> [--csv=.local/utilizadores-reais.csv] [--saida=.local/producao] [--segredos=.local/segredos-producao.txt]
+// Uso: node scripts/preparar-producao.mjs --primeiro-mes=AAAA-MM --xlsx=<Excel fora do repo> [--csv=.local/utilizadores-reais.csv] [--saida=.local/producao] [--segredos=.local/segredos-producao.txt]
 //   --segredos: ficheiro com PEPPER= e CHAVE_COFRE= (produção por omissão; .dev.vars para ensaio local).
 //   Sem --xlsx usa os intermédios antigos (.local/clientes-reais.json e .local/acessos-meta.json), sem senhas.
 // Saídas (em --saida, fora do git): producao.sql, credenciais-temporarias.csv, pendencias.txt. As senhas em claro só existem em memória.
@@ -8,13 +8,15 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { d1 } from '../tests/_helpers.mjs';
 import { criarUtilizador, PERFIS } from '../worker/auth.mjs';
-import { nifLimpo, nifValido, emails } from '../worker/clientes.mjs';
+import { nifLimpo, nifValido, emails, mesInicial } from '../worker/clientes.mjs';
 import { cifrar } from '../worker/cofre.mjs';
 import { extrair, lerXlsx, validarOrigem } from './importar-segredos.mjs';
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d ?? ''}`).split('=').slice(1).join('=');
 const csvPath = arg('csv', '.local/utilizadores-reais.csv'); const saida = arg('saida', '.local/producao'); const xlsx = arg('xlsx');
 const parar = (m) => { console.error('ERRO: ' + m); process.exit(1); };
+// Mês único de arranque da carteira: obrigatório, para a importação não criar atrasos anteriores (RD-FLUXOS-01, G8).
+const primeiroMes = mesInicial(arg('primeiro-mes')); if (!primeiroMes) parar('indique --primeiro-mes=AAAA-MM (primeiro mês de referência a tratar)');
 const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const primeiro = (s) => norm(s).split(/\s+/)[0];
 
@@ -72,8 +74,8 @@ for (const o of dados) {
   if (o.email && achados.join('; ') !== limpa(o.email).toLowerCase().replace(/\s*[;,]\s*/g, '; ')) notaContacto.push(`${o.nome};${nif};email: ${limpa(o.email)}`);
   const tel = (String(o.telefone || '').match(/\+?\d[\d ]{7,}\d/) || [''])[0].trim();
   if (o.telefone && tel !== limpa(o.telefone)) (tel ? notaContacto : telMau).push(`${o.nome};${nif};telefone: ${limpa(o.telefone)}`);
-  await DB.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,regime_por_definir,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,criado_em,atualizado_em)
-    VALUES (?,?,?,'Coletiva','Ativo',?,?,?,?,'',?,?,'[]',0,'Por definir',0,0,0,0,?,?,?)`).bind('c_' + randomBytes(8).toString('hex'), o.nome, nif, regime, o.regime ? 0 : 1, id[beatriz.email], id[tecDe[nif].email], mail, tel, ano, agora, agora).run();
+  await DB.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,regime_por_definir,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,criado_em,atualizado_em)
+    VALUES (?,?,?,'Coletiva','Ativo',?,?,?,?,'',?,?,'[]',0,'Por definir',0,0,0,0,?,?,?,?)`).bind('c_' + randomBytes(8).toString('hex'), o.nome, nif, regime, o.regime ? 0 : 1, id[beatriz.email], id[tecDe[nif].email], mail, tel, ano, primeiroMes, agora, agora).run();
 }
 const cli = (await DB.prepare('SELECT id,nif FROM clientes').all()).results; let na = 0, ns = 0;
 for (const c of cli) for (const s of porNif.get(c.nif) || []) {

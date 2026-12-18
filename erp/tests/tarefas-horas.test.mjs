@@ -56,7 +56,7 @@ test('horas: regista com cliente visível ou interno e valida limites', async ()
   assert.equal((await post(env, ck.tc1, '/api/horas', hora())).status, 200);
   assert.equal(await falha(post(env, ck.tc2, '/api/horas', hora({ client: c.id }))), 404);
   assert.equal(await falha(post(env, ck.au, '/api/horas', hora())), 403);
-  assert.equal(await falha(post(env, ck.tc1, '/api/horas', hora({ seconds: 30 }))), 422);
+  assert.equal(await falha(post(env, ck.tc1, '/api/horas', hora({ seconds: 0 }))), 422);
   assert.equal(await falha(post(env, ck.tc1, '/api/horas', hora({ seconds: 50000 }))), 422);
   assert.equal(await falha(post(env, ck.tc1, '/api/horas', hora({ activity: 'Jogar' }))), 422);
   assert.equal(await falha(post(env, ck.tc1, '/api/horas', hora({ date: '2099-01-01' }))), 422);

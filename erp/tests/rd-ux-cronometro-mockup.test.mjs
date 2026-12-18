@@ -7,7 +7,7 @@ const app = readFileSync(new URL('../backoffice/app.js', import.meta.url), 'utf8
 const css = readFileSync(new URL('../backoffice/styles.css', import.meta.url), 'utf8');
 
 test('ordem do painel: relógio, campos, botões; rótulos visíveis', () => {
-  assert.match(app, /return face \+ campos \+ botoes \+ '<p class="muted timer-today" id="tm-today"><\/p>';/);
+  assert.match(app, /return face \+ campos \+ .*?botoes \+ '<p class="muted timer-today" id="tm-today"><\/p>';/);
   assert.match(app, /<label for="tm-cli">Cliente<\/label>/);
   assert.match(app, /<label for="tm-act">Atividade<\/label>/);
   assert.doesNotMatch(app, /class="sr-only" for="tm-cli"/);

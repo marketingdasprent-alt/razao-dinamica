@@ -14,10 +14,8 @@ test('o bloco do ajuste 2 existe e fica no fim da folha de estilos', () => {
   assert.ok(bloco.length > 1000);
 });
 
-test('O meu trabalho: três colunas, sem a última a ocupar a linha toda', () => {
-  assert.match(app, /od-colunas od-3/);
-  assert.match(app, /\['od-c1', prioCard\], \['od-c2', prazosCard \+ esperaCard\], \['od-c3', bcPainel\(\) \+ tempoCard \+ tarefasCard\]/);
-  assert.match(bloco, /\.dash-op > \.od-colunas\.od-3 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+test('grelha de três colunas: a última não ocupa a linha toda', () => {
+  // O meu trabalho passou a posto de trabalho (fila e trabalho aberto); a regra da grelha mantém-se para os outros painéis.
   assert.match(bloco, /\.painel-grelha\.duas\.od-3 > :last-child:nth-child\(odd\) \{ grid-column: auto; \}/);
 });
 

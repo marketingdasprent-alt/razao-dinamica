@@ -50,18 +50,14 @@ test('os filtros existentes mantêm as regras', () => {
   assert.equal(passa(tarefa(), 'semana', 6), false);
 });
 
-test('O meu trabalho: seis indicadores no topo, cada um um link que filtra a fila', () => {
-  assert.match(app, /impedimento: 'Com impedimento', 'tarefas-hoje': 'Tarefas de hoje'/);
+test("O meu trabalho (posto): os indicadores do dia são os filtros da fila, com contagem", () => {
+  // Os seis cartões do topo deram lugar a filtros com contagem no posto de trabalho (RD-UX-10, 17/12).
+  assert.match(app, /impedimento: 'Com impedimento', resposta: 'A aguardar resposta'/);
+  assert.match(app, /'tarefas-hoje': 'Tarefas de hoje'/);
   assert.match(app, /const passa = \(it, f\) => UI\.passaTrabalho\(it, f, qtdDias\(it\.prazo\), inicioSemana\)/);
-  assert.match(app, /kpi\('doc', 'st-ad', 'Com impedimento', conta\('impedimento'\), lista\('impedimento'\)\)/);
-  assert.match(app, /kpi\('', 'i-tasks', 'Tarefas de hoje', conta\('tarefas-hoje'\), lista\('tarefas-hoje'\)\)/);
-  const linha = app.match(/<div class="kpi-row mt-kpis">(.*)<\/div>/)[1];
-  const ordem = ['Prioridades', 'Atrasadas', 'Com impedimento', 'Tarefas de hoje', 'A aguardar resposta', 'Tempo hoje'].map((l) => linha.indexOf(`'${l}'`));
-  assert.ok(ordem.every((i, k) => i > 0 && (k === 0 || i > ordem[k - 1])), 'ordem dos indicadores');
-  assert.match(app, /\['prioridades', 'resposta', 'impedimento', 'tarefas-hoje'\]\.includes\(filtro\)/, 'filtro ativo aparece nos atalhos da lista');
-  assert.match(css, /\.kpi-row\.mt-kpis:has\(> :nth-child\(5\)\) \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-  assert.match(css, /\.mt-kpis \.kpi-card \{ gap: 8px; padding-inline: 12px; \}/);
-  assert.match(css, /@media \(min-width: 1180px\) and \(max-width: 1599px\) \{ \.mt-kpis \.kpi-card \.ico \{ display: none; \} \}/, 'a 1280 os seis cabem sem cortar');
+  assert.match(app, /const visiveis = \['todas', 'prioridades', 'atraso', 'hoje', 'impedimento'/);
+  assert.match(app, /if \(!visiveis\.includes\(filtro\)\) visiveis\.push\(filtro\)/, "filtro ativo aparece nos filtros");
+  assert.doesNotMatch(app, /kpi-row mt-kpis/);
 });
 
 test('Mapa: marcação das células', () => {

@@ -111,6 +111,50 @@
     return 'Abrir detalhe';
   }
 
+  /* Próximo passo em linguagem simples para o trabalho aberto em «O meu trabalho» (17/12).
+     Diz o que fazer e onde, sem siglas; a fila mostra o quê, o painel mostra o como. Nunca executa nada. */
+  const PASSO_OBRIGACAO = {
+    pe: ['Começar o trabalho', 'Quando começar, mude o estado para «Em execução» em «Atualizar obrigação». Se faltar algo do cliente, registe um impedimento.'],
+    ex: ['Preparar e enviar para revisão', 'Quando a preparação estiver feita, mude o estado para «Em revisão».'],
+    rv: ['Rever o trabalho', 'Se estiver certo, mude para «Pronta para submissão». Se precisar de correções, volte a «Em execução».'],
+    ps: ['Submeter no portal', 'Submeta a declaração e mude o estado para «Submetida», com o número do comprovativo.'],
+    su: ['Confirmar a conclusão', 'Quando a entrega ou o pagamento estiver confirmado, mude o estado para «Concluída».']
+  };
+  function guiaTrabalho(it) {
+    if (!it) return null;
+    const atraso = it.atraso ? 'Já passou do prazo. ' : '';
+    const tom = it.atraso ? 'risco' : it.bloqueio || it.decidir || it.regime ? 'aviso' : 'normal';
+    if (it.regime) return { tom, titulo: 'Confirmar o regime de IVA', texto: 'Enquanto o regime não estiver confirmado, este cliente não tem obrigações de IVA. Confira o enquadramento e confirme na ficha do cliente.' };
+    if (it.tipo === 'Pedido') return it.conferir
+      ? { tom: 'aviso', titulo: 'Conferir os documentos recebidos', texto: 'O cliente já enviou. Veja os documentos abaixo e aceite ou peça de novo.' }
+      : { tom, titulo: 'Aguardar o cliente', texto: atraso + 'Os documentos ainda não chegaram. Não há nada a fazer até o cliente responder; pode lembrá-lo pelo contacto habitual.' };
+    if (it.tipo === 'Tarefa') return it.estado === 'Em curso'
+      ? { tom, titulo: 'Terminar a tarefa', texto: atraso + 'Quando acabar, carregue em «Concluir».' }
+      : { tom, titulo: 'Fazer a tarefa', texto: atraso + 'Faça o que a tarefa pede e, quando acabar, carregue em «Concluir».' };
+    if (it.tipo === 'Obrigação') {
+      if (it.decidir) return { tom, titulo: 'Decidir se esta obrigação se mantém', texto: atraso + 'Algo mudou na ficha do cliente. Escolha «Manter» ou «Não aplicável» no aviso abaixo.' };
+      if (it.bloqueio) {
+        const falta = (it.imp || []).map((i) => i.motivo).filter(Boolean)[0];
+        return { tom, titulo: 'Resolver o impedimento', texto: atraso + (falta ? `Falta: ${falta}. ` : '') + 'Quando estiver resolvido, carregue em «Resolver» no quadro «Impedimentos».' };
+      }
+      const p = PASSO_OBRIGACAO[it.estado];
+      if (p) return { tom, titulo: p[0], texto: atraso + p[1] };
+    }
+    return null;
+  }
+  // O que cada filtro da fila mostra, em palavras simples.
+  const DICA_FILTRO = {
+    todas: 'Todo o trabalho em aberto. O mais urgente aparece primeiro.',
+    prioridades: 'O que precisa de si hoje: atrasos, prazos de hoje, impedimentos e decisões.',
+    atraso: 'Já passou do prazo. Comece por aqui.',
+    hoje: 'O prazo termina hoje.',
+    impedimento: 'Parado à espera de algo, por exemplo documentos do cliente.',
+    resposta: 'Pedidos enviados ao cliente que ainda não tiveram resposta.',
+    tarefas: 'Só as tarefas internas, sem obrigações fiscais.',
+    proximos: 'Prazos que ainda não chegaram, do mais próximo ao mais distante.',
+    semana: 'Prazos desta semana.', espera: 'À espera do cliente ou de terceiros.', 'tarefas-hoje': 'Tarefas com prazo hoje.'
+  };
+
   // Data de hoje no fuso do gabinete, como data local à meia-noite.
   function hojeEm(fuso, agora) {
     const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora || new Date());
@@ -185,7 +229,7 @@
     return { para, campos };
   }
 
-  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
+  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

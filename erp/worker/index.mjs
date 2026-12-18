@@ -48,6 +48,20 @@ export async function tratar(req, env) {
   }
   const sessao = await sessaoDe(db, req);
   if (!sessao) throw new Falha(401, 'Sessão inválida.');
+  if (rota === 'GET /api/notas') return json(200, await db.prepare('SELECT texto,ver FROM notas_rapidas WHERE utilizador = ?').bind(sessao.id).first() || { texto: '', ver: 0 });
+  if (rota === 'POST /api/notas') {
+    const p = await corpo(req);
+    if (typeof p.texto !== 'string' || p.texto.length > 20000 || !Number.isInteger(p.ver)) throw new Falha(422, 'A nota deve ter até 20 000 caracteres.');
+    const r = await db.prepare(`INSERT INTO notas_rapidas(utilizador,texto,ver) SELECT ?,?,1 WHERE ? = 0
+      ON CONFLICT(utilizador) DO UPDATE SET texto=excluded.texto,ver=notas_rapidas.ver+1 WHERE notas_rapidas.ver = ?`).bind(sessao.id,p.texto,p.ver,p.ver).run();
+    if (!(r.meta?.changes ?? r.changes)) {
+      if (p.ver > 0) {
+        const u = await db.prepare('UPDATE notas_rapidas SET texto=?,ver=ver+1 WHERE utilizador=? AND ver=?').bind(p.texto,sessao.id,p.ver).run();
+        if (!(u.meta?.changes ?? u.changes)) throw new Falha(409, 'A nota mudou noutra janela. Copie o seu texto antes de voltar a abrir.');
+      } else throw new Falha(409, 'A nota mudou noutra janela. Copie o seu texto antes de voltar a abrir.');
+    }
+    return json(200, { ok: true });
+  }
   if (rota === 'GET /api/auth/eu') return json(200, { utilizador: publico(sessao) });
   if (rota === 'POST /api/auth/sair') return json(200, { ok: true }, { 'Set-Cookie': await sair(db, sessao, https) });
   if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }

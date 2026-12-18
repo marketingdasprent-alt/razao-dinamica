@@ -2266,3 +2266,188 @@ form[data-carteira-form] .form-pe { position: static; border-top: 0; background:
 }
 /* Configurações no telemóvel: rótulo por cima do valor, o texto usa a largura toda. */
 @media (max-width: 640px) { .cfg-grelha .dl { grid-template-columns: minmax(0, 1fr); } .cfg-grelha .dl dt { padding-bottom: 0; border-bottom: 0; } .cfg-grelha .dl dd { padding-top: 2px; } }
+
+/* RD-UX-10, ajuste 3 (17/12): Painel sem buraco a meio (duas colunas que empilham os cartões pela altura). */
+.dash-col { display: flex; flex-direction: column; gap: var(--lacuna, var(--s-4)); min-width: 0; }
+.dash-col > .card { flex: none; margin: 0; }
+.dash-colunas .dc-2 .mini-table { table-layout: auto; }
+.dash-colunas .dc-2 .mini-table th { width: auto !important; }
+/* Até 1179 px os cartões ficam numa só coluna, pela ordem de antes: mapa, agenda, tarefas, acessos, responsáveis. */
+@media (max-width: 1179px) {
+  .dash-colunas > .dash-col { display: contents; }
+  .dash-colunas .dc-1 > :first-child { order: 0; } .dash-colunas .dc-2 > :is(:nth-child(1), :nth-child(2)) { order: 1; }
+  .dash-colunas .dc-1 > :not(:first-child), .dash-colunas .dc-2 > :nth-child(n+3) { order: 2; }
+}
+@media (min-width: 1180px) {
+  .dash > .painel-grelha.dash-colunas { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+}
+/* Cargos: edição numa página própria; a matriz usa a largura toda. */
+.c1-cargo-pagina .panel { margin: 0; }
+.c1-cargo-pagina .c1-acoes { position: sticky; bottom: 0; z-index: 2; background: var(--surface, var(--bg)); padding-block: var(--s-3); margin: 0; border-top: 1px solid var(--line); }/* Painel: a coluna Estado do mapa cabe estados longos ("Em atraso · trabalho: Pendente") sem passar por cima do prazo. */
+.dash-colunas .dc-1 .mini-table th:nth-child(2) { width: 22%; } .dash-colunas .dc-1 .mini-table th:nth-child(3) { width: 36%; }
+.dash-colunas .dc-1 .mini-table td:nth-child(3) .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1180px) {
+  /* Página do cargo: cabe no ecrã; só a matriz rola, com o cabeçalho fixo, e Guardar fica sempre à vista. */
+  .content[data-ecra="s23-permissoes"]:has(> .c1-cargo-pagina) { height: max(var(--altura-ecra), 620px); }
+  .content > .c1-cargo-pagina { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .c1-cargo-pagina > :is(.panel, .state-box) { flex: 0 1 auto; min-height: 0; }
+  .c1-cargo-pagina > .panel, .c1-cargo-pagina .panel-body, .c1-cargo-pagina #c1-cargo { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+  .c1-cargo-pagina #c1-cargo > * { flex: none; }
+  .c1-cargo-pagina #c1-cargo > .table-wrap { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+  .c1-cargo-pagina .c1-matriz thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+  .c1-cargo-pagina .c1-acoes { position: static; padding-bottom: 0; }
+}
+/* RD-UX-10, ajuste 4 (17/12): O meu trabalho sem espaço vazio por baixo das colunas.
+   As três colunas acabam juntas no fundo do ecrã: o último cartão de cada coluna ocupa o que sobra
+   e a sua lista mostra mais linhas (rola por dentro só quando não cabem). */
+@media (min-width: 1180px) {
+  .dash-op > .od-colunas.od-3 { align-items: stretch; }
+  .dash-op > .od-colunas.od-3 > .od-col { height: 100%; max-height: 100%; }
+  .dash-op > .od-colunas.od-3 > .od-col > .card:last-child { flex: 1 1 0; min-height: 0; }
+  .dash-op > .od-colunas.od-3 > .od-col > .card:last-child > .rola { flex: 1 1 auto; }
+  .dash-op > .od-colunas.od-3 > .od-col > .card:last-child > [data-tempo] { flex: 1 1 auto; }
+}
+
+/* ---------- RD-UX-10: O meu trabalho como posto de trabalho (17/12) ----------
+   Fila do dia à esquerda e o trabalho escolhido à direita, com as ações da página própria.
+   No computador cabe no ecrã: a fila e o painel rolam por dentro, a página não rola. */
+.posto .pf-filtros { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.pf-chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: var(--fs-13); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.pf-chip:hover { border-color: var(--marca); }
+.pf-chip .n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: var(--fs-12); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.pf-chip.zero { color: var(--ink-2); } .pf-chip.zero .n { color: var(--ink-3); font-weight: 500; }
+.pf-chip.risco .n { background: var(--danger-bg); color: var(--danger); } .pf-chip.aviso .n { background: var(--warning-bg); color: var(--warning); }
+.pf-chip.on { border-color: var(--marca-fundo); background: var(--marca-fundo); color: #fff; } .pf-chip.on .n { background: rgba(255, 255, 255, .22); color: #fff; }
+.posto-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lacuna); min-width: 0; }
+.posto-fila, .posto-det { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; }
+/* position: relative prende os textos só para leitores de ecrã (.sr-only, absolutos) dentro da caixa que rola; sem isto a página ganhava rolagem. */
+.pf-lista, .pd-corpo { position: relative; }
+.pf-cab { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border-bottom: 1px solid var(--line); }
+.pf-cab h2 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-14); }
+.pf-cab .input { width: 100%; }
+.pf-lista { list-style: none; margin: 0; padding: var(--s-1) var(--s-2) var(--s-2); max-height: 55vh; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.pf-grupo { padding: var(--s-3) var(--s-2) var(--s-1); color: var(--ink-2); font-size: var(--fs-12); font-weight: 600; letter-spacing: .02em; }
+.pf-item > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); min-height: 44px; padding: var(--s-1) var(--s-2); border-left: 3px solid transparent; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.pf-item > a:hover { background: var(--surface-2); }
+.pf-item.on > a { border-left-color: var(--marca-fundo); background: var(--escolhido); }
+.pf-ic { display: inline-flex; color: var(--ink-3); } .pf-item.risco .pf-ic { color: var(--danger); } .pf-item.aviso .pf-ic { color: var(--warning); }
+.pf-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.pf-t b, .pf-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pf-t b { font-weight: 600; } .pf-t small { color: var(--ink-2); font-size: var(--fs-12); }
+.pf-meta { display: inline-flex; align-items: center; gap: var(--s-2); white-space: nowrap; } .pf-meta .badge { font-size: var(--fs-12); }
+.posto-fila > .state-box { margin: var(--s-4) var(--s-3); }
+.pf-pe { margin: 0; padding: var(--s-2) var(--s-3); border-top: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-12); } .pf-pe:empty { display: none; }
+.posto-det { container-type: inline-size; }
+.pd-cab { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s-2) var(--s-4); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+.pd-tit { min-width: 0; flex: 1 1 320px; }
+.pd-tipo { color: var(--ink-2); font-size: var(--fs-12); font-weight: 600; }
+.pd-tit h2 { margin: 2px 0 var(--s-1); font-size: var(--fs-20); line-height: 1.25; }
+.pd-tit .sub { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pd-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.pd-aviso { margin: var(--s-3) var(--s-4) 0; }
+.pd-corpo { min-width: 0; padding: var(--s-4); }
+.pd-corpo > .state-box { margin: auto; }
+.pd-grelha { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--lacuna); align-items: start; }
+@container (min-width: 820px) { .pd-grelha { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.posto-apoio { display: flex; flex-direction: column; gap: var(--lacuna); min-width: 0; }
+.posto-apoio > .card { display: flex; flex-direction: column; }
+@media (min-width: 1180px) {
+  .dash.posto { height: var(--tela); min-height: 0; }
+  .posto > .posto-corpo { flex: 1 1 0; min-height: 0; grid-template-columns: minmax(280px, 320px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .posto-fila, .posto-det { min-height: 0; overflow: hidden; }
+  .posto-fila > *, .posto-det > * { flex: none; }
+  .posto-fila > .pf-lista { flex: 1 1 0; min-height: 0; max-height: none; }
+  .posto-det > .pd-corpo { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+  .posto-det > .pd-corpo:has(> .state-box) { display: flex; }
+  .posto-apoio > .card { flex: 0 1 auto; min-height: 0; }
+  .posto-apoio > .card > .rola, .posto-apoio > .card > [data-tempo] { flex: 0 1 auto; min-height: 0; overflow: auto; }
+  .posto-apoio .od-tempo { display: flex; flex-direction: column; } .posto-apoio .od-tempo > :not(.rola) { flex: none; }
+}
+@media (min-width: 1500px) {
+  .posto.com-apoio > .posto-corpo { grid-template-columns: 330px minmax(0, 1fr) 300px; }
+  .posto-apoio > .card:last-child { flex: 1 1 0; }
+}
+/* No computador os filtros ficam numa linha que rola de lado. Abaixo de 1500 px o apoio (credenciais e tempo do dia,
+   que também estão no menu e no cronómetro do topo) sai, para a fila e o trabalho aberto ficarem com o ecrã todo. */
+@media (min-width: 1180px) {
+  .posto .pf-filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+  .posto .pf-chip { flex: none; }
+}
+@media (min-width: 1180px) and (max-width: 1499px) { .posto-apoio { display: none; } }
+/* O posto rola por dentro, por isso aceita um piso mais baixo do que --tela (588 px): a 1280x720 com o cronómetro aberto cabe sem rolar a página. */
+@media (min-width: 1180px) { .dash.posto { height: max(calc(var(--altura-ecra) - 2 * var(--margem) - var(--crono-h, 0px)), 420px); } }
+/* ---------- RD-UX-10: LEDs neon discretos no posto de trabalho (17/12) ----------
+   Brilho leve só onde há estado: item aberto, filtro ativo, contagens de risco e o trabalho aberto.
+   Mais forte no tema escuro, quase impercetível no claro; sem animação para quem pede menos movimento. */
+:root { --led-verde: 31, 111, 102; --led-vermelho: 180, 35, 24; --led-ambar: 122, 74, 0; --led-forca: .18; }
+:root[data-theme="dark"] { --led-verde: 100, 214, 172; --led-vermelho: 240, 133, 127; --led-ambar: 226, 182, 92; --led-forca: .45; }
+.pf-item.on > a { box-shadow: inset 3px 0 0 rgb(var(--led-verde)), -2px 0 10px -2px rgba(var(--led-verde), var(--led-forca)); }
+.pf-chip.on { box-shadow: 0 0 0 1px rgba(var(--led-verde), calc(var(--led-forca) * .8)), 0 0 12px -2px rgba(var(--led-verde), var(--led-forca)); }
+.pf-chip.risco .n { box-shadow: 0 0 8px -1px rgba(var(--led-vermelho), var(--led-forca)); }
+.pf-chip.aviso .n { box-shadow: 0 0 8px -1px rgba(var(--led-ambar), var(--led-forca)); }
+.pf-item.risco .pf-ic { filter: drop-shadow(0 0 3px rgba(var(--led-vermelho), var(--led-forca))); }
+.pf-item.aviso .pf-ic { filter: drop-shadow(0 0 3px rgba(var(--led-ambar), var(--led-forca))); }
+/* Fita de LED no topo do trabalho aberto. */
+.posto-det::before { content: ""; position: absolute; inset: 0 12px auto; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--led-verde)) 20%, rgb(var(--led-verde)) 80%, transparent);
+  box-shadow: 0 0 10px 1px rgba(var(--led-verde), var(--led-forca)); opacity: .85; }
+.posto :is(.pf-item > a, .pf-chip, #pd-h):focus-visible { box-shadow: 0 0 0 2px rgb(var(--led-verde)), 0 0 14px rgba(var(--led-verde), var(--led-forca)); }
+@media (prefers-reduced-motion: no-preference) {
+  .pf-item.on > a { animation: led-respira 3.2s ease-in-out infinite; }
+  @keyframes led-respira { 50% { box-shadow: inset 3px 0 0 rgb(var(--led-verde)), -2px 0 14px -1px rgba(var(--led-verde), calc(var(--led-forca) * 1.4)); } }
+}
+@media (forced-colors: active) { .posto-det::before { display: none; } .pf-item.on > a, .pf-chip.on { box-shadow: none; animation: none; } }
+/* ---------- RD-UX-11: O meu trabalho mais simples para quem chega (17/12) ----------
+   Mesma estrutura e identidade. Cada zona tem um papel: filtros (o que ver), fila (o quê), trabalho aberto (o como).
+   O «Próximo passo» abre o trabalho com uma frase simples; a dica do filtro explica a lista. */
+.pf-dica { margin: 0; padding: var(--s-2) var(--s-3); font-size: var(--fs-12); color: var(--ink-2); border-bottom: 1px solid var(--line); line-height: 1.4; }
+.pd-guia { display: flex; gap: var(--s-3); align-items: flex-start; margin-bottom: var(--lacuna); padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-ctl); border: 1px solid #A9D3B7; border-left-width: 4px; background: var(--success-bg); }
+.pd-guia > svg { flex: none; margin-top: 2px; color: var(--success); }
+.pd-guia b { display: block; font-size: var(--fs-14); color: var(--ink); }
+.pd-guia p { margin: 2px 0 0; font-size: var(--fs-13); color: var(--ink-2); line-height: 1.45; max-width: 70ch; }
+.pd-guia.g-aviso { background: var(--warning-bg); border-color: #E7C98A; } .pd-guia.g-aviso > svg { color: var(--warning); }
+.pd-guia.g-risco { background: var(--danger-bg); border-color: #EFB4AE; } .pd-guia.g-risco > svg { color: var(--danger); }
+[data-theme="dark"] .pd-guia { border-color: rgba(100, 214, 172, .4); }
+[data-theme="dark"] .pd-guia.g-aviso { border-color: rgba(226, 182, 92, .4); }
+[data-theme="dark"] .pd-guia.g-risco { border-color: rgba(240, 133, 127, .4); }
+.pd-sep { color: var(--ink-3, var(--ink-2)); }
+.pa-passos { margin: 0 0 var(--s-3); padding-left: 1.3em; display: grid; gap: var(--s-2); line-height: 1.5; }
+.pa-termos { margin-top: var(--s-3); }
+@media (forced-colors: active) { .pd-guia { border: 2px solid CanvasText; } }
+/* RD-UX-11 (2.ª parte): menos à vista na fila, estado em pares curtos e o que é consulta recolhido. */
+.pf-mais { padding: var(--s-2) var(--s-3); } .pf-mais .btn { width: 100%; justify-content: center; }
+.pf-pv { display: inline-flex; color: var(--warning); }
+.pd-estados { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); flex-basis: 100%; margin-top: 4px; }
+.pd-par { display: inline-flex; align-items: center; gap: 6px; }
+.pd-rot { color: var(--ink-3); font-size: var(--fs-12); }
+.pd-camada > summary { cursor: pointer; list-style: none; } .pd-camada > summary::-webkit-details-marker { display: none; }
+.pd-camada > summary h2 .muted { font-weight: 400; }
+.pd-camada:not([open]) > summary { border-bottom: 0; }
+.pd-camada .pd-seta { transition: transform .15s; } .pd-camada[open] .pd-seta { transform: rotate(180deg); }
+.pd-camada > summary:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: -2px; }
+/* Todos os filtros à vista: abaixo de 1500 px passam a duas linhas em vez de esconderem o último. */
+@media (min-width: 1180px) { .posto .pf-filtros { flex-wrap: wrap; overflow: visible; } }
+
+/* Cron?metro flutuante no computador: n?o comprime o trabalho nem cria rolagem. */
+@media (min-width: 1180px) {
+  :root { --tela: max(calc(var(--altura-ecra) - 2 * var(--margem)), 588px); }
+  .content { border-bottom: 0; }
+  .dash.posto { height: max(calc(var(--altura-ecra) - 2 * var(--margem)), 420px); }
+}
+
+#notas-form { display: grid; gap: 8px; } #notas-texto { width: 100%; min-height: 260px; resize: vertical; }
+
+/* Ajuda e foco do trabalho */
+.ajuda-lista dt { font-weight: 600; margin-top: 12px; } .ajuda-lista dd { margin: 4px 0 12px; } .ajuda-painel { flex: none; } .pd-camada > summary { cursor: pointer; } .pd-camada > summary:focus-visible { outline: 2px solid var(--marca); outline-offset: -2px; }
+
+.campo-ajuda { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); margin: 0 4px 4px; padding: 0; font-size: 12px; cursor: help; } .campo-ajuda:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+.field:has(> .campo-ajuda) { position: relative; }
+.field > .campo-ajuda { position: absolute; top: 0; right: 0; margin: 0; }
+.field > label:not(.sr-only), .field > .campo-rotulo { padding-right: 24px; }
+/* No computador, o painel aberto tem uma faixa própria: não cobre comandos. */
+@media (min-width:1180px) {
+  body:has(#crono-painel:not([hidden]):not(.min)) .content { padding-right:356px; }
+  .crono-flutuante:not(.min) { max-height:calc(100vh - 110px); overflow:auto; }
+}
+.crono-limite,.horas-limite { font-size:12px; line-height:1.4; }
+.crono-flutuante.min .crono-limite { display:none; }

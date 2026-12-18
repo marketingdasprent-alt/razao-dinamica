@@ -1,0 +1,68 @@
+[
+  {
+    "file": "erp/backoffice/app.js",
+    "contentSha256": "1d1fbfbdcf394947817020894524cc1797c98dfa87e95cbd78fa5b5ae6a7537d",
+    "bytesBefore": 531034,
+    "bytesAfter": 535914
+  },
+  {
+    "file": "erp/backoffice/index.html",
+    "contentSha256": "e5553fff3081f5d1880b12beb68847dd483b1e58cf0cf523e6a4a251123d105c",
+    "bytesBefore": 12512,
+    "bytesAfter": 12510
+  },
+  {
+    "file": "erp/backoffice/perfis.js",
+    "contentSha256": "0cdae201050f11dc6de33b9be5860c3faaf975db94390c08730e4a77010aeff6",
+    "bytesBefore": 16777,
+    "bytesAfter": 17012
+  },
+  {
+    "file": "erp/backoffice/styles.css",
+    "contentSha256": "ee5cf35bd2b613cae8374fce56100df2ba9624bdfe90e89fadd4213eb93eb933",
+    "bytesBefore": 215738,
+    "bytesAfter": 215742
+  },
+  {
+    "file": "erp/tests/cronometro.test.mjs",
+    "contentSha256": "05165a5a6dd8641a9cbb9ecc6d9d14c0ea8fd694a07185249a99a6f75e3553b4",
+    "bytesBefore": 14258,
+    "bytesAfter": 14061
+  },
+  {
+    "file": "erp/tests/rd-ux-cronometro-mockup.test.mjs",
+    "contentSha256": "acf482ff91fdd19330c34bf43850c7de1cd0cd7053c95d71a9644562bf759050",
+    "bytesBefore": 1542,
+    "bytesAfter": 1542
+  },
+  {
+    "file": "erp/tests/rd-ux-item3-indicadores-mapa.test.mjs",
+    "contentSha256": "55628991d6dda781c4bf2e1c340df90fe5a1cde85bc44a2dacf060c27691580e",
+    "bytesBefore": 5688,
+    "bytesAfter": 5598
+  },
+  {
+    "file": "erp/tests/rd-ux-paineis-ajuste2.test.mjs",
+    "contentSha256": "e9dfe48c530a5f892b25bfd9b15bb92a3099f08810c2b47ff4ea6df4ad7b1a4d",
+    "bytesBefore": 5102,
+    "bytesAfter": 5029
+  },
+  {
+    "file": "erp/tests/tarefas-horas.test.mjs",
+    "contentSha256": "787e3c6ef76558b1f0cbd7ae60888efec12a4299643c0d717f9d4563b31153fc",
+    "bytesBefore": 7422,
+    "bytesAfter": 7422
+  },
+  {
+    "file": "erp/worker/horas.mjs",
+    "contentSha256": "ad89f37ad9f2ea39bc8d5bee66aaa039ba37707712015d9d385b085361b50584",
+    "bytesBefore": 17194,
+    "bytesAfter": 17194
+  },
+  {
+    "file": "erp/worker/index.mjs",
+    "contentSha256": "7f88a7fb1c8a49fdf218b311db0e51ac379ec71cc65ae5f1d02dd9e921f2aad6",
+    "bytesBefore": 15431,
+    "bytesAfter": 15445
+  }
+]

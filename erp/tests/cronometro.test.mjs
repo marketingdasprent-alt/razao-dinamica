@@ -73,17 +73,14 @@ test('cronómetro: pausa, retoma e finaliza com a duração do servidor, sem dup
   } finally { r.repor(); }
 });
 
-test('cronómetro: menos de 1 minuto não grava e pode ser descartado', async () => {
-  const { env, ck, t1 } = await base(); const r = relogio();
-  try {
-    await crono(env, ck.tc1, { acao: 'iniciar', task: t1.id, activity: 'IVA' });
-    r.avanca(30);
-    assert.equal(await falha(crono(env, ck.tc1, { acao: 'finalizar' })), 422);
-    assert.ok((await get(env, ck.tc1, '/api/cronometro')).cronometro, 'continua ativo');
-    assert.equal((await (await crono(env, ck.tc1, { acao: 'descartar' })).json()).cronometro, null);
-    assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM horas').first()).n, 0);
-    assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'cronometro.descartado'").first()).n, 1);
-  } finally { r.repor(); }
+test('short positive periods persist without rounding', async () => {
+ const {env,ck,t1}=await base(); const r=relogio();
+ try {
+ await crono(env,ck.tc1,{acao:'iniciar',task:t1.id,activity:'IVA'}); r.avanca(0.25);
+ const x=await (await crono(env,ck.tc1,{acao:'finalizar'})).json(); assert.equal(x.registo.seconds,0.25);
+ assert.equal((await env.DB.prepare('SELECT SUM(segundos) s FROM horas').first()).s,0.25);
+ assert.equal((await get(env,ck.tc1,'/api/cronometro')).cronometro,null);
+ } finally {r.repor();}
 });
 
 test('horas: registo manual por tarefa fica no cliente da tarefa', async () => {
@@ -114,7 +111,7 @@ test('horas: correção só pelo próprio ou SG/AD/AF, com versão e auditoria a
   const corr = (k, b) => post(env, ck[k], '/api/horas/corrigir', { id: h.id, ...b });
   assert.equal(await falha(corr('tc2', { seconds: 600, versao: 1 })), 403);
   assert.equal(await falha(corr('cc1', { seconds: 600, versao: 1 })), 403); // CC vê, mas não corrige o tempo alheio
-  assert.equal(await falha(corr('tc1', { seconds: 30, versao: 1 })), 422);
+  assert.equal(await falha(corr('tc1', { seconds: 0, versao: 1 })), 422);
   assert.equal(await falha(corr('tc1', { seconds: 600, versao: 5 })), 409);
   let r = (await (await corr('tc1', { seconds: 2400, note: 'b', versao: 1 })).json()).registo;
   assert.deepEqual([r.seconds, r.note, r.versao], [2400, 'b', 2]);
@@ -150,4 +147,51 @@ test('horas: vista diária e mensal por colaborador respeita o perfil', async ()
   assert.equal((await q('cc1', 'tc1')).length, 1); // CC: só o tempo da sua carteira
   assert.equal((await q('cc2', 'tc2')).length, 1);
   assert.equal((await get(env, ck.sg, `/api/horas?de=${hoje}&ate=${hoje}`)).horas.length, 4);
+});
+
+test('troca A/B/A conserva frações de segundo e exclui pausas e tempo do outro cliente', async () => {
+  const {env,ck,c,d} = await base(); const t = relogio();
+  const call = async (b) => { const r = await crono(env,ck.sg,b); assert.equal(r.status,200,await r.clone().text()); return r.json(); };
+  try {
+    await call({acao:'iniciar',client:c.id,activity:'IVA'});
+    t.avanca(0.6); await call({acao:'pausar'}); t.avanca(20); await call({acao:'retomar'}); t.avanca(0.6);
+    let x = await call({acao:'trocar',client:d.id,activity:'IVA'}); assert.equal(x.cronometro.seconds,0);
+    t.avanca(12); x = await call({acao:'trocar',client:c.id,activity:'IVA'}); assert.ok(Math.abs(x.cronometro.seconds-1.2)<0.001);
+    t.avanca(60); x = await call({acao:'finalizar',registo:x.cronometro.registo}); assert.equal(x.registo.seconds,61.2);
+    await call({acao:'iniciar',client:c.id,activity:'IVA'});
+    x = await call({acao:'trocar',client:d.id,activity:'IVA'}); assert.equal(x.cronometro.seconds,12);
+    const old = x.cronometro; t.avanca(1);
+    await call({acao:'trocar',client:c.id,activity:'IVA',versao:old.versao,registo:old.registo});
+    assert.equal(await falha(crono(env,ck.sg,{acao:'pausar',versao:old.versao,registo:old.registo})),409);
+  } finally {t.repor();}
+});
+
+test('notas privadas persistem, isolam utilizadores e recusam sobrescrita concorrente', async () => {
+  const {env,ck} = await base();
+  assert.deepEqual(await get(env,ck.sg,'/api/notas'),{texto:'',ver:0});
+  assert.equal((await post(env,ck.sg,'/api/notas',{texto:'Telefonar amanhã',ver:0})).status,200);
+  assert.deepEqual(await get(env,ck.sg,'/api/notas'),{texto:'Telefonar amanhã',ver:1});
+  assert.deepEqual(await get(env,ck.tc1,'/api/notas'),{texto:'',ver:0});
+  assert.equal(await falha(post(env,ck.sg,'/api/notas',{texto:'antigo',ver:0})),409);
+  assert.equal((await post(env,ck.sg,'/api/notas',{texto:'Atualizado',ver:1})).status,200);
+  assert.equal((await get(env,ck.sg,'/api/notas')).ver,2);
+});
+
+test('tres clientes, muitos intervalos e nova consulta autenticada preservam os totais separados', async () => {
+  const a = await base(); const {env,ck,c,d} = a;
+  const e = await a.mk({name:'Terceiro',nif:'503000000'}); assert.ok(e?.id);
+  const t = relogio();
+  const call = async (b) => { const r = await crono(env,ck.sg,b); assert.equal(r.status,200,await r.clone().text()); return r.json(); };
+  try {
+    await call({acao:'iniciar',client:c.id,activity:'IVA'});
+    for (let i=0;i<20;i++) { t.avanca(0.25); await call({acao:'pausar'}); t.avanca(5); await call({acao:'retomar'}); }
+    await call({acao:'trocar',client:d.id,activity:'IVA'}); t.avanca(17);
+    await call({acao:'trocar',client:e.id,activity:'IVA'}); t.avanca(23);
+    let x = await call({acao:'trocar',client:c.id,activity:'IVA'}); assert.equal(x.cronometro.seconds,5);
+    t.avanca(60); const relido = (await get(env,ck.sg,'/api/cronometro')).cronometro; assert.equal(relido.seconds,65);
+    const pronto = await call({acao:'finalizar',registo:relido.registo}); assert.equal(pronto.registo.seconds,65);
+    x = await call({acao:'iniciar',client:d.id,activity:'IVA'}); assert.equal(x.cronometro.seconds,17);
+    x = await call({acao:'trocar',client:e.id,activity:'IVA'}); assert.equal(x.cronometro.seconds,23);
+    assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM horas').first()).n,1);
+  } finally {t.repor();}
 });

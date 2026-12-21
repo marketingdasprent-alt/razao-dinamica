@@ -652,6 +652,9 @@
   .contact-form.is-sending{opacity:.72;pointer-events:none;}
   .contact-form.is-success{border-top-color:var(--teal);}
   .form-wide{grid-column:1/-1;}
+  .form-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:#53616a;}
+  .form-consent input{width:auto;min-width:18px;height:18px;margin-top:2px;flex:none;}
+  .form-consent a{color:var(--teal);text-decoration:underline;}
   .form-privacy-note{margin:22px 0;color:#53616a;font-size:13px;line-height:1.55;}
   .form-privacy-note a{color:var(--teal);text-decoration:underline;text-underline-offset:3px;}
   .form-submit{display:flex;margin-inline:auto;border:0;cursor:pointer;}

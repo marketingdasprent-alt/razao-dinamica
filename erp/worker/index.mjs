@@ -29,9 +29,15 @@ const CABECALHOS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-2zUKuuNVl7emdei5JuCftho2B4k5QDFJu55AwUfHwtw='; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
+const liberadas = new Set([
+  'auth/entrar','auth/eu','auth/sair','auth/palavra','auth/confirmar','arranque',
+  'clientes','clientes/previa','clientes/prever','clientes/importar','acessos','acessos/pedido',
+  'cofre/guardar','cofre/utilizadores','cofre/procurar','cofre/revelar','cofre/registo'
+]);
 export async function tratar(req, env) {
   const url = new URL(req.url); const https = url.protocol === 'https:';
   if (!url.pathname.startsWith('/api/')) return null;
+  if (!liberadas.has(url.pathname.slice(5))) throw new Falha(404, 'Módulo em desenvolvimento.');
   // Formulário do site: outra origem, sem sessão; regras próprias em leads.publico.
   if (url.pathname === '/api/publico/lead') {
     if (env.HOMOLOGACAO === '1') throw new Falha(404, 'Endereço indisponível.');
@@ -87,7 +93,7 @@ export async function tratar(req, env) {
     const acc = new Map(); for (const u of results) acc.set(u.id, { id: u.id, ...(await carregarAcesso(db, u)) });
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
     return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
-      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
+      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: [], acessos: await acessos.listar(db, sessao), documentos: [], pedidos: [], contactos: [] });
   }
   if (rota === 'POST /api/clientes') { const b = await corpo(req); return json(200, { cliente: await gravar(db, sessao, b?.cliente, b?.mudanca, b?.marca) }); }
   if (rota === 'POST /api/clientes/previa') { const b = await corpo(req); return json(200, await previa(db, sessao, b?.cliente, b?.mudanca)); }
@@ -165,6 +171,6 @@ export default {
   },
   // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
   async scheduled(_evento, env) {
-    try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); throw e; }
+    // Geração diária suspensa nesta distribuição.
   },
 };

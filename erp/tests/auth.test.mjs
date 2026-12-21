@@ -58,25 +58,18 @@ test('bloqueia a conta após 5 falhas, mesmo com a palavra certa', async () => {
 
 test('sem sessão ou de outra origem é recusado', async () => {
   const env = await ambiente();
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores'), env)), 401);
+  assert.equal(await falha(tratar(pedido('GET', '/api/arranque'), env)), 401);
   const alheio = new Request(origem + '/api/auth/entrar', { method: 'POST', headers: { origin: 'http://mau.test', 'content-type': 'application/json' }, body: '{}' });
   assert.equal(await falha(tratar(alheio, env)), 403);
 });
 
-test('só Sócio/Administrador gere utilizadores', async () => {
-  const env = await ambiente();
-  const tc = await entrar(env, 'tc@teste.pt', 'Palavra-Segura-456');
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores', null, tc.cookie), env)), 403);
-  const sg = await entrar(env, 'sg@teste.pt', 'Palavra-Segura-123');
-  const c = await tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', cargo: 'administrativo', palavra: 'Outra-Palavra-12' }, sg.cookie), env);
-  assert.equal(c.status, 201);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', cargo: 'administrativo', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 409);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'b@teste.pt', nome: 'B', cargo: 'xx', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 422);
+test('gestão de utilizadores bloqueada nesta distribuição', async () => {
+    for(const m of ['GET','POST']) assert.equal(await falha(tratar(pedido(m,'/api/utilizadores'),{})),404);
 });
 
 test('palavra temporária obriga a alterar antes de usar a API', async () => {
   const env = await ambiente(); const { cookie } = await entrar(env, 'novo@teste.pt', 'Temporaria-789xx');
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores', null, cookie), env)), 403);
+  assert.equal(await falha(tratar(pedido('GET', '/api/arranque', null, cookie), env)), 403);
   assert.equal(await falha(tratar(pedido('POST', '/api/auth/palavra', { atual: 'Temporaria-789xx', nova: 'curta' }, cookie), env)), 400);
   assert.equal((await tratar(pedido('POST', '/api/auth/palavra', { atual: 'Temporaria-789xx', nova: 'Nova-Palavra-2026' }, cookie), env)).status, 200);
   assert.equal((await entrar(env, 'novo@teste.pt', 'Nova-Palavra-2026')).r.status, 200);

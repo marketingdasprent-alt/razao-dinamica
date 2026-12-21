@@ -86,7 +86,7 @@
     if (perm) return noMenu(p, papel) && (REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel));
     return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
   };
-  const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);
+  const ocultoMvp = (slug, real) => !!real && !['s01-login','s02-legal','s02-alterar-palavra','s04-clientes','s05-novo-cliente','s06-ficha-cliente','s07-cofre-acessos'].includes(slug);
   const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
   const visivelNoMenu = (slug, papel, real, perfil, perm) => permitido(slug, papel, perfil, perm) && disponivel(slug, real);
 
@@ -97,7 +97,7 @@
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);
   }
-  const inicio = (papel) => (papel === 'AD' ? 's03-dashboard' : 'meu-trabalho');
+  const inicio = (papel) => 's04-clientes';
 
   // Próxima ação descrita a partir das transições existentes; nunca executa nada sozinha.
   const PROXIMA_OBRIGACAO = {

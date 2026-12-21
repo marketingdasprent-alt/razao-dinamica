@@ -18,7 +18,7 @@
   const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
   const app = {
-    role: 'AD', perfil: null, density: 'normal', real: false, me: null, deveMudarPw: false,
+    role: 'AD', perfil: null, density: 'normal', real: true, me: null, deveMudarPw: false,
     map: { y: 2026, m: 10, q: '', owner: '', regime: '', st: null, risk: false, hidden: new Set(['m30']), sel: new Set(), undo: null },
     clients: { q: '', status: '', owner: '', page: 1, sort: 'name' },
     lastFocus: null
@@ -257,7 +257,7 @@
   const { ALL, GESTAO } = UI;
   const inicio = () => '#/' + UI.inicio(app.role);
   const navParent = (slug) => UI.ecraPai(slug);
-  const allowed = (slug) => UI.permitido(slug, app.role, app.perfil, app.real ? app.perm : null);
+  const allowed = (slug) => !UI.ocultoMvp(slug, true) && UI.permitido(slug, app.role, app.perfil, app.real ? app.perm : null);
   const podeP = (k) => !!app.perm?.has(k);
   // Módulo sem dados reais quando ligado ao servidor: o ecrã explica em vez de mostrar zeros ou exemplos.
   const disponivel = (slug) => UI.disponivel(slug, app.real);
@@ -303,9 +303,9 @@
           <button type="button" class="btn btn-ghost btn-icon menu-btn" data-action="nav-open" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">${ic('i-menu')}</button>
           <button type="button" class="btn btn-ghost btn-icon desktop-menu" data-action="nav-toggle" aria-label="${navState.recolhida ? 'Mostrar navegação lateral' : 'Recolher navegação lateral'}" aria-controls="sidebar" aria-expanded="${!navState.recolhida}">${ic('i-menu')}</button>
           <nav class="crumbs" aria-label="Localização" ${['s03-dashboard', 's04-clientes', 's06-ficha-cliente'].includes(slug) ? 'hidden' : ''}>${crumbs.map((c, i) => i === crumbs.length - 1 ? `<span class="cur" aria-current="page">${esc(c[0])}</span>` : `<a href="${c[1]}">${esc(c[0])}</a><span aria-hidden="true">/</span>`).join('')}</nav>
-          <button type="button" class="search-global" data-action="cmdk" aria-label="Procurar cliente, NIF, documento ou tarefa (Ctrl K)">${ic('i-search')}<span>Procurar cliente, NIF, documento ou tarefa...</span><kbd>Ctrl K</kbd></button>
+          <button type="button" class="search-global" data-action="cmdk" aria-label="Procurar cliente ou NIF (Ctrl K)">${ic('i-search')}<span>Procurar cliente ou NIF...</span><kbd>Ctrl K</kbd></button>
           <span class="spacer"></span>
-          ${cronoBotaoTopo()}
+          
           <button type="button" class="btn btn-ghost btn-icon theme-toggle" data-action="tema" aria-label="Alternar entre tema claro e escuro" title="Tema claro / escuro">${ic('i-sun')}${ic('i-moon')}</button>
           ${app.real ? '' : `<button type="button" class="btn btn-ghost btn-icon bell" data-action="toast" data-msg="Sem notificações novas (simulação)." aria-label="Notificações">${ic('i-bell')}<span class="bell-dot" aria-hidden="true"></span></button>`}
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(R.ROLES.find((r) => r.id === app.role).label)}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
@@ -335,7 +335,7 @@
       <button class="btn btn-primary btn-block" type="submit">${app.real ? 'Entrar' : 'Continuar'}</button>
     </form>
     <p class="muted mt-4 legal-login" style="font-size:13px">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações. <a href="#/s02-legal">Informação legal e privacidade</a>.</p>
-    <p class="muted mt-4" style="font-size:13px">É cliente do gabinete? <a href="${app.real ? '#/portal-entrar' : '#/s28-portal-dashboard'}">Entrar no portal do cliente</a></p>`);
+    <p class="muted mt-4">Portal do cliente em desenvolvimento.</p>`);
   S['s02-alterar-palavra'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">${app.deveMudarPw ? 'Defina a sua palavra-passe' : 'Alterar palavra-passe'}</h1><p class="sub">${app.deveMudarPw ? 'A palavra-passe temporária só serve para o primeiro acesso. ' : ''}Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
     <form data-form="mudar-pw" novalidate>
       <div class="field"><label for="pw0">Palavra-passe atual</label><input class="input input-lg" id="pw0" type="password" autocomplete="current-password"></div>
@@ -431,7 +431,7 @@
     tmPaint(); cronoPosicionar();
   }
   // Depois de cada render: mostra o painel só com a barra da equipa visível e refaz o conteúdo se o foco não estiver nele.
-  function cronoSincronizar() {
+  function cronoSincronizar() { return;
     if (!$('.crono-topo')) pipFechar();
     // Sem escolha feita nesta sessão, aparece quando há tempo a contar.
     const el = cronoPainel(); const visivel = !!(cronoUi.aberto ?? cronoEstado().ativo) && !pip && !!$('.crono-topo');
@@ -1062,12 +1062,12 @@
     const menu = (c) => `<details class="cl-menu"><summary aria-label="Ações para ${esc(c.name)}">${ic('i-dots')}</summary><ul>
       <li><a href="#/s06-ficha-cliente?id=${c.id}">Abrir ficha</a></li>
       ${podeEditarCliente(c) ? `<li><a href="${esc(url('s05-novo-cliente', { id: c.id }))}">Editar cliente</a></li>` : ''}
-      ${podeOrganizar() ? `<li><button type="button" data-action="new-task" data-id="${c.id}">Nova tarefa</button></li><li><a href="#/s18-pedidos-documentos?new=${c.id}">Pedir documentos</a></li>` : ''}</ul></details>`;
+      </ul></details>`;
     const body = rows.length ? rows.map((c) => `<tr>
       <td class="cl-nome"><a class="cl-av" href="#/s06-ficha-cliente?id=${c.id}" tabindex="-1" aria-hidden="true">${esc(iniciais(c.name))}</a><span><a class="cl-n" href="#/s06-ficha-cliente?id=${c.id}">${esc(c.name)}</a><span class="cl-nif">${esc(c.nif)}</span></span></td>
-      <td>${regimeCurto[c.regime] ? esc(regimeCurto[c.regime]) : '<span class="muted">Por indicar</span>'}</td><td title="Técnico: ${esc(U(c.tc).name)}">${esc(U(c.cc).name)}</td><td>${situacao(c)}</td><td>${pill(c)}</td><td class="cl-act">${menu(c)}</td></tr>`).join('')
+      <td>${regimeCurto[c.regime] ? esc(regimeCurto[c.regime]) : '<span class="muted">Por indicar</span>'}</td><td title="Técnico: ${esc(U(c.tc).name)}">${esc(U(c.cc).name)}</td><td>${pill(c)}</td><td class="cl-act">${menu(c)}</td></tr>`).join('')
       : `<tr class="linha-vazia"><td colspan="6">${carteiraVisivel().length ? stateBox('empty', { compact: true, actions: btn('Limpar filtros', { action: 'limpar-carteira' }) }) : vazio('i-building', 'Ainda não há clientes', podeEditarCliente() ? 'Registe o primeiro cliente para criar obrigações, tarefas e pedidos.' : semClientesTexto(), podeEditarCliente() ? link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus') : '')}</td></tr>`;
-    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}<th scope="col">Situação do mês</th>${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${ECRA_FIXO.matches ? '' : pager(list.length, p, per)}</div>`;
+    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${ECRA_FIXO.matches ? '' : pager(list.length, p, per)}</div>`;
   }
 
   /* ---------- Novo cliente / onboarding (S06) ---------- */
@@ -1108,7 +1108,7 @@
     ['financeiro', 'Financeiro', 'i-euro', ['contratos', 'honorarios']]
   ];
   // Financeiro só onde há honorários (protótipo e perfil com acesso); em modo real não há dados reais.
-  const fichaTabsVisiveis = () => fichaTabsTodas.filter((t) => t[0] !== 'financeiro' || (allowed('s16-honorarios') && disponivel('s16-honorarios')));
+  const fichaTabsVisiveis = () => fichaTabsTodas.filter(([id]) => id === 'ficha-do-cliente' || (id === 'acessos' && allowed('s07-cofre-acessos')));
   const moeda = (v) => v.toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).replace(/ /g, ' ');
   const diasRel = (d) => { const n = Math.round((new Date(R.TODAY.getFullYear(), R.TODAY.getMonth(), R.TODAY.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return n <= 0 ? 'Hoje' : n === 1 ? 'Ontem' : 'Há ' + n + ' dias'; };
   S['s06-ficha-cliente'] = (q) => {
@@ -1274,7 +1274,7 @@
       const corpo = !allowed('s07-cofre-acessos') ? stateBox('denied', { compact: true, title: 'Sem permissão para ver acessos', text: 'O seu cargo não consulta o cofre. Fale com o Administrador se precisar.', actions: '' }) : app.real
         ? (meus.length ? `${cvCab('Plataforma')}<ul class="cv-lista cv-ficha">${meus.sort((x, y) => x.platform.localeCompare(y.platform, 'pt-PT')).map((a) => cvLinha(a, true)).join('')}</ul><p class="sub cv-nota">Cada senha vista ou copiada fica registada.</p>` : vazio('i-key', 'Ainda não há acessos registados', 'Os acessos deste cliente às plataformas aparecem aqui.', podeGerirAcessos() ? btn('Registar acesso', { cls: 'btn-primary', icon: 'i-plus', action: 'acesso-novo' }) : ''))
         : accessTable(meus);
-      const portal = app.real && podeP('portal.consultar') ? `<div class="panel fc-portal"><div class="panel-body"><h2>Contas do portal do cliente</h2><p class="muted">Gerir as pessoas que acedem ao portal deste cliente.</p><button type="button" class="btn" data-pc="abrir" data-cliente="${esc(c.id)}">Gerir contas do portal</button></div></div>` : '';
+      const portal = '';
       return panel('Acessos às plataformas', corpo, allowed('s07-cofre-acessos') && app.real && podeGerirAcessos() && meus.length ? btn('Registar acesso', { icon: 'i-plus', action: 'acesso-novo' }) : '', true) + portal;
     };
     const historicoTab = () => {
@@ -1287,7 +1287,7 @@
     const outros = { 'ficha-do-cliente': fichaTab, 'obrigacoes': () => operacaoTab('obrigacoes'), 'tarefas': () => operacaoTab('tarefas'), 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos': acessosTab, 'comunicacao': () => bComunicacaoTab(c), 'historico': historicoTab };
     const estado = `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(c.status)}</span>`;
     const pedirDocs = app.real ? (bPode() ? btn('Pedir documentos', { icon: 'i-inbox', attrs: `data-b="pedido-novo" data-c="${esc(c.id)}"` }) : '') : link('#/s18-pedidos-documentos?new=' + c.id, 'Pedir documentos', '', 'i-inbox');
-    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeOrganizar() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) + pedirDocs : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
+    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', 'btn-primary', 'i-gear') : ''}`;
     return `<div class="fc">
       <nav class="fc-crumbs" aria-label="Localização"><a href="${esc(destinoCarteira())}">Clientes</a><span aria-hidden="true">${ic('i-right', 'i-sm')}</span><span aria-current="page">${esc(c.name)}</span></nav>
       <div class="fc-head"><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta">${app.real ? '' : `<span>${esc(c.id)}</span>`}<span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
@@ -2484,12 +2484,12 @@
     const { slug, q } = parse();
     if (app.real && app.falhaArranque) { $('#app').innerHTML = dErroArranque(); document.title = 'Erro ao carregar | Razão Dinâmica ERP'; $('#app h2')?.setAttribute('tabindex', '-1'); $('#app h2')?.focus(); return; }
     if (app.real) {
-      const aberta = /^s0[12]-/.test(slug) || ePortal(slug); // C2: o portal tem sessão própria
+      const aberta = ['s01-login','s02-legal'].includes(slug); // C2: o portal tem sessão própria
       if (!app.me && !aberta) { location.hash = '#/s01-login'; return; }
-      if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra' && !ePortal(slug)) { location.hash = '#/s02-alterar-palavra'; return; }
+      if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra') { location.hash = '#/s02-alterar-palavra'; return; }
       if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = inicio(); return; }
       // Módulos fora do âmbito do MVP (perfis.js, OCULTOS_MVP): endereço direto volta ao início com aviso.
-      if (app.me && !app.deveMudarPw && UI.ocultoMvp(slug, true)) { app.aviso = 'Módulo indisponível nesta versão.'; location.replace(inicio()); return; }
+      if (app.me && !app.deveMudarPw && UI.ocultoMvp(slug, true)) { app.aviso = 'Módulo em desenvolvimento.'; location.replace(inicio()); return; }
     }
     const fn = slug === cofreSlug ? abrirCofre : S[slug];
     if (['s11-tarefas-lista', 's12-tarefas-kanban'].includes(slug)) { const { acao, ...f } = q; voltarTarefas = url(slug, f); }
@@ -3045,7 +3045,7 @@
   }
   function linhasReais(y, m) {
     const d = periodos.get(chavePer(y, m));
-    if (!d) { if (!aCarregar.has(chavePer(y, m)) && !falhados.has(chavePer(y, m))) carregarPeriodo(y, m).then(render, () => toast('Não foi possível carregar o período.', { error: true })); return []; }
+    if (!d) return [];
     const porCliente = new Map(d.linhas.map((l) => [l.c, l.celulas]));
     return R.clients.map((client) => {
       const cells = {};
@@ -3438,12 +3438,12 @@
     periodos.clear(); falhados.clear();
     R.pedidos = d.pedidos || [];
     // Períodos em falha ficam em `falhados` e cada ecrã mostra o seu erro; não bloqueiam a aplicação.
-    await Promise.allSettled([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras(), aCarregarCrono(), carregarGeracao()]);
+
     fict = '';
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
-    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Versão inicial.</strong> <span class="long">Alguns módulos ainda não fazem parte desta versão.</span>';
+    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Avaliação com dados fictícios.</strong> <span class="long">Não introduza dados ou credenciais reais.</span>';
   }
   /* >>> ESTADOS DE ARRANQUE (D, B42) >>> */
   const dCarregar = () => { $('#app').innerHTML = `<main id="conteudo" class="content d-arranque">${stateBox('loading')}</main>`; };
@@ -4475,7 +4475,7 @@
       if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { app.falhaArranque = 'Não foi possível carregar os dados.'; } }
       render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); return;
     }
-    carregarFluxo().then(render, () => { render(); toast('Servidor local indisponível. Alterações suspensas.', { error: true }); });
+    app.real = true; app.falhaArranque = 'Servidor indisponível.'; render();
   })();
 
   /* Busca rápida de credenciais em O meu trabalho. A lista nunca traz segredos; cada revelação passa pelo servidor

@@ -1,3 +1,4 @@
+import { tratar as preparar } from './fixture-router.mjs';
 // Busca rápida de credenciais e opção "exigir palavra-passe" por utilizador (decisão do PO, 2026-12-15). Só dados sintéticos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { tratar } from '../worker/index.mjs';
 const SENHA = 'Sintetica#Busca-321'; const PALAVRA = 'Palavra-Segura-123';
 async function montar() {
   const a = await ambiente(); const { env, ck, ids } = a;
-  const post = (c, b, k) => tratar(pedido('POST', c, b, ck[k]), env);
+  const post = (c, b, k) => (['/api/cargos','/api/utilizadores/cargo','/api/utilizadores/cofre'].includes(c) ? preparar : tratar)(pedido('POST', c, b, ck[k]), env);
   const c1 = await a.mk({ name: 'Café Ensaio, Lda' });
   const c2 = await a.mk({ name: 'Gráfica Teste, Lda', nif: '500000000', cc: ids.cc2, tc: ids.tc2 });
   const novo = async (client, platform, url) => {

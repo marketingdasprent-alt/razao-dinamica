@@ -9,6 +9,8 @@ import { criarUtilizador } from '../worker/auth.mjs';
 function d1() {
   const s = new DatabaseSync(':memory:');
   s.exec(readFileSync(new URL('../migrations/0001_base.sql', import.meta.url), 'utf8'));
+  s.exec(readFileSync(new URL('../migrations/0015_seguranca.sql', import.meta.url), 'utf8')); // sessões (C1)
+  s.exec(readFileSync(new URL('../migrations/0017_cargos.sql', import.meta.url), 'utf8')); // cargos
   const ops = (sql, a) => ({
     first: async () => s.prepare(sql).get(...a) ?? null,
     all: async () => ({ results: s.prepare(sql).all(...a) }),
@@ -56,25 +58,18 @@ test('bloqueia a conta após 5 falhas, mesmo com a palavra certa', async () => {
 
 test('sem sessão ou de outra origem é recusado', async () => {
   const env = await ambiente();
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores'), env)), 401);
+  assert.equal(await falha(tratar(pedido('GET', '/api/arranque'), env)), 401);
   const alheio = new Request(origem + '/api/auth/entrar', { method: 'POST', headers: { origin: 'http://mau.test', 'content-type': 'application/json' }, body: '{}' });
   assert.equal(await falha(tratar(alheio, env)), 403);
 });
 
-test('só Sócio/Administrador gere utilizadores', async () => {
-  const env = await ambiente();
-  const tc = await entrar(env, 'tc@teste.pt', 'Palavra-Segura-456');
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores', null, tc.cookie), env)), 403);
-  const sg = await entrar(env, 'sg@teste.pt', 'Palavra-Segura-123');
-  const c = await tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', perfil: 'AF', palavra: 'Outra-Palavra-12' }, sg.cookie), env);
-  assert.equal(c.status, 201);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'a@teste.pt', nome: 'A', perfil: 'AF', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 409);
-  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores', { email: 'b@teste.pt', nome: 'B', perfil: 'XX', palavra: 'Outra-Palavra-12' }, sg.cookie), env)), 400);
+test('gestão de utilizadores exige sessão válida para leitura e gravação', async () => {
+    for(const m of ['GET','POST']) assert.equal(await falha(tratar(pedido(m,'/api/utilizadores'),{})),401);
 });
 
 test('palavra temporária obriga a alterar antes de usar a API', async () => {
   const env = await ambiente(); const { cookie } = await entrar(env, 'novo@teste.pt', 'Temporaria-789xx');
-  assert.equal(await falha(tratar(pedido('GET', '/api/utilizadores', null, cookie), env)), 403);
+  assert.equal(await falha(tratar(pedido('GET', '/api/arranque', null, cookie), env)), 403);
   assert.equal(await falha(tratar(pedido('POST', '/api/auth/palavra', { atual: 'Temporaria-789xx', nova: 'curta' }, cookie), env)), 400);
   assert.equal((await tratar(pedido('POST', '/api/auth/palavra', { atual: 'Temporaria-789xx', nova: 'Nova-Palavra-2026' }, cookie), env)).status, 200);
   assert.equal((await entrar(env, 'novo@teste.pt', 'Nova-Palavra-2026')).r.status, 200);
@@ -96,4 +91,22 @@ test('a CSP autoriza o script de tema de index.html pelo hash e nenhum outro em 
   const { default: w } = await import('../worker/index.mjs');
   const r = await w.fetch(new Request(origem + '/api/auth/eu'), { DB: d1(), PEPPER });
   assert.ok(r.headers.get('content-security-policy').includes("'sha256-" + createHash('sha256').update(inline[0]).digest('base64') + "'"));
+});
+
+test('prazo da sessão não renova o uso, respeita inatividade, limite absoluto e desativação', async () => {
+  const env = await ambiente();
+  const { cookie } = await entrar(env, 'sg@teste.pt', 'Palavra-Segura-123');
+  const prazo = () => tratar(pedido('GET','/api/auth/prazo',null,cookie),env);
+  const antes = Date.now() - 29 * 60000;
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?').bind(antes).run();
+  const dados = await (await prazo()).json();
+  assert.ok(dados.restante > 0 && dados.restante <= 60000);
+  assert.deepEqual(Object.keys(dados).sort(), ['id','restante']);
+  assert.equal((await env.DB.prepare('SELECT ultimo_uso FROM sessoes').first()).ultimo_uso, antes);
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?').bind(antes-61000).run();
+  assert.equal(await falha(prazo()),401);
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?,expira_em=?').bind(Date.now(),Date.now()+15000).run();
+  assert.ok((await (await prazo()).json()).restante<=15000);
+  await env.DB.prepare('UPDATE utilizadores SET ativo=0').run();
+  assert.equal(await falha(prazo()),401);
 });

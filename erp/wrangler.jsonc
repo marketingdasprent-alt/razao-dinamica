@@ -1,10 +1,18 @@
 {
-  // Worker do ERP: API + ficheiros do backoffice. O database_id real só existe depois de criar a base (ver docs/MVP-PLANO.md).
+  // Worker do ERP de produção: API + ficheiros do backoffice. Conta marketing.dasprent@gmail.com.
   "name": "rd-erp",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  // Domínio próprio na zona razaodinamica.pt (DNS e certificado criados no deploy).
+  "routes": [{ "pattern": "app.razaodinamica.pt", "custom_domain": true }],
+  // Geração diária das obrigações, 05:00 UTC (worker/geracao.mjs). Só passa a correr no próximo deploy.
+  "triggers": { "crons": ["0 5 * * *"] },
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
+  // Ficheiros dos documentos dos clientes (worker/documentos.mjs).
+  // SUPABASE_URL e SUPABASE_STORAGE_KEY apenas no Worker.
+  "vars": { "ARMAZENAMENTO": "supabase", "SUPABASE_BUCKET": "rd-erp-prod-docs", "SUPABASE_URL": "https://hwrhtyzprzboxypzplnd.supabase.co" },
   "d1_databases": [
-    { "binding": "DB", "database_name": "rd-erp", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "rd-erp", "database_id": "31c4f2f6-85e3-4fd7-a239-edb74c202716", "migrations_dir": "migrations" }
   ]
 }

@@ -6,14 +6,16 @@
     "node": ">=24"
   },
   "scripts": {
+    "publicar": "node scripts/publicar.mjs",
     "dev": "vite --host 127.0.0.1",
-    "dev:backoffice": "node server/local.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "build": "vite build",
     "check": "npm run typecheck && npm test && npm run build",
-    "dev:worker": "wrangler dev --local --port 8787",
-    "db:migrar": "wrangler d1 migrations apply rd-erp --local"
+    "dev:worker": "wrangler dev --local --config wrangler.local.jsonc --port 8787",
+    "dev:ensaio": "wrangler dev --local --config wrangler.local.jsonc --port 8788 --persist-to .local/ensaio-d1",
+    "db:migrar": "wrangler d1 migrations apply rd-erp --local",
+    "dev:ensaio-ux": "node scripts/ensaio-ux.mjs"
   },
   "dependencies": {
     "react": "19.1.1",

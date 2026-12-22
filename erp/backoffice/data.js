@@ -11,23 +11,22 @@
   const STATES = [
     { id: 'na', code: 'NA', label: 'Não aplicável', icon: 'st-na' },
     { id: 'pe', code: 'PE', label: 'Pendente', icon: 'st-pe' },
-    { id: 'ad', code: 'AD', label: 'A aguardar documentação', icon: 'st-ad' },
+    { id: 'ad', code: 'CI', label: 'Com impedimento', icon: 'st-ad' },
     { id: 'ex', code: 'EX', label: 'Em execução', icon: 'st-ex' },
     { id: 'rv', code: 'RV', label: 'Em revisão', icon: 'st-rv' },
     { id: 'ps', code: 'PS', label: 'Pronta para submissão', icon: 'st-ps' },
     { id: 'su', code: 'SU', label: 'Submetida', icon: 'st-su' },
     { id: 'ok', code: 'OK', label: 'Concluída', icon: 'st-ok' },
-    { id: 'at', code: 'AT', label: 'Em atraso', icon: 'st-at', derived: true },
-    { id: 'bl', code: 'BL', label: 'Bloqueada', icon: 'st-bl' }
+    { id: 'at', code: 'EA', label: 'Em atraso', icon: 'st-at', derived: true }
   ];
   // Máquina de estados de OBLIGATIONS_ENGINE_DESIGN.md, 5.3. "Em atraso" é derivado (5.4) e nunca é destino.
-  // bl regressa ao estado anterior ao bloqueio (tratado na app).
+  // Opção A (RD-UX-10): já não existe "Bloqueada"; todo o impedimento (Documentos, Cliente, Acesso, Outro) é "Com impedimento".
   const TRANSITIONS = {
-    pe: ['ad', 'ex', 'bl', 'na'], ad: ['pe', 'ex', 'bl', 'na'], ex: ['ad', 'rv', 'bl'], rv: ['ex', 'ps', 'bl'],
-    ps: ['ex', 'su', 'bl'], su: ['ex', 'ok'], ok: ['ex'], bl: ['prev'], na: ['pe']
+    pe: ['ad', 'ex', 'na'], ad: ['pe', 'ex', 'na'], ex: ['ad', 'rv'], rv: ['ex', 'ps'],
+    ps: ['ex', 'su'], su: ['ex', 'ok'], ok: ['ex'], na: ['pe']
   };
   // Transições que exigem motivo (5.3)
-  const NEEDS_REASON = (from, to) => to === 'bl' || to === 'na' || from === 'na' || (to === 'ex' && ['rv', 'ps', 'su', 'ok'].includes(from));
+  const NEEDS_REASON = (from, to) => to === 'ad' || to === 'na' || from === 'na' || (to === 'ex' && ['rv', 'ps', 'su', 'ok'].includes(from));
 
   // Perfis da aplicação: Administrador (gestão) e Administrativo (operações)
   const ROLES = [
@@ -99,6 +98,14 @@
     { id: 'm30', short: 'Modelo 30', name: 'Declaração Modelo 30 (não residentes)', ref: 'OB-15', ent: 'AT', due: [2, 0], phases: ['prep', 'sub', 'aceit'], applies: (c) => c.naoRes },
     { id: 'fecho', short: 'Fecho', name: 'Fecho mensal (prazo interno do gabinete)', ref: 'M09', ent: 'Interno', due: [1, 15], phases: ['prep'], applies: (c) => c.contab === 'Organizada' }
   ];
+  // Anuais, só em modo real (o protótipo mantém os dados sintéticos): iguais às regras de worker/obrigacoes.mjs. meses = mês de referência (0-11).
+  const anual = (id, short, name, ref, mes, dia, phases) => ({ id, short, name, ref, ent: 'AT', due: [0, dia], meses: [mes], phases, applies: (c, m) => c.type === 'Coletiva' && m === mes });
+  const OBRIGACOES_ANUAIS = [
+    anual('pc1', 'IRC 1.º PPC', 'IRC, 1.º pagamento por conta', 'OB-20', 6, 31, ['prep', 'pag']),
+    anual('pc2', 'IRC 2.º PPC', 'IRC, 2.º pagamento por conta', 'OB-20', 8, 30, ['prep', 'pag']),
+    anual('pc3', 'IRC 3.º PPC', 'IRC, 3.º pagamento por conta', 'OB-20', 11, 15, ['prep', 'pag']),
+    anual('ies', 'IES', 'IES (informação empresarial simplificada)', 'OB-23', 6, 15, ['prep', 'sub', 'aceit'])
+  ];
   const PHASES = ['prep', 'sub', 'aceit', 'pag'];
   const PHASE_LABEL = { prep: 'Preparação', sub: 'Submissão', aceit: 'Aceitação', pag: 'Pagamento' };
 
@@ -129,10 +136,14 @@
   }
   // Estado apresentado (5.4.1): atraso legal sobrepõe-se na apresentação; atraso interno é marca âmbar.
   function derive(cell) {
-    const open = !['ok', 'na', 'su'].includes(cell.st);
-    cell.late = !!(open && cell.due && cell.due < TODAY);
-    cell.lateInt = !!(open && !cell.late && cell.internal && cell.internal < TODAY);
-    cell.shown = cell.late ? 'at' : cell.st;
+    const open = !['ok', 'na', 'su'].includes(cell.st), imp = open && cell.imp || [], hoje = window.RD?.TODAY || TODAY;
+    // O que trava a obrigação não é uma etapa (RD-FLUXOS-01, B04). Qualquer tipo de impedimento mostra "Com impedimento" (opção A).
+    cell.trava = imp.length || ['ad', 'bl'].includes(cell.st) ? 'ad' : '';
+    // Prazo que o gabinete ainda não validou: conta à parte, nunca como atraso (B05).
+    cell.passouPorValidar = !!(open && cell.porValidar && cell.due && cell.due < hoje);
+    cell.late = !!(open && !cell.porValidar && cell.due && cell.due < hoje);
+    cell.lateInt = !!(open && !cell.porValidar && !cell.late && cell.internal && cell.internal < hoje);
+    cell.shown = cell.late ? 'at' : cell.trava || cell.st;
     return cell;
   }
 
@@ -148,11 +159,18 @@
         const due = dueDate(ob, y, m);
         const internal = new Date(due.getTime() - 3 * 86400000);
         const days = Math.round((due - TODAY) / 86400000);
-        const st = c.status === 'Em onboarding' ? 'pe' : genState(days);
+        const sorteio = c.status === 'Em onboarding' ? 'pe' : genState(days);
+        const owner = ob.id === 'fecho' ? c.cc : c.tc;
+        // Modelo 0022 (RD-FLUXOS-01, B04): "Com impedimento" não é etapa (qualquer tipo). A etapa fica em pe/ex e o
+        // impedimento vai à parte, sempre com tipo, motivo, quem resolve e desde quando (como no Worker).
+        const [st, imp] = sorteio === 'ad' ? ['pe', [{ tipo: 'documentos', motivo: pick(['Faltam faturas de fornecedores', 'Faltam mapas de férias e horas extra', 'Falta extrato bancário']) }]]
+          : sorteio === 'bl' ? ['ex', [pick([{ tipo: 'acesso', motivo: 'Acesso ao portal recusado: autorização expirou' }, { tipo: 'documentos', motivo: 'Falta extrato bancário de outubro' }, { tipo: 'cliente', motivo: 'Cliente não confirmou valores' }])]]
+          : [sorteio, []];
         cells[ob.id] = {
-          st, prev: st === 'bl' ? 'ex' : null, due, internal, owner: ob.id === 'fecho' ? c.cc : c.tc, ver: 1,
+          st, prev: null, due, internal, owner, ver: 1,
+          imp: imp.map((i, n) => ({ id: 'demo_' + c.id + '_' + ob.id + '_' + y + '_' + m + '_' + n, ...i, resolve: owner, desde: new Date(due.getTime() - 20 * 86400000).toISOString() })),
           evid: (st === 'su' || st === 'ok') && ob.id !== 'fecho' ? 'comprovativo_' + ob.ref.replace('/', '-') + '_' + y + '-' + String(m + 1).padStart(2, '0') + '_' + c.id + '.pdf' : null,
-          note: st === 'bl' ? pick(['Acesso ao portal recusado: autorização expirou', 'Falta extrato bancário de outubro', 'Cliente não confirmou valores']) : st === 'ad' ? pick(['Faltam faturas de fornecedores', 'Faltam mapas de férias e horas extra', 'Falta extrato bancário']) : ''
+          note: ''
         };
         cells[ob.id].phases = phasesFor(st, ob, cells[ob.id].prev);
         derive(cells[ob.id]);
@@ -230,5 +248,5 @@
     { name: 'Assinatura digital qualificada', cls: 'Fora do âmbito inicial', note: '' }
   ];
 
-  window.RD = { TODAY, STATES, TRANSITIONS, NEEDS_REASON, ROLES, FUNCOES, users, clients, OBLIGATIONS, PHASES, PHASE_LABEL, phasesFor, derive, getMonth, dueDate, tasks, fees, docs, requests, hours, leads, accesses, ACCESS_TYPES, audit, integrations };
+  window.RD = { TODAY, STATES, TRANSITIONS, NEEDS_REASON, ROLES, FUNCOES, users, clients, OBLIGATIONS, OBRIGACOES_ANUAIS, PHASES, PHASE_LABEL, phasesFor, derive, getMonth, dueDate, tasks, fees, docs, requests, hours, leads, accesses, ACCESS_TYPES, audit, integrations };
 })();

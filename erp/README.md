@@ -8,6 +8,6 @@ A primeira fatia permite listar, pesquisar e criar clientes fictícios. Os regis
 
 ## Percurso operacional local
 
-Execute `npm run dev:backoffice` e aceda a [http://127.0.0.1:4181](http://127.0.0.1:4181/#/s03-dashboard).
-A base SQLite `.local/backoffice.sqlite` guarda estados, referências, motivos, comentários e anulações do mapa. O URL conserva o período e os filtros na ficha e no detalhe.
-O selector «Ver como» muda o perfil fictício da sessão. O servidor aplica o acesso à carteira e as permissões de alteração. O ambiente destina-se a dados fictícios e não implementa autenticação real nem carregamento de comprovativos.
+Execute `npm run dev:ensaio-ux` e aceda a [http://127.0.0.1:8791](http://127.0.0.1:8791/#/s03-dashboard) (outra porta: `npm run dev:ensaio-ux -- --porta=8792`; contas sem clientes: `-- --vazio`).
+O ensaio corre o Worker real, com as migrações todas, sobre uma base em memória com dados fictícios: nada é gravado em disco e tudo se perde ao parar. As contas de teste (administrativo@, administrador@, contabilista@ e tecnico@ensaio.test) e a palavra-passe estão no início de `scripts/ensaio-ux.mjs`.
+O antigo `npm run dev:backoffice` (servidor `server/local.mjs` com SQLite em `.local/backoffice.sqlite`) foi retirado: seguia o modelo de estados anterior à migração 0022. O ficheiro `.local/backoffice.sqlite`, se existir, já não é usado e não foi apagado.

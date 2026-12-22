@@ -1,0 +1,140 @@
+import { Falha, json, corpo, aleatorio, sha256 } from './util.mjs';
+import { auditar } from './auth.mjs';
+import { gravar } from './clientes.mjs';
+
+export const ESTADOS = ['Novo', 'Contactado', 'Qualificado', 'Proposta enviada', 'Ganho', 'Perdido'];
+const LEITURA = ['SG', 'AD', 'AF', 'CC', 'AU'];
+const ESCRITA = ['SG', 'AD', 'AF', 'CC'];
+// Formulário público: limites por hora (por IP e no total) e tamanho do pedido.
+export const LIMITE_IP = 5, LIMITE_TOTAL = 100, MAXIMO_PUBLICO = 8192;
+const HORA = 3600000;
+const SITE = ['https://razaodinamica.pt', 'https://www.razaodinamica.pt'];
+
+const paraFront = (l, notas = []) => ({
+  id: l.id, nome: l.nome, apelido: l.apelido, email: l.email, empresa: l.empresa, ddi: l.ddi, telefone: l.telefone,
+  servico: l.servico, mensagem: l.mensagem, consentimento: !!l.consentimento, origem: l.origem, dispositivo: l.dispositivo,
+  estado: l.estado, cliente: l.cliente, versao: l.ver, criadoEm: l.criado_em, atualizadoEm: l.atualizado_em, notas,
+});
+
+// Validação comum ao site, ao registo interno e ao script de importação.
+export function normalizar(e, { exigirConsentimento = false, origem = 'manual' } = {}) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) throw new Falha(422, 'Indique os dados do contacto.');
+  const txt = (k, max, nome) => {
+    const v = e[k] ?? '';
+    if (typeof v !== 'string' || v.trim().length > max) throw new Falha(422, 'Verifique o campo ' + nome + '.');
+    return k === 'mensagem' ? v.trim() : v.trim().replace(/\s+/g, ' ');
+  };
+  const l = {
+    nome: txt('nome', 80, 'nome'), apelido: txt('apelido', 80, 'apelido'), email: txt('email', 160, 'email').toLowerCase(),
+    empresa: txt('empresa', 130, 'empresa'), ddi: txt('ddi', 5, 'indicativo') || '+351', telefone: txt('telefone', 20, 'telefone'),
+    servico: txt('servico', 80, 'serviço'), mensagem: txt('mensagem', 2000, 'mensagem'),
+  };
+  if (!l.nome) throw new Falha(422, 'Indique o nome.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.email)) throw new Falha(422, 'Indique um email válido.');
+  if (!/^\+\d{1,4}$/.test(l.ddi)) throw new Falha(422, 'Verifique o indicativo do telefone.');
+  if (l.telefone && !/^[\d ]{6,20}$/.test(l.telefone)) throw new Falha(422, 'Verifique o telefone.');
+  const consentimento = e.consentimento === true;
+  if (exigirConsentimento && !consentimento) throw new Falha(422, 'É necessário aceitar o tratamento dos dados para enviar o contacto.');
+  const disp = e.device_type ?? e.dispositivo ?? null;
+  return { ...l, consentimento: consentimento ? 1 : 0, origem, dispositivo: ['mobile', 'desktop'].includes(disp) ? disp : null };
+}
+
+async function inserir(db, l, extra) {
+  const id = 'l_' + aleatorio(8); const agora = Date.now();
+  await db.prepare(`INSERT INTO leads (id,nome,apelido,email,empresa,ddi,telefone,servico,mensagem,consentimento,origem,dispositivo,ip_hash,criado_por,criado_em,atualizado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, l.nome, l.apelido, l.email, l.empresa, l.ddi, l.telefone, l.servico, l.mensagem, l.consentimento, l.origem, l.dispositivo, extra.ip ?? null, extra.autor ?? null, agora, agora).run();
+  return id;
+}
+
+export async function listar(db, sessao) {
+  if (!LEITURA.includes(sessao.perfil)) return [];
+  const { results } = await db.prepare('SELECT * FROM leads ORDER BY criado_em DESC, id').all();
+  const { results: notas } = await db.prepare('SELECT n.id, n.lead, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor ORDER BY n.criado_em, n.id').all();
+  const por = new Map();
+  for (const n of notas) (por.get(n.lead) || por.set(n.lead, []).get(n.lead)).push({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em });
+  return results.map((l) => paraFront(l, por.get(l.id) || []));
+}
+
+const ler = (db, id) => db.prepare('SELECT * FROM leads WHERE id = ?').bind(id).first();
+async function devolver(db, id) {
+  const { results } = await db.prepare('SELECT n.id, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor WHERE n.lead = ? ORDER BY n.criado_em, n.id').bind(id).all();
+  return paraFront(await ler(db, id), results.map((n) => ({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em })));
+}
+const versaoOk = (atual, v) => { if (!Number.isSafeInteger(v) || v !== atual.ver) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.'); };
+const mudou = (r) => (r.meta?.changes ?? r.changes) === 1;
+
+export async function operar(db, sessao, p) {
+  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para alterar leads.');
+  if (!p || !['criar', 'estado', 'nota', 'converter'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  if (p.acao === 'criar') {
+    const id = await inserir(db, normalizar(p.lead), { autor: sessao.id });
+    await auditar(db, sessao.id, 'lead.criado', 'lead', id, { origem: 'manual' });
+    return { lead: await devolver(db, id) };
+  }
+  const atual = typeof p.id === 'string' ? await ler(db, p.id) : null;
+  if (!atual) throw new Falha(404, 'Lead indisponível.');
+  const agora = Date.now();
+  if (p.acao === 'nota') {
+    const texto = typeof p.corpo === 'string' ? p.corpo.trim() : '';
+    if (!texto || texto.length > 2000) throw new Falha(422, 'Escreva uma nota até 2000 caracteres.');
+    const id = 'n_' + aleatorio(8);
+    await db.prepare('INSERT INTO lead_notas (id,lead,corpo,autor,criado_em) VALUES (?,?,?,?,?)').bind(id, atual.id, texto, sessao.id, agora).run();
+    await auditar(db, sessao.id, 'lead.nota', 'lead', atual.id); // sem o texto: pode ter dados pessoais
+    return { lead: await devolver(db, atual.id) };
+  }
+  if (atual.cliente) throw new Falha(409, 'Este lead já foi convertido em cliente.');
+  versaoOk(atual, p.versao);
+  if (p.acao === 'estado') {
+    if (!ESTADOS.includes(p.estado)) throw new Falha(422, 'Estado inválido.');
+    if (p.estado === atual.estado) return { lead: await devolver(db, atual.id) };
+    const r = await db.prepare('UPDATE leads SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL').bind(p.estado, agora, atual.id, atual.ver).run();
+    if (!mudou(r)) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.');
+    await auditar(db, sessao.id, 'lead.estado', 'lead', atual.id, { de: atual.estado, para: p.estado });
+    return { lead: await devolver(db, atual.id) };
+  }
+  // Converter: cria o cliente com as regras da carteira (sem id, nunca edita um existente) e liga-o ao lead.
+  if (!p.cliente || typeof p.cliente !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
+  const { id: _ignorado, ver: _v, ...dados } = p.cliente;
+  const cliente = await gravar(db, sessao, dados);
+  const r = await db.prepare("UPDATE leads SET estado = 'Ganho', cliente = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL").bind(cliente.id, agora, atual.id, atual.ver).run();
+  if (!mudou(r)) {
+    // Corrida rara: o cliente ficou criado mas o lead mudou entretanto. Fica registado para correção manual.
+    await auditar(db, sessao.id, 'lead.conversao_incompleta', 'lead', atual.id, { cliente: cliente.id });
+    throw new Falha(409, 'O cliente foi criado, mas o lead foi alterado entretanto. Ligue-os manualmente a partir da ficha do lead.');
+  }
+  await auditar(db, sessao.id, 'lead.convertido', 'lead', atual.id, { cliente: cliente.id });
+  return { lead: await devolver(db, atual.id), cliente };
+}
+
+// Formulário do site: sem sessão, só cria, nunca devolve dados guardados.
+export async function publico(req, env, url) {
+  const origemPedido = req.headers.get('origin');
+  const permitidas = new Set([url.origin, ...(env.ORIGENS_SITE ? String(env.ORIGENS_SITE).split(',').map((s) => s.trim()) : SITE)]);
+  const cors = origemPedido && permitidas.has(origemPedido)
+    ? { 'Access-Control-Allow-Origin': origemPedido, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' } : {};
+  if (origemPedido && !cors['Access-Control-Allow-Origin']) throw new Falha(403, 'Origem não autorizada.');
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST') return json(405, { erro: 'Método não suportado.' }, { Allow: 'POST, OPTIONS', ...cors });
+  const responder = (estado, c) => json(estado, c, cors);
+  try {
+    if (Number(req.headers.get('content-length') || 0) > MAXIMO_PUBLICO) throw new Falha(413, 'Pedido demasiado longo.');
+    const b = await corpo(req, MAXIMO_PUBLICO);
+    // Honeypot: campo escondido no site. Quem o preenche recebe a mesma resposta, sem gravar.
+    if (b && typeof b === 'object' && typeof b.website === 'string' && b.website.trim()) return responder(201, { ok: true });
+    const l = normalizar(b, { exigirConsentimento: true, origem: ['home', 'landing-page'].includes(b?.origem) ? b.origem : 'site' });
+    const db = env.DB; const agora = Date.now();
+    const ip = await sha256((env.PEPPER || '') + ':' + (req.headers.get('cf-connecting-ip') || 'sem-ip'));
+    const porIp = await db.prepare('SELECT count(*) n FROM leads WHERE ip_hash = ? AND criado_em > ?').bind(ip, agora - HORA).first();
+    const total = await db.prepare('SELECT count(*) n FROM leads WHERE ip_hash IS NOT NULL AND criado_em > ?').bind(agora - HORA).first();
+    if (porIp.n >= LIMITE_IP || total.n >= LIMITE_TOTAL) throw new Falha(429, 'Recebemos muitos pedidos. Tente novamente mais tarde.');
+    // Duplo clique ou reenvio: o mesmo email nos últimos 10 minutos não cria outro lead.
+    const repetido = await db.prepare('SELECT id FROM leads WHERE email = ? AND ip_hash = ? AND criado_em > ?').bind(l.email, ip, agora - 600000).first();
+    if (repetido) return responder(201, { ok: true });
+    const id = await inserir(db, l, { ip });
+    await auditar(db, null, 'lead.criado', 'lead', id, { origem: l.origem });
+    return responder(201, { ok: true });
+  } catch (e) {
+    if (!e.status) throw e;
+    return responder(e.status, { erro: e.message });
+  }
+}

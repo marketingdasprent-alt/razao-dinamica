@@ -24,7 +24,7 @@ async function ambiente() {
   const DB = d1(); const env = { DB, PEPPER: 'p' }; const ids = {}; const ck = {};
   for (const [k, perfil] of [['sg', 'SG'], ['cc1', 'CC'], ['cc2', 'CC'], ['tc1', 'TC'], ['tc2', 'TC'], ['af', 'AF']]) ids[k] = await criarUtilizador(DB, 'p', { email: k + '@t.pt', nome: 'Pessoa ' + k, perfil, palavra: PW, deveMudar: false });
   for (const k of Object.keys(ids)) ck[k] = (await tratar(pedido('POST', '/api/auth/entrar', { email: k + '@t.pt', palavra: PW }), env)).headers.get('set-cookie').split(';')[0];
-  const mk = async (extra) => (await (await tratar(pedido('POST', '/api/clientes', { cliente: { name: 'Cliente', nif: '501442600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.cc1, tc: ids.tc1, tags: [], ...extra } }, ck.sg), env)).json()).cliente;
+  const mk = async (extra) => (await (await tratar(pedido('POST', '/api/clientes', { cliente: { name: 'Cliente', nif: '501442600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', firstMonth: '2024-01', cc: ids.cc1, tc: ids.tc1, tags: [], ...extra } }, ck.sg), env)).json()).cliente;
   return { env, ids, ck, mk };
 }
 const per = async (env, ck, y = 2026, m = 10) => (await tratar(pedido('GET', `/api/periodo?y=${y}&m=${m}`, null, ck), env)).json();
@@ -33,9 +33,9 @@ const alterar = (env, ck, pedidos) => tratar(pedido('POST', '/api/obrigacoes/alt
 test('prazos legais: dia fixo e último dia do segundo mês seguinte', () => {
   const o = (id) => OBRIGACOES.find((x) => x.id === id);
   assert.equal(prazo(o('dmr'), 2026, 10), '2026-12-10');
-  assert.equal(prazo(o('ivad'), 2026, 9), '2026-12-20');
-  assert.equal(prazo(o('m30'), 2026, 10), '2027-01-31');
-  assert.equal(prazo(o('ivad'), 2026, 11), '2027-02-20');
+  assert.equal(prazo(o('ivad'), 2026, 9), '2026-12-21'); // dia 20 é domingo
+  assert.equal(prazo(o('m30'), 2026, 10), '2027-02-01'); // 31 jan 2027 é domingo
+  assert.equal(prazo(o('ivad'), 2026, 11), '2027-02-22'); // 20 fev 2027 é sábado
 });
 
 test('geração segue o enquadramento do cliente e é idempotente', async () => {
@@ -43,7 +43,7 @@ test('geração segue o enquadramento do cliente e é idempotente', async () => 
   const c = await mk({ workers: 3, contab: 'Organizada', intracom: true });
   const r = await per(env, ck.sg);
   const ob = Object.keys(r.linhas.find((l) => l.c === c.id).celulas).sort();
-  assert.deepEqual(ob, ['dmr', 'efat', 'fecho', 'ivad', 'ivap', 'recap', 'ret', 'ssdr', 'ssp']);
+  assert.deepEqual(ob, ['dmr', 'efat', 'ivad', 'ivap', 'recap', 'ret', 'ssdr', 'ssp']);
   const n = async () => (await env.DB.prepare('SELECT COUNT(*) AS n FROM obrigacoes').first()).n;
   const antes = await n(); await per(env, ck.sg); assert.equal(await n(), antes);
   const cel = r.linhas[0].celulas; assert.equal(cel.dmr.due, '2026-12-10'); assert.equal(cel.dmr.st, 'pe');
@@ -68,12 +68,12 @@ test('transições válidas, motivo obrigatório e permissões por perfil', asyn
   const { env, ck, mk } = await ambiente();
   const c = await mk(); const p = (st, ver, extra = {}) => ({ y: 2026, m: 10, c: c.id, o: 'efat', st, ver, ...extra });
   assert.equal(await falha(alterar(env, ck.tc1, [p('su', 0)])), 403);
-  assert.equal(await falha(alterar(env, ck.af, [p('ex', 0)])), 403);
+  assert.equal(await falha(alterar(env, ck.af, [p('na', 0)])), 422); // AF pode operar qualquer carteira; falta só o motivo
   assert.equal(await falha(alterar(env, ck.tc1, [p('rv', 0)])), 422);
-  assert.equal(await falha(alterar(env, ck.tc1, [p('bl', 0)])), 422);
+  for (const antigo of ['bl', 'ad']) assert.equal(await falha(alterar(env, ck.tc1, [p(antigo, 0, { motivo: 'x' })])), 422, 'impedimento já não é etapa');
   let r = await (await alterar(env, ck.tc1, [p('ex', 0)])).json(); assert.equal(r.eventos[0].ver, 1);
-  r = await (await alterar(env, ck.tc1, [p('bl', 1, { motivo: 'Falta extrato' })])).json(); assert.equal(r.eventos[0].prev, 'ex');
-  r = await (await alterar(env, ck.tc1, [p('ex', 2, { motivo: 'Extrato recebido' })])).json(); assert.equal(r.eventos[0].from, 'bl');
+  r = await (await alterar(env, ck.tc1, [p('rv', 1)])).json(); assert.equal(r.eventos[0].from, 'ex');
+  assert.equal(await falha(alterar(env, ck.tc1, [p('ex', 2)])), 422, 'recuar pede motivo');
 });
 
 test('submeter exige comprovativo; conflito de versão não grava nada', async () => {

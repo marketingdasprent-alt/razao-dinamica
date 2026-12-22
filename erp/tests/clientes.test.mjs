@@ -29,7 +29,7 @@ async function ambiente() {
   return { env, ids, ck };
 }
 const falha = async (p) => { try { await p; } catch (e) { return e.status; } return 0; };
-const cli = (ids, extra = {}) => ({ name: 'Padaria Teste, Lda', nif: '501 442 600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: ids.cc1, tc: ids.tc1, cae: '10711', email: 'geral@padaria.pt', phone: '+351 210 000 000', tags: ['Salários'], ...extra });
+const cli = (ids, extra = {}) => ({ name: 'Padaria Teste, Lda', nif: '501 442 600', type: 'Coletiva', status: 'Ativo', regime: 'mensal', firstMonth: '2024-01', cc: ids.cc1, tc: ids.tc1, cae: '10711', email: 'geral@padaria.pt', phone: '+351 210 000 000', tags: ['Salários'], ...extra });
 
 test('validação do NIF português', () => {
   assert.equal(nifValido('501442600'), true);
@@ -45,6 +45,25 @@ test('cria, lista e atualiza com controlo de versão', async () => {
   const upd = await (await tratar(pedido('POST', '/api/clientes', { cliente: { ...c.cliente, name: 'Padaria Nova, Lda' } }, ck.sg), env)).json();
   assert.equal(upd.cliente.ver, 2); assert.equal(upd.cliente.name, 'Padaria Nova, Lda');
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: { ...c.cliente, name: 'Outra' } }, ck.sg), env)), 409);
+  // Campos complementares da ficha gravam e voltam iguais; omitidos mantêm o valor.
+  const atual = upd.cliente;
+  const extra = { morada: 'Rua A, 1, Lisboa', site: 'www.padaria.pt', irc: 'Geral', rep_nome: 'Ana Silva', rep_nif: '501 442 600', capital: '5 000 €', constituicao: '2015-03-02', since: '2019' };
+  const comExtra = await (await tratar(pedido('POST', '/api/clientes', { cliente: { ...atual, ...extra } }, ck.sg), env)).json();
+  assert.equal(comExtra.cliente.extra.morada, 'Rua A, 1, Lisboa');
+  assert.equal(comExtra.cliente.extra.rep_nif, '501442600');
+  assert.equal(comExtra.cliente.since, 2019);
+  const semExtra = await (await tratar(pedido('POST', '/api/clientes', { cliente: { id: comExtra.cliente.id, ver: comExtra.cliente.ver, name: 'Padaria Nova, Lda', nif: comExtra.cliente.nif, type: 'Coletiva', status: 'Ativo', regime: 'mensal', cc: comExtra.cliente.cc, tc: comExtra.cliente.tc } }, ck.sg), env)).json();
+  assert.equal(semExtra.cliente.extra.capital, '5 000 €');
+  assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: { ...semExtra.cliente, rep_nif: '123' } }, ck.sg), env)), 422);
+});
+
+test('vários emails: separados por ; ou vírgula, normalizados e validados um a um', async () => {
+  const { env, ids, ck } = await ambiente();
+  const c = await (await tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { email: 'geral@padaria.pt , rh@padaria.pt;contas@padaria.pt' }) }, ck.sg), env)).json();
+  assert.equal(c.cliente.email, 'geral@padaria.pt; rh@padaria.pt; contas@padaria.pt');
+  assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { nif: '502 000 007', email: 'geral@padaria.pt; rh@' }) }, ck.sg), env)), 422);
+  const seis = Array.from({ length: 6 }, (_, i) => `e${i}@p.pt`).join('; ');
+  assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { nif: '502 000 007', email: seis }) }, ck.sg), env)), 422);
 });
 
 test('NIF duplicado e inválido são recusados', async () => {
@@ -62,10 +81,13 @@ test('cada perfil só vê a sua carteira', async () => {
   assert.deepEqual([await ver('sg'), await ver('cc1'), await ver('cc2'), await ver('tc1'), await ver('tc2'), await ver('af')], [2, 1, 1, 1, 1, 2]);
 });
 
-test('escrita: só SG/AD/CC; CC só na sua carteira; TC e AF são recusados', async () => {
+test('escrita: SG/AD/CC/AF; CC só na sua carteira; TC é recusado', async () => {
   const { env, ids, ck } = await ambiente();
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids) }, ck.tc1), env)), 403);
-  assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids) }, ck.af), env)), 403);
+  assert.equal((await tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { name: 'Outra, Lda', nif: '502 000 007', cc: ids.cc2, tc: ids.tc2 }) }, ck.af), env)).status, 200); // administrativo grava em qualquer carteira
+  // SG e AF também podem ser responsáveis; TC não pode ser contabilista.
+  assert.equal((await tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { name: 'Terceira, Lda', nif: '503 000 000', cc: ids.sg, tc: ids.af }) }, ck.sg), env)).status, 200);
+  assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { name: 'Quarta, Lda', nif: '503 000 019', cc: ids.tc1 }) }, ck.sg), env)), 422);
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { cc: ids.cc2 }) }, ck.cc1), env)), 403);
   const ok = await tratar(pedido('POST', '/api/clientes', { cliente: cli(ids) }, ck.cc1), env);
   assert.equal(ok.status, 200);
@@ -80,15 +102,15 @@ test('responsáveis têm de ser utilizadores ativos com o perfil certo', async (
 
 test('importação CSV: prévia não grava; com erros recusa; sem erros grava tudo', async () => {
   const { env, ids, ck } = await ambiente();
-  const cab = 'nome;nif;tipo;estado;regime;cc;tecnico';
-  const bom = `${cab}\nA, Lda;501442600;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1}\nB, Lda;502000007;Coletiva;Ativo;trimestral;${ids.cc1};${ids.tc1}`;
+  const cab = 'nome;nif;tipo;estado;regime;cc;tecnico;primeiro_mes';
+  const bom = `${cab}\nA, Lda;501442600;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1};2026-11\nB, Lda;502000007;Coletiva;Ativo;trimestral;${ids.cc1};${ids.tc1};2026-11`;
   const prev = await (await tratar(pedido('POST', '/api/clientes/prever', { csv: bom }, ck.sg), env)).json();
   assert.equal(prev.linhas.filter((l) => l.erro).length, 0);
   assert.equal((await (await tratar(pedido('GET', '/api/arranque', null, ck.sg), env)).json()).clientes.length, 0);
-  const mau = bom + `\nC, Lda;501442601;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1}`;
+  const mau = bom + `\nC, Lda;501442601;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1};2026-11`;
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes/importar', { csv: mau }, ck.sg), env)), 422);
   assert.equal((await (await tratar(pedido('GET', '/api/arranque', null, ck.sg), env)).json()).clientes.length, 0);
-  const porEmail = `${cab}\nD, Lda;503000000;Coletiva;Ativo;mensal;cc1@t.pt;tc1@t.pt`;
+  const porEmail = `${cab}\nD, Lda;503000000;Coletiva;Ativo;mensal;cc1@t.pt;tc1@t.pt;11/2026`;
   assert.equal((await (await tratar(pedido('POST', '/api/clientes/prever', { csv: porEmail }, ck.sg), env)).json()).linhas[0].erro, undefined);
   const r = await (await tratar(pedido('POST', '/api/clientes/importar', { csv: bom }, ck.sg), env)).json();
   assert.equal(r.importados, 2);

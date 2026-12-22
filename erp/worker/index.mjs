@@ -1,12 +1,7 @@
-import { Falha, json, corpo } from './util.mjs';
-import { listar, gravar, prever, importar } from './clientes.mjs';
-import { periodo, alterar } from './obrigacoes.mjs';
-import * as tarefas from './tarefas.mjs';
-import * as horas from './horas.mjs';
-import * as acessos from './acessos.mjs';
-import * as cofre from './cofre.mjs';
-import { entrar, sair, sessaoDe, mudarPalavra, criarUtilizador, exigirPerfil, publico, auditar } from './auth.mjs';
-
+import { Falha, json } from './util.mjs';
+import { accessAtivo, isento, verificarAccess } from './access.mjs';
+import { tratar as encaminhar } from './rotas.mjs';
+export { MODULOS_OCULTOS } from './rotas.mjs';
 const CABECALHOS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
@@ -14,66 +9,48 @@ const CABECALHOS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-2zUKuuNVl7emdei5JuCftho2B4k5QDFJu55AwUfHwtw='; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
+const liberadas = new Set([
+  'publico/lead','leads','auth/entrar','auth/eu','auth/prazo','auth/sair','auth/palavra','auth/confirmar','arranque',
+  'clientes','clientes/previa','clientes/prever','clientes/importar','acessos','acessos/pedido',
+  'cofre/guardar','cofre/utilizadores','cofre/procurar','cofre/revelar','cofre/registo',
+  // Ficha do cliente: tarefas, horas e documentos para o painel do cliente.
+  'tarefas','tarefas/eventos','horas','horas/totais','horas/apagar','horas/corrigir','cronometro','documentos','documentos/acompanhamento','documentos/pasta','documentos/classificar','documentos/carregar','documentos/ficheiro','periodo','obrigacoes/manual',
+  'obrigacoes/alterar','obrigacoes/impedimento','obrigacoes/manter','obrigacoes/regime/confirmar','obrigacoes/regras/validar',
+  // Equipa: cadastro de colaboradores e cargos (só o Administrador gere; ver permissoes.mjs).
+  'utilizadores','utilizadores/cargo','utilizadores/editar','utilizadores/trabalho','utilizadores/desativar','utilizadores/reativar','utilizadores/repor','utilizadores/cofre','utilizadores/sessoes/terminar','cargos','cargos/editar','cargos/eliminar'
+]);
 export async function tratar(req, env) {
   const url = new URL(req.url); const https = url.protocol === 'https:';
   if (!url.pathname.startsWith('/api/')) return null;
-  // CSRF: pedidos que alteram dados só da própria origem (e cookie SameSite=Strict).
-  if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) throw new Falha(403, 'Pedido de origem inválida.');
-  const db = env.DB; const rota = req.method + ' ' + url.pathname;
-  if (rota === 'POST /api/auth/entrar') {
-    const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('user-agent'));
-    return json(200, { utilizador: r.utilizador }, { 'Set-Cookie': r.cookie });
-  }
-  const sessao = await sessaoDe(db, req);
-  if (!sessao) throw new Falha(401, 'Sessão inválida.');
-  if (rota === 'GET /api/auth/eu') return json(200, { utilizador: publico(sessao) });
-  if (rota === 'POST /api/auth/sair') return json(200, { ok: true }, { 'Set-Cookie': await sair(db, sessao, https) });
-  if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }
-  if (sessao.deve_mudar_pw) throw new Falha(403, 'Altere a palavra-passe temporária antes de continuar.');
-  if (rota === 'GET /api/utilizadores') {
-    exigirPerfil(sessao, 'SG', 'AD');
-    const { results } = await db.prepare('SELECT id,email,nome,perfil,ativo,ultimo_acesso FROM utilizadores ORDER BY nome').all();
-    return json(200, { utilizadores: results });
-  }
-  if (rota === 'POST /api/utilizadores') {
-    exigirPerfil(sessao, 'SG', 'AD');
-    const b = await corpo(req);
-    const id = await criarUtilizador(db, env.PEPPER, b);
-    await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { perfil: b.perfil });
-    return json(201, { id });
-  }
-  if (rota === 'GET /api/arranque') {
-    const { results } = await db.prepare('SELECT id,nome,perfil,email FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
-    const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
-    return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, email: u.email, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao) });
-  }
-  if (rota === 'POST /api/clientes') return json(200, { cliente: await gravar(db, sessao, (await corpo(req))?.cliente) });
-  if (rota === 'POST /api/clientes/prever') return json(200, { linhas: await prever(db, sessao, (await corpo(req))?.csv) });
-  if (rota === 'POST /api/clientes/importar') return json(200, { importados: await importar(db, sessao, (await corpo(req))?.csv) });
-  if (rota === 'GET /api/periodo') return json(200, await periodo(db, sessao, Number(url.searchParams.get('y')), Number(url.searchParams.get('m'))));
-  if (rota === 'POST /api/obrigacoes/alterar') return json(200, { eventos: await alterar(db, sessao, (await corpo(req))?.pedidos) });
-  if (rota === 'POST /api/tarefas') return json(200, { tarefa: await tarefas.operar(db, sessao, await corpo(req)) });
-  if (rota === 'GET /api/horas') return json(200, { horas: await horas.listar(db, sessao, url.searchParams.get('de') || '', url.searchParams.get('ate') || '') });
-  if (rota === 'POST /api/horas') return json(200, { registo: await horas.registar(db, sessao, await corpo(req)) });
-  if (rota === 'POST /api/horas/apagar') { await horas.apagar(db, sessao, (await corpo(req))?.id); return json(200, { ok: true }); }
-  if (rota === 'POST /api/acessos') return json(200, { acesso: await acessos.gravar(db, sessao, await corpo(req)) });
-  if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
-  if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));
-  if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)));
-  throw new Falha(404, 'Endereço indisponível.');
+  if (!liberadas.has(url.pathname.slice(5))) throw new Falha(404, 'Módulo em desenvolvimento.');
+  return encaminhar(req, env, true);
+}
+
+// Logs sem segredos: só nome, mensagem e 3 linhas da pilha, com valores sensíveis e cadeias longas omitidos.
+const SENSIVEL = /\b((?:palavra|senha|password|segredo|cifra|token|hash|sal|iv|chave|cookie|authorization|pepper)[a-z_]*"?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;)}]+)/gi;
+export const limparLog = (t) => String(t ?? '').replace(SENSIVEL, '$1[omitido]').replace(/[A-Za-z0-9+/_-]{24,}={0,2}/g, '[omitido]');
+export function registarErro(e) {
+  console.error('Erro interno', limparLog(e?.name || 'Error') + ': ' + limparLog(e?.message), limparLog(String(e?.stack || '').split('\n').slice(1, 4).join(' | ')));
 }
 
 export default {
   async fetch(req, env) {
     let resposta;
     try {
-      resposta = (await tratar(req, env)) || await env.ASSETS.fetch(req);
+      const url = new URL(req.url);
+      if (accessAtivo(env) && !isento(url, req.method) && !(await verificarAccess(req, env))) resposta = json(403, { erro: 'Acesso negado.' });
+      else resposta = (await tratar(req, env)) || await env.ASSETS.fetch(req);
     } catch (e) {
-      if (!e.status) console.error(e);
-      resposta = json(e.status || 500, { erro: e.status ? e.message : 'Não foi possível concluir o pedido.' });
+      if (!e.status) registarErro(e);
+      resposta = json(e.status || 500, e.status ? { ...(e.extra || {}), erro: e.message } : { erro: 'Não foi possível concluir o pedido.' });
     }
     const r = new Response(resposta.body, resposta);
     for (const [k, v] of Object.entries(CABECALHOS)) r.headers.set(k, v);
+    if (env.HOMOLOGACAO === '1') r.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return r;
+  },
+  // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
+  async scheduled(_evento, env) {
+    // Geração diária suspensa nesta distribuição.
   },
 };

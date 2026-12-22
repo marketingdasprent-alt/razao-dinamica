@@ -20,14 +20,15 @@
     's18-pedidos-documentos': ['Pedidos de documentos', 'i-inbox', ALL],
     's17-documentos': ['Gestão documental', 'i-file', ALL],
     's07-cofre-acessos': ['Cofre de acessos', 'i-key', ALL],
-    's21-leads': ['Leads', 'i-funnel', ALL],
+    's28-portal-dashboard': ['Portal do cliente', 'i-building', ALL, ['s29-portal-documentos','s30-portal-obrigacoes','s31-portal-honorarios','s32-portal-comunicacoes']],
+    's21-leads': ['CRM · Leads', 'i-funnel', ALL],
     's08-mapa-mensal': ['Mapa mensal', 'i-map', ALL, ['s09-detalhe-obrigacao']],
     's14-fecho-mensal': ['Fecho mensal', 'i-check-sq', ALL],
     's15-contratos': ['Contratos e avenças', 'i-contract', GESTAO],
     's16-honorarios': ['Honorários e cobranças', 'i-euro', FINANCAS],
     's20-rentabilidade': ['Rentabilidade', 'i-chart', FINANCAS],
     's22-equipa': ['Equipa', 'i-users', GESTAO],
-    's23-permissoes': ['Permissões', 'i-shield', ADMIN],
+    's23-permissoes': ['Colaboradores', 'i-users', ADMIN],
     's24-relatorios': ['Relatórios', 'i-report', ALL],
     's25-auditoria': ['Auditoria', 'i-audit', ADMIN],
     's26-integracoes': ['Integrações', 'i-plug', GESTAO],
@@ -38,7 +39,7 @@
   const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's22-equipa', 's24-relatorios', 's26-integracoes'];
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
-  const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
+  const OCULTOS_MVP = ['s15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
     'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
 
   const GRUPOS = {
@@ -86,14 +87,22 @@
     if (perm) return noMenu(p, papel) && (REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel));
     return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
   };
-  const ocultoMvp = (slug, real) => !!real && !['s01-login','s02-legal','s02-alterar-palavra','s04-clientes','s05-novo-cliente','s06-ficha-cliente','s07-cofre-acessos'].includes(slug);
+  const ocultoMvp = (slug, real) => !!real && !['s01-login','s02-legal','s02-alterar-palavra','s04-clientes','s05-novo-cliente','s06-ficha-cliente','s07-cofre-acessos','s17-documentos','s21-leads','s23-permissoes','s11-tarefas-lista','s12-tarefas-kanban','s13-detalhe-tarefa'].includes(slug);
   const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
+  // A pré-visualização só apresenta o nome do módulo. Não concede acesso às suas funções.
+  const emConstrucao = (slug, real) => !!real && Object.hasOwn(ECRAS, ecraPai(slug)) && ocultoMvp(slug, true);
   const visivelNoMenu = (slug, papel, real, perfil, perm) => permitido(slug, papel, perfil, perm) && disponivel(slug, real);
 
   // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
   function navegacao(papel, real, perfil, perm) {
     return (GRUPOS[papel] || GRUPOS.AF).map((g) => {
-      const items = g.items.filter((s) => visivelNoMenu(s, papel, real, perfil, perm)).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1] }));
+      const rotas = [...g.items];
+      if (real && g.g === 'Trabalho') rotas.unshift('s03-dashboard');
+      if (real && g.g === 'Clientes') rotas.push('s28-portal-dashboard');
+      if (real && g.g === 'Operação fiscal') rotas.push('s14-fecho-mensal');
+      // Módulos pendentes aparecem só como prévia (nome), respeitando o cargo; nunca abrem funções.
+      const items = rotas.filter(s => (visivelNoMenu(s, papel, real, perfil, perm) || (permitido(s, papel, perfil, perm) && emConstrucao(s, real))))
+        .map(s => ({ slug:s, label:ECRAS[s][0], icon:ECRAS[s][1], construcao:emConstrucao(s, real) }));
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);
   }
@@ -229,7 +238,7 @@
     return { para, campos };
   }
 
-  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
+  const api = { emConstrucao, passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

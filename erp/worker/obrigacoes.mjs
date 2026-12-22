@@ -79,7 +79,10 @@ export async function periodo(db, sessao, y, m) {
     JOIN utilizadores u ON u.id = e.utilizador WHERE o.ano = ? AND o.mes = ? ORDER BY e.id`).bind(y, m).all();
   const regras = await estadoRegras(db); const rv = new Map(regras.map((r) => [r.id, r.estado]));
   for (const l of linhas.values()) for (const [k, cel] of Object.entries(l.celulas)) cel.regra = rv.get(k) || 'por validar';
-  return { y, m, naJanela: janela().includes(y * 12 + m), regras, pendencias: await pendencias(db, sessao), linhas: [...linhas.values()], eventos: ev.filter((e) => visiveis.has(e.cliente)).map(evento) };
+  const { results: man } = await db.prepare(`SELECT m.*, u.nome AS responsavel_nome FROM obrigacoes_manuais m JOIN utilizadores u ON u.id = m.responsavel
+    WHERE m.ano = ? AND m.mes = ? ORDER BY m.criado_em, m.id`).bind(y, m).all();
+  const manuais = man.filter((x) => visiveis.has(x.cliente)).map((x) => ({ id: x.id, c: x.cliente, nome: x.nome, prazo: x.prazo, responsavel: x.responsavel, responsavelNome: x.responsavel_nome, nota: x.nota }));
+  return { y, m, naJanela: janela().includes(y * 12 + m), regras, pendencias: await pendencias(db, sessao), linhas: [...linhas.values()], eventos: ev.filter((e) => visiveis.has(e.cliente)).map(evento), manuais };
 }
 
 const texto = (v, max) => { if (v == null) return ''; if (typeof v !== 'string' || v.length > max) throw new Falha(400, 'Verifique o comprimento dos campos.'); return v.trim(); };
@@ -239,4 +242,22 @@ export async function alterar(db, sessao, pedidos) {
   }
   await auditar(db, sessao.id, 'obrigacoes.alteradas', 'obrigacao', null, { total: saida.length });
   return saida;
+}
+
+// Registo manual de obrigação para controle: não altera as regras nem as obrigações geradas.
+export async function registarManual(db, sessao, b) {
+  exigir(sessao, 'obrigacoes.editar', 'O seu cargo tem acesso só de leitura.');
+  if (!b || !periodoOk(b.y, b.m)) throw new Falha(400, 'Indique um período válido.');
+  const nome = texto(b.nome, 120), nota = texto(b.nota, 300);
+  if (!nome) throw new Falha(400, 'Indique o nome da obrigação.');
+  if (typeof b.prazo !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.prazo)) throw new Falha(400, 'Indique o prazo.');
+  const c = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(b.cliente).first();
+  if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
+  const responsavel = b.responsavel || sessao.id;
+  if (!(await db.prepare('SELECT id FROM utilizadores WHERE id = ?').bind(responsavel).first())) throw new Falha(400, 'Responsável desconhecido.');
+  const id = 'om_' + aleatorio(12);
+  await db.prepare('INSERT INTO obrigacoes_manuais (id,cliente,ano,mes,nome,prazo,responsavel,nota,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, c.id, b.y, b.m, nome, b.prazo, responsavel, nota, sessao.id, Date.now()).run();
+  await auditar(db, sessao.id, 'obrigacao.manual_criada', 'cliente', c.id, {});
+  return { ok: true, id };
 }

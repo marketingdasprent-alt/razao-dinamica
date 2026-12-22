@@ -63,8 +63,8 @@ test('sem sessão ou de outra origem é recusado', async () => {
   assert.equal(await falha(tratar(alheio, env)), 403);
 });
 
-test('gestão de utilizadores bloqueada nesta distribuição', async () => {
-    for(const m of ['GET','POST']) assert.equal(await falha(tratar(pedido(m,'/api/utilizadores'),{})),404);
+test('gestão de utilizadores exige sessão válida para leitura e gravação', async () => {
+    for(const m of ['GET','POST']) assert.equal(await falha(tratar(pedido(m,'/api/utilizadores'),{})),401);
 });
 
 test('palavra temporária obriga a alterar antes de usar a API', async () => {
@@ -91,4 +91,22 @@ test('a CSP autoriza o script de tema de index.html pelo hash e nenhum outro em 
   const { default: w } = await import('../worker/index.mjs');
   const r = await w.fetch(new Request(origem + '/api/auth/eu'), { DB: d1(), PEPPER });
   assert.ok(r.headers.get('content-security-policy').includes("'sha256-" + createHash('sha256').update(inline[0]).digest('base64') + "'"));
+});
+
+test('prazo da sessão não renova o uso, respeita inatividade, limite absoluto e desativação', async () => {
+  const env = await ambiente();
+  const { cookie } = await entrar(env, 'sg@teste.pt', 'Palavra-Segura-123');
+  const prazo = () => tratar(pedido('GET','/api/auth/prazo',null,cookie),env);
+  const antes = Date.now() - 29 * 60000;
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?').bind(antes).run();
+  const dados = await (await prazo()).json();
+  assert.ok(dados.restante > 0 && dados.restante <= 60000);
+  assert.deepEqual(Object.keys(dados).sort(), ['id','restante']);
+  assert.equal((await env.DB.prepare('SELECT ultimo_uso FROM sessoes').first()).ultimo_uso, antes);
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?').bind(antes-61000).run();
+  assert.equal(await falha(prazo()),401);
+  await env.DB.prepare('UPDATE sessoes SET ultimo_uso=?,expira_em=?').bind(Date.now(),Date.now()+15000).run();
+  assert.ok((await (await prazo()).json()).restante<=15000);
+  await env.DB.prepare('UPDATE utilizadores SET ativo=0').run();
+  assert.equal(await falha(prazo()),401);
 });

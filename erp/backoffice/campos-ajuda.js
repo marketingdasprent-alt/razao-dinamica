@@ -80,7 +80,6 @@
     'nova palavra-passe': 'Nova palavra-passe para substituir a atual. Respeite os requisitos apresentados no formulário.',
     'repita a nova palavra-passe': 'Escreva novamente a nova palavra-passe, exatamente igual, para confirmar que não houve um engano.',
     'link de entrada': 'Endereço HTTPS da página de entrada no serviço. Confira se pertence à plataforma correta.',
-    'tipo de acesso': 'Categoria da credencial ou autorização que vai guardar.',
     'titular no gabinete': 'Pessoa do gabinete responsável pela utilização ou manutenção deste acesso.',
     'código': 'Código adicional exigido pelo serviço. Preencha apenas quando for aplicável a este acesso.',
     'referência no gestor externo': 'Identificador que permite localizar esta credencial no gestor externo usado pelo gabinete.',
@@ -140,7 +139,13 @@
       b.dataset.campo = nome; b.setAttribute('aria-label', 'Ajuda: ' + nome); b.title = ajuda;
       if (label.matches('.field,.check')) {
         const wrapper = doc.createElement('div'); wrapper.className = label.className;
-        label.replaceWith(wrapper); label.className = 'campo-rotulo'; wrapper.append(label, b);
+        label.replaceWith(wrapper); label.className = 'campo-rotulo';
+        if (label.contains(field) && !['checkbox', 'radio'].includes(field.type)) {
+          // ícone junto ao texto: texto + "?" numa linha, controlo por baixo
+          const titulo = doc.createElement('span'); titulo.className = 'campo-titulo';
+          [...label.childNodes].forEach((n) => { if (n.nodeType === 3 || (n.nodeType === 1 && !n.matches('input,select,textarea,.sub,.err,button,.campo-ajuda'))) titulo.append(n); });
+          titulo.append(b); label.prepend(titulo); if (!field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby')) field.setAttribute('aria-label', nome); wrapper.append(label); b.classList.add('campo-ajuda-junto');
+        } else wrapper.append(label, b);
       } else label.insertAdjacentElement('afterend', b);
     });
   }

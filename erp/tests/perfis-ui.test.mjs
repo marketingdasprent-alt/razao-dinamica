@@ -8,27 +8,22 @@ await import('../backoffice/perfis.js');
 const UI = globalThis.RDUI;
 const slugs = (papel, real) => UI.navegacao(papel, real).flatMap((g) => g.items.map((i) => i.slug));
 
-test('entrada: Administrativo em O meu trabalho, Administrador no painel', () => {
-  assert.equal(UI.inicio('AF'), 'meu-trabalho');
-  assert.equal(UI.inicio('AD'), 's03-dashboard');
-});
-
-test('menu do Administrativo: trabalho primeiro, sem gestão restrita nem módulos sem dados', () => {
-  const nav = UI.navegacao('AF', true);
-  assert.equal(nav[0].g, 'Trabalho');
-  assert.deepEqual(nav[0].items.map((i) => i.slug), ['meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal', 's19-registo-horas']);
-  const s = slugs('AF', true);
-  for (const x of ['s16-honorarios', 's20-rentabilidade', 's23-permissoes', 's25-auditoria', 's03-dashboard']) assert.ok(!s.includes(x), x);
-  for (const x of UI.SEM_DADOS_REAIS) assert.ok(!s.includes(x), x);
-  assert.equal(new Set(s).size, s.length, 'sem duplicados');
-  for (const g of nav) assert.ok(g.flat || g.items.length > 1, 'grupo com um só item: ' + g.g);
-});
-
-test('menu do Administrador mantém operação e gestão autorizada', () => {
-  const s = slugs('AD', false);
-  for (const x of ['s03-dashboard', 'meu-trabalho', 's08-mapa-mensal', 's16-honorarios', 's20-rentabilidade', 's23-permissoes', 's25-auditoria']) assert.ok(s.includes(x), x);
-  assert.equal(UI.navegacao('AD', true)[0].items[0].slug, 's03-dashboard');
-  assert.ok(!slugs('AD', true).includes('s16-honorarios'), 'honorários sem dados reais fora do menu');
+test('entrada nos clientes e módulos visíveis sem ativar funções', () => {
+  for (const papel of UI.ALL) {
+    assert.equal(UI.inicio(papel), 's04-clientes');
+    const itens = UI.navegacao(papel,true).flatMap(g => g.items);
+    // A prévia só mostra módulos que o cargo poderia abrir: nunca revela nem concede o que o perfil não tem.
+    const esperados = Object.keys(UI.ECRAS).filter(s => UI.ECRAS[s][2].includes(papel));
+    assert.deepEqual(itens.map(i => i.slug).sort(), esperados.sort());
+    const vivos = ['s04-clientes','s07-cofre-acessos','s11-tarefas-lista','s17-documentos','s21-leads','s23-permissoes'].filter(s => UI.ECRAS[s][2].includes(papel));
+    assert.deepEqual(itens.filter(i => !i.construcao).map(i => i.slug).sort(), vivos.sort());
+    for (const i of itens) assert.equal(UI.disponivel(i.slug,true), !i.construcao);
+    for (const g of UI.navegacao(papel,true)) assert.ok(g.flat || g.items.length > 1);
+    assert.ok(!slugs(papel,true).includes('motor'));
+  }
+  assert.ok(!slugs('AF',false).includes('s03-dashboard'));
+  assert.ok(slugs('AD',false).includes('s03-dashboard'));
+  assert.ok(!UI.navegacao('AF',true,'AF',new Set()).some(g => g.items.some(i => i.slug === 's07-cofre-acessos')));
 });
 
 test('acesso direto: a mesma regra vale para ecrãs filhos', () => {
@@ -59,7 +54,7 @@ test('servidor: Administrativo não cria contas nem lê auditoria; configuraçõ
   const post = (c, b) => tratar(pedido('POST', c, b, ck.af), env);
   const get = (c) => tratar(pedido('GET', c, null, ck.af), env);
   assert.equal(await falha(post('/api/utilizadores', { email: 'x@t.pt', nome: 'X', perfil: 'AF', palavra: 'Palavra-Segura-123' })), 403);
-  assert.equal(await falha(get('/api/auditoria')), 403);
+  assert.equal(await falha(get('/api/auditoria')), 404);
   assert.equal(await falha(get('/api/cofre/registo')), 403);
   for (const c of ['/api/configuracoes', '/api/honorarios', '/api/rentabilidade', '/api/permissoes']) {
     assert.equal(await falha(get(c)), 404, 'GET ' + c);
@@ -75,13 +70,13 @@ test('prioridades do dia: até cinco, alternando atraso, bloqueio e vence hoje',
   assert.equal(atrasos.length, 6, 'não altera os grupos recebidos');
 });
 
-test('MVP (D03): módulos fora do âmbito saem do menu e do endereço direto só em modo real', () => {
-  const fora = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes', 'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
+test('MVP: módulos pendentes têm apenas uma prévia e ecrãs internos ficam ocultos', () => {
+  const fora = ['s15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes', 'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
   assert.deepEqual([...UI.OCULTOS_MVP].sort(), [...fora].sort());
   for (const papel of ['AD', 'AF']) {
     const s = slugs(papel, true);
     for (const x of fora) {
-      assert.ok(!s.includes(x), papel + ' ' + x);
+      assert.equal(s.includes(x), Object.hasOwn(UI.ECRAS,x) && UI.ECRAS[x][2].includes(papel), papel + ' ' + x);
       assert.equal(UI.ocultoMvp(x, true), true, x);
       assert.equal(UI.disponivel(x, true), false, x);
       assert.equal(UI.ocultoMvp(x, false), false, 'protótipo mantém ' + x);
@@ -90,9 +85,11 @@ test('MVP (D03): módulos fora do âmbito saem do menu e do endereço direto só
   // Ficam: registo de horas, configurações e, para o Administrador, permissões e auditoria.
   for (const x of ['s19-registo-horas', 's27-configuracoes']) for (const papel of ['AD', 'AF']) assert.ok(slugs(papel, true).includes(x), papel + ' ' + x);
   for (const x of ['s23-permissoes', 's25-auditoria']) assert.ok(slugs('AD', true).includes(x), x);
-  for (const x of ['s19-registo-horas', 's23-permissoes', 's25-auditoria', 's27-configuracoes', 's13-detalhe-tarefa']) assert.equal(UI.ocultoMvp(x, true), false, x);
-  // Leads continua no protótipo, para reverter basta tirar o slug da lista.
+  for (const x of ['s19-registo-horas', 's25-auditoria', 's27-configuracoes', 's09-detalhe-obrigacao','s29-portal-documentos']) assert.equal(UI.emConstrucao(x, true), true, x);
+  assert.equal(UI.emConstrucao('s13-detalhe-tarefa',true),false);
+  // Leads entrou no âmbito parcial: abre em modo real e continua no protótipo.
   assert.ok(slugs('AD', false).includes('s21-leads'));
+  assert.equal(UI.disponivel('s21-leads', true), true);
 });
 
 test('D3: em modo real, ecrã fora do menu do cargo não abre por URL', () => {
@@ -106,7 +103,7 @@ test('D3: em modo real, ecrã fora do menu do cargo não abre por URL', () => {
   assert.equal(UI.permitido('s25-auditoria', 'AF', 'AU', new Set(['auditoria.consultar'])), true);
   assert.equal(UI.permitido('s23-permissoes', 'AF', 'AF', af), false);
   // Tudo o que o menu mostra continua a abrir.
-  for (const [papel, perm] of [['AD', adm], ['AF', af]]) for (const g of UI.navegacao(papel, true, null, perm)) for (const it of g.items) assert.ok(UI.permitido(it.slug, papel, null, perm), it.slug);
+  for (const [papel, perm] of [['AD', adm], ['AF', af]]) for (const g of UI.navegacao(papel, true, null, perm)) for (const it of g.items) if (it.construcao) assert.equal(UI.disponivel(it.slug,true),false); else assert.ok(UI.permitido(it.slug, papel, null, perm), it.slug);
   // Protótipo (sem permissões) mantém o comportamento anterior.
   assert.equal(UI.permitido('s03-dashboard', 'AF'), true);
 });

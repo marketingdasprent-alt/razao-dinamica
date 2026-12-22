@@ -10,7 +10,8 @@
   "triggers": { "crons": ["0 5 * * *"] },
   "assets": { "directory": "./backoffice", "binding": "ASSETS", "run_worker_first": true },
   // Ficheiros dos documentos dos clientes (worker/documentos.mjs).
-  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "rd-erp-docs" }],
+  // SUPABASE_URL e SUPABASE_STORAGE_KEY apenas no Worker.
+  "vars": { "ARMAZENAMENTO": "supabase", "SUPABASE_BUCKET": "rd-erp-prod-docs", "SUPABASE_URL": "https://hwrhtyzprzboxypzplnd.supabase.co" },
   "d1_databases": [
     { "binding": "DB", "database_name": "rd-erp", "database_id": "31c4f2f6-85e3-4fd7-a239-edb74c202716", "migrations_dir": "migrations" }
   ]

@@ -77,8 +77,9 @@
     if (h1 && !area.querySelector('[data-action="painel-ajuda"], [data-action="posto-ajuda"]')) {
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm ajuda-painel';
       b.dataset.action = 'painel-ajuda'; b.textContent = 'Como funciona';
-      const cab = h1.closest('.page-head,.dash-head,.fc-head');
-      (cab?.querySelector('.actions,.od-acoes,.fc-actions') || h1.parentElement).append(b);
+      // Posição única: último filho do cabeçalho, canto superior direito.
+      const cab = h1.closest('.page-head,.dash-head,.fc-head,.cl-head');
+      (cab || h1.parentElement).append(b);
     }
     area.querySelectorAll('button,a.btn').forEach((b) => {
       const ajuda = explicar(texto(b)); if (ajuda && !b.hasAttribute('title')) b.title = ajuda;
@@ -101,3 +102,5 @@
   if (typeof module !== 'undefined') module.exports = api;
   else root.RDAjuda = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+;(function(){const marca=()=>document.querySelectorAll("a,button").forEach(e=>{if(!e.classList.contains("btn-limpar")&&/^\s*Limpar filtros\s*$/.test(e.textContent)){e.classList.add("btn","btn-limpar")}});const r=document.getElementById("app")||document.body;new MutationObserver(marca).observe(r,{childList:true,subtree:true});marca();})();

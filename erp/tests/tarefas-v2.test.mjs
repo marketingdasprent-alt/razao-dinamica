@@ -97,7 +97,27 @@ test('B14: Fecho mensal fora do menu de todos os perfis, ecrã preservado', asyn
   await import('../backoffice/perfis.js');
   const UI = globalThis.RDUI;
   for (const papel of ['AF', 'AD']) for (const real of [true, false]) {
-    assert.ok(!UI.navegacao(papel, real).flatMap((g) => g.items.map((i) => i.slug)).includes('s14-fecho-mensal'), papel);
+    // Em modo real o Fecho mensal só aparece como prévia (nome, sem funções); no protótipo continua fora do menu.
+    const it = UI.navegacao(papel, real).flatMap((g) => g.items).find((i) => i.slug === 's14-fecho-mensal');
+    if (real) assert.ok(it && it.construcao === true && UI.disponivel('s14-fecho-mensal', true) === false, papel); else assert.ok(!it, papel);
   }
   assert.ok(UI.ECRAS['s14-fecho-mensal'], 'o ecrã continua definido');
+});
+
+test('uma tarefa para duas empresas, sem duplicação e com validação da carteira', async () => {
+  const {env,ck,ids,mk,c} = await base();
+  const outra = await mk({name:'Outra',nif:'502000007'});
+  const b = {acao:'criar',id:uuid('A'),client:c.id,clients:[c.id,outra.id],title:'Conferir',owner:ids.tc1,due:prazo,priority:'Normal'};
+  for(let i=0;i<2;i++) {
+    const r = await (await post(env,ck.cc1,'/api/tarefas',b)).json();
+    assert.deepEqual(r.tarefa.clients,b.clients);
+  }
+  const lista = (await get(env,ck.cc1,'/api/arranque')).tarefas.filter(t => t.id===b.id);
+  assert.equal(lista.length,1);
+  assert.deepEqual(lista[0].clients,b.clients);
+  await env.DB.prepare('UPDATE clientes SET tc = ? WHERE id = ?').bind(ids.tc2,outra.id).run();
+  assert.ok(!(await get(env,ck.tc1,'/api/arranque')).tarefas.some(t=>t.id===b.id));
+  assert.equal(await falha(post(env,ck.cc1,'/api/tarefas',{...b,id:uuid('A')})),400);
+  assert.equal(await falha(post(env,ck.tc1,'/api/tarefas',{acao:'concluir',id:b.id,versao:1})),404);
+  for(const id of [c.id,'inexistente']) await assert.rejects(post(env,ck.cc1,'/api/tarefas',{...b,id:uuid('A'),clients:[c.id,id]}), e=>e.status===400);
 });

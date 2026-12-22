@@ -77,3 +77,35 @@ test('cofre: acesso revogado não mostra a senha, fica auditado e volta ao reati
   await estado('ativo', rev.versao);
   assert.deepEqual(await ver(), { u: 'u2', p: 'Antiga#1', c: '77' });
 });
+
+test('senhas adicionais cifradas preservam os campos originais e podem ser removidas', async () => {
+  const { guardar, env, ck, acesso } = await montar();
+  const revelar = async () => (await tratar(pedido('POST','/api/cofre/revelar',{id:acesso.id},ck.af),env)).json();
+  const adicionar = [{nome:'PIN',senha:'exemplo-extra'}, {nome:'Portal',senha:'outro'}];
+  assert.equal((await guardar({adicionar})).status,200);
+  assert.equal((await guardar({adicionar})).status,422);
+  const a = await revelar();
+  assert.equal(a.p,'Antiga#1');
+  assert.equal(a.extras[0].senha,'exemplo-extra');
+  await guardar({utilizador:'novo',senha:'nova',codigo:'11'});
+  assert.equal((await revelar()).extras.length,2);
+  assert.equal((await guardar({remover:[a.extras[0].id]})).status,200);
+  assert.deepEqual((await revelar()).extras,[a.extras[1]]);
+  const logs = await env.DB.prepare('SELECT detalhe FROM auditoria').all();
+  assert.doesNotMatch(JSON.stringify(logs),/exemplo-extra/);
+});
+
+test('senhas de cliente e contabilidade independentes, sem exposição na listagem', async () => {
+  const {guardar,env,ck,acesso} = await montar();
+  const ver = async () => (await tratar(pedido('POST','/api/cofre/revelar',{id:acesso.id},ck.af),env)).json();
+  assert.equal((await guardar({contabilidade:'teste-conta-1'})).status,200);
+  assert.equal((await ver()).p,'Antiga#1');
+  await guardar({senha:'teste-cliente-2'});
+  assert.equal((await ver()).k,'teste-conta-1');
+  const lista = await (await tratar(pedido('GET','/api/cofre/utilizadores',null,ck.af),env)).json();
+  assert.equal(lista.campos[acesso.id].k,true);
+  assert.doesNotMatch(JSON.stringify(lista),/teste-conta|teste-cliente/);
+  await guardar({apagar:['senha','utilizador','codigo']});
+  assert.equal((await ver()).k,'teste-conta-1');
+  assert.equal((await guardar({apagar:['contabilidade']})).segredo,false);
+});

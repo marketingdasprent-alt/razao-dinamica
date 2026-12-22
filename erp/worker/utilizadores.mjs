@@ -1,8 +1,8 @@
 // Gestão de contas da equipa (B04): só o Administrador; tudo auditado, sem segredos no registo.
 import { Falha, aleatorio, derivar, sha256, ITERACOES } from './util.mjs';
-import { auditar, criarUtilizador, exigirReautenticacao, palavraTemporaria } from './auth.mjs';
+import { auditar, criarUtilizador, exigirReautenticacao, palavraTemporaria, validarPalavra } from './auth.mjs';
 import { exigir, tem, carregarAcesso, lugarResponsavel, rotuloAutor } from './permissoes.mjs';
-import { restaAdministrador } from './cargos.mjs';
+import { restaAdministrador, atribuir } from './cargos.mjs';
 
 const exigirAdmin = (sessao) => exigir(sessao, 'equipa.gerir', 'Só o Administrador gere contas da equipa.');
 
@@ -38,6 +38,45 @@ export async function criar(db, pepper, sessao, b) {
   const id = await criarUtilizador(db, pepper, { email: b?.email, nome: b?.nome, cargo: b.cargo, palavra: gerada || b.palavra, deveMudar: true });
   await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { cargo: b.cargo });
   return gerada ? { id, palavra: gerada } : { id };
+}
+
+// Edição de uma conta: nome, email, palavra-passe e cargo (só o Administrador). Cada alteração fica no registo, sem a palavra-passe.
+export async function editar(db, pepper, sessao, b) {
+  exigirAdmin(sessao);
+  const u = await db.prepare('SELECT id,nome,email,cargo FROM utilizadores WHERE id = ?').bind(typeof b?.id === 'string' ? b.id : '').first();
+  if (!u) throw new Falha(404, 'Utilizador inexistente.');
+  const eu = u.id === sessao.id, campos = [], valores = [], mudou = [];
+  if (typeof b.nome === 'string' && b.nome.trim() !== u.nome) {
+    const nome = b.nome.trim(); if (nome.length < 2 || nome.length > 120) throw new Falha(400, 'Nome inválido.');
+    campos.push('nome = ?'); valores.push(nome); mudou.push('nome');
+  }
+  if (typeof b.email === 'string' && b.email.trim().toLowerCase() !== u.email) {
+    const email = b.email.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new Falha(400, 'E-mail inválido.');
+    if (await db.prepare('SELECT 1 FROM utilizadores WHERE email = ? AND id <> ?').bind(email, u.id).first()) throw new Falha(409, 'Já existe um utilizador com este e-mail.');
+    campos.push('email = ?'); valores.push(email); mudou.push('email');
+  }
+  const novaPalavra = typeof b.palavra === 'string' && b.palavra !== '';
+  if (novaPalavra) {
+    validarPalavra(b.palavra); if (eu) exigirReautenticacao(sessao);
+    const sal = aleatorio(16);
+    campos.push('sal = ?', 'hash = ?', 'iteracoes = ?', 'deve_mudar_pw = ?', 'tentativas = 0', 'bloqueado_ate = NULL');
+    valores.push(sal, await derivar(b.palavra, sal, pepper), ITERACOES, eu ? 0 : 1); mudou.push('palavra');
+  }
+  const cargoMuda = typeof b.cargo === 'string' && b.cargo !== u.cargo;
+  if (cargoMuda && eu) throw new Falha(422, 'Não pode mudar o seu próprio cargo. Peça a outro Administrador.');
+  if (!campos.length && !cargoMuda) return { ok: true, alterado: [] };
+  if (campos.length) {
+    try { await db.prepare(`UPDATE utilizadores SET ${campos.join(', ')} WHERE id = ?`).bind(...valores, u.id).run(); }
+    catch (e) { if (/UNIQUE/i.test(String(e.message))) throw new Falha(409, 'Já existe um utilizador com este e-mail.'); throw e; }
+    // Email ou palavra-passe novos: as outras sessões terminam (a atual de quem edita mantém-se).
+    if (mudou.includes('email') || novaPalavra) {
+      if (eu) await db.prepare('DELETE FROM sessoes WHERE utilizador = ? AND token_hash <> ?').bind(u.id, await sha256(sessao.token)).run();
+      else await db.prepare('DELETE FROM sessoes WHERE utilizador = ?').bind(u.id).run();
+    }
+    await auditar(db, sessao.id, 'utilizador.editado', 'utilizador', u.id, { campos: mudou });
+  }
+  if (cargoMuda) { await atribuir(db, sessao, { id: u.id, cargo: b.cargo }); mudou.push('cargo'); }
+  return { ok: true, alterado: mudou };
 }
 
 const ABERTAS = "responsavel = ? AND def <> 'fecho' AND estado NOT IN ('ok','na')";

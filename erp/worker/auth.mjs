@@ -104,14 +104,16 @@ export const publico = (u) => ({ id: u.id, email: u.email, nome: u.nome, perfil:
     administrar: tem(u, 'cargos.gerir'), carteiraToda: u.ambito === 'todos', escreverCarteira: tem(u, 'clientes.editar') || tem(u, 'clientes.criar'),
     verEquipa: tem(u, 'equipa.consultar'), revelar: tem(u, 'cofre.revelar'), guardarCofre: tem(u, 'acessos.editar') } });
 
-export async function sessaoDe(db, req) {
+export async function sessaoDe(db, req, consultarPrazo = false) {
   const token = new RegExp(`(?:^|; *)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.get('cookie') || '')?.[1];
   if (!token) return null;
   const agora = Date.now(); const th = await sha256(token);
-  const linha = await db.prepare(`SELECT u.*, s.criado_em AS sessao_criada, s.ultimo_uso AS sessao_uso, s.reautenticada_ate AS sessao_reaut
+  const linha = await db.prepare(`SELECT u.*, s.expira_em AS sessao_fim, s.criado_em AS sessao_criada, s.ultimo_uso AS sessao_uso, s.reautenticada_ate AS sessao_reaut
     FROM sessoes s JOIN utilizadores u ON u.id = s.utilizador
     WHERE s.token_hash = ? AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ? AND u.ativo = 1`).bind(th, agora, agora - INATIVIDADE_MS).first();
   if (!linha) return null;
+  // A consulta automática nunca prolonga a sessão.
+  if (consultarPrazo) return { id: linha.id, restante: Math.min(linha.sessao_fim, (linha.sessao_uso ?? linha.sessao_criada) + INATIVIDADE_MS) - agora };
   if (agora - (linha.sessao_uso ?? linha.sessao_criada) >= TOQUE_MS) await db.prepare('UPDATE sessoes SET ultimo_uso = ? WHERE token_hash = ?').bind(agora, th).run();
   // Permissões lidas do cargo a cada pedido: uma alteração vale logo nas sessões já abertas.
   return { ...linha, token, ...(await carregarAcesso(db, linha)) };

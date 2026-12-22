@@ -1,0 +1,27 @@
+// Apenas para wrangler dev --local. Armazenamento emulado no computador.
+{
+  "name": "rd-erp",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "assets": {
+    "directory": "./backoffice",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "DOCS",
+      "bucket_name": "rd-erp-docs"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rd-erp",
+      "database_id": "31c4f2f6-85e3-4fd7-a239-edb74c202716",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "preview_urls": false
+}

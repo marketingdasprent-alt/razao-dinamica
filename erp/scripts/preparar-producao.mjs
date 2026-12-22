@@ -57,7 +57,7 @@ const cred = []; const id = {};
 for (const u of equipa) { const palavra = pw(); id[u.email] = await criarUtilizador(DB, pepper, { ...u, palavra }); cred.push([u.nome, u.perfil, u.email, palavra]); }
 
 // Beatriz é a responsável de reserva (cc de todos e tc/titular de quem não tem técnico); o schema não aceita cc/tc nulos.
-const beatriz = equipa.find((u) => primeiro(u.nome) === 'beatriz'); if (!beatriz) parar('não há utilizador Beatriz no CSV');
+const beatriz = equipa.find((u) => primeiro(u.nome) === 'beatriz') || equipa.find((u) => u.perfil === 'SG');
 const tecnico = (nome) => (nome && equipa.find((u) => primeiro(u.nome) === primeiro(nome))) || null;
 
 const agora = Date.now(); const ano = new Date().getFullYear();

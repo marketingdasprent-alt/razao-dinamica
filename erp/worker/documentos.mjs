@@ -3,7 +3,7 @@ import { Falha, aleatorio, hex } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { exigir } from './permissoes.mjs';
-import { classificar } from './documentos-nome.mjs';
+import { classificar, TIPOS } from './documentos-nome.mjs';
 import { armazenamento } from './armazenamento.mjs';
 
 export const MAXIMO = 15 * 1024 * 1024;
@@ -22,7 +22,7 @@ export async function carteira(db, sessao) {
 }
 
 export const paraFront = (d) => ({
-  id: d.id, client: d.cliente, name: d.nome, kind: d.tipo, pasta: d.pasta, mes: d.mes, trimestre: d.trimestre, ano: d.ano,
+  id: d.id, client: d.cliente, name: d.nome, kind: d.tipo, pasta: d.diretorio || d.pasta, mes: d.mes, trimestre: d.trimestre, ano: d.ano,
   period: d.mes ? String(d.mes).padStart(2, '0') + '/' + d.ano : d.trimestre ? d.trimestre + '.º T ' + d.ano : String(d.ano),
   size: d.tamanho, by: d.criado_por, at: d.criado_em, status: 'Recebido',
 });
@@ -74,13 +74,34 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
   return id;
 }
 
-export async function carregar(db, env, sessao, nomeCodificado, corpo) {
+export async function carregar(db, env, sessao, nomeCodificado, corpo, meta) {
   exigir(sessao, 'documentos.criar', 'O seu cargo só consulta documentos.');
   semArmazenamento(env);
   const f = validarFicheiro(decodificarNome(nomeCodificado), corpo);
-  const r = classificar(f.nome, await carteira(db, sessao));
-  if (r.erro) throw new Falha(422, r.erro);
+  const cli = await carteira(db, sessao);
+  let r, pastaEscolhida = '';
+  if (meta?.cliente) {
+    // Envio pela ficha do cliente: cliente, tipo, período e pasta vêm do formulário, não do nome do ficheiro.
+    if (!cli.some((c) => c.id === meta.cliente)) throw new Falha(404, 'Cliente indisponível.');
+    const t = TIPOS[meta.tipo];
+    if (!t) throw new Falha(422, 'Tipo de documento inválido.');
+    const ano = Number(meta.ano), mes = Number(meta.mes) || null, trimestre = Number(meta.trimestre) || null;
+    if (!(ano >= 2000 && ano <= new Date().getFullYear() + 1)) throw new Falha(422, 'Ano inválido.');
+    if (mes && (mes < 1 || mes > 12)) throw new Falha(422, 'Mês inválido.');
+    if (trimestre && (trimestre < 1 || trimestre > 4)) throw new Falha(422, 'Trimestre inválido.');
+    r = { cliente: meta.cliente, tipo: meta.tipo, rotulo: t[0], pasta: t[1], mes: mes && !trimestre ? mes : null, trimestre: mes ? null : trimestre, ano };
+    if (meta.pasta) {
+      const reg = await db.prepare('SELECT pastas FROM pastas_cliente WHERE cliente = ?').bind(meta.cliente).first();
+      const lista = reg ? JSON.parse(reg.pastas) : PASTAS.map((n) => ({ id: n, nome: n }));
+      if (!lista.some((x) => x.id === meta.pasta)) throw new Falha(422, 'Pasta inválida.');
+      pastaEscolhida = meta.pasta;
+    }
+  } else {
+    r = classificar(f.nome, cli);
+    if (r.erro) throw new Falha(422, r.erro);
+  }
   const id = await guardar(db, env, { f, r, criadoPor: sessao.id });
+  if (pastaEscolhida) await db.prepare('UPDATE documentos SET diretorio = ? WHERE id = ?').bind(pastaEscolhida, id).run();
   await auditar(db, sessao.id, 'documento.carregado', 'documento', id, { cliente: r.cliente, tipo: r.rotulo });
   return paraFront(await db.prepare('SELECT * FROM documentos WHERE id = ?').bind(id).first());
 }
@@ -100,4 +121,85 @@ export async function descarregar(db, env, sessao, id) {
   await auditar(db, sessao.id, 'documento.descarregado', 'documento', d.id);
   // Sempre como anexo: o navegador não executa o conteúdo na origem da aplicação.
   return new Response(obj.body, { headers: { 'Content-Type': d.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(d.nome)}`, 'Cache-Control': 'no-store' } });
+}
+
+// Pastas válidas: as mesmas da tabela documentos (CHECK na migração 0011).
+export const PASTAS = ['Fiscal', 'Segurança Social', 'Financeiro', 'Contratos', 'Outros'];
+
+export async function listarPastas(db, sessao) {
+  const ids = new Set((await carteira(db, sessao)).map(c => c.id));
+  const { results } = await db.prepare('SELECT * FROM pastas_cliente').all();
+  return results.filter(r => ids.has(r.cliente)).map(r => ({ ...r, pastas: JSON.parse(r.pastas) }));
+}
+
+export async function gerirPastas(db, sessao, dados) {
+  exigir(sessao, 'documentos.criar', 'O seu cargo só consulta documentos.');
+  const cliente = String(dados?.cliente || '');
+  const c = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id=?').bind(cliente).first();
+  if (!c || !podeLer(sessao,c)) throw new Falha(404, 'Cliente indisponível.');
+  const atual = await db.prepare('SELECT * FROM pastas_cliente WHERE cliente=?').bind(cliente).first();
+  const pastas = atual ? JSON.parse(atual.pastas) : PASTAS.map(id => ({id, nome:id}));
+  if (dados.acao === 'mover') {
+    const destino = pastas.find(p => p.id === dados.destino);
+    if (!destino) throw new Falha(422, 'Pasta inválida.');
+    const id = String(dados.documento || '');
+    const r = await db.prepare('UPDATE documentos SET diretorio=? WHERE id=? AND cliente=?').bind(destino.id,id,cliente).run();
+    if (!r.meta.changes) throw new Falha(404, 'Documento indisponível.');
+    await auditar(db,sessao.id,'documento.pasta_alterada','documento',id,{cliente,para:destino.id});
+    return { id, pasta:destino.id };
+  }
+  const conflito = () => new Falha(409,'As pastas mudaram. Atualize a página antes de editar.');
+  if (dados.acao === 'remover') {
+    if (dados.versao !== (atual?.versao || 0)) throw conflito();
+    const alvo = pastas.find(p => p.id === dados.pasta);
+    if (!alvo) throw new Falha(422, 'Pasta inválida.');
+    if (pastas.length <= 1) throw new Falha(422, 'Tem de existir pelo menos uma pasta.');
+    const n = await db.prepare('SELECT COUNT(*) n FROM documentos WHERE cliente=? AND COALESCE(diretorio,pasta)=?').bind(cliente, alvo.id).first();
+    if (n.n > 0) throw new Falha(409, 'A pasta tem documentos. Mova-os para outra pasta antes de a remover.');
+    const restantes = pastas.filter(p => p.id !== alvo.id);
+    const versao = dados.versao + 1;
+    const r = atual
+      ? await db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(restantes),versao,cliente,dados.versao).run()
+      : await db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(restantes)).run();
+    if (!r.meta.changes) throw conflito();
+    await auditar(db,sessao.id,'cliente.pasta_removida','cliente',cliente,{pasta:alvo.id,versao:atual ? versao : 1});
+    return { cliente, pastas: restantes, versao: atual ? versao : 1 };
+  }
+  if (dados.versao !== (atual?.versao || 0)) throw conflito();
+  if (!Array.isArray(dados.nomes) || dados.nomes.length !== pastas.length) throw new Falha(422,'Lista de pastas inválida.');
+  const nomes = [...dados.nomes];
+  if (dados.nova) {
+    nomes.push(dados.nova);
+    pastas.push({id:'p_' + aleatorio(12)});
+  }
+  const usados = new Set();
+  for (const [i,v] of nomes.entries()) {
+    const nome = typeof v === 'string' ? v.trim().normalize('NFC') : '';
+    if (!nome || nome.length > 80 || /[<>:"/\\|?*\x00-\x1f]|\.$/.test(nome)) throw new Falha(422,'Indique nomes válidos com até 80 caracteres, sem barras ou ponto final.');
+    const chave = nome.toLocaleLowerCase('pt');
+    if (usados.has(chave)) throw new Falha(422,'Já existe uma pasta com esse nome.');
+    usados.add(chave);
+    pastas[i].nome = nome;
+  }
+  const versao = dados.versao + 1;
+  const r = atual
+    ? await db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(pastas),versao,cliente,dados.versao).run()
+    : await db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(pastas)).run();
+  if (!r.meta.changes) throw conflito();
+  await auditar(db,sessao.id,'cliente.pastas_editadas','cliente',cliente,{versao});
+  return { cliente, pastas, versao };
+}
+
+// A competência fiscal usa meses de 0 a 11. No arquivo, janeiro é 1.
+export async function acompanhamento(db, sessao, ano) {
+  if (!Number.isInteger(ano) || ano < 2000 || ano > 2099) throw new Falha(400, 'Ano inválido.');
+  const ids = new Set((await carteira(db, sessao)).map(c => c.id));
+  const { results } = await db.prepare(`
+    SELECT cliente, mes + 1 AS mes, def, estado, prazo, NULL AS manual
+    FROM obrigacoes WHERE ano = ? AND estado <> 'na'
+    UNION ALL
+    SELECT cliente, mes + 1, NULL, NULL, prazo, nome
+    FROM obrigacoes_manuais WHERE ano = ?
+    ORDER BY mes, prazo`).bind(ano, ano).all();
+  return { linhas: results.filter(x => ids.has(x.cliente)) };
 }

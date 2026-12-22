@@ -39,7 +39,7 @@ async function acessoVisivel(db, sessao, id) {
   return a;
 }
 
-const CAMPOS = { utilizador: 'u', senha: 'p', codigo: 'c' };
+const CAMPOS = { utilizador: 'u', senha: 'p', contabilidade: 'k', codigo: 'c' };
 // Campo em branco mantém o valor guardado; só sai o que vier em `apagar`.
 export async function guardar(db, env, sessao, p) {
   exigir(sessao, 'acessos.editar', 'Sem permissão para guardar credenciais.');
@@ -47,16 +47,35 @@ export async function guardar(db, env, sessao, p) {
   const nomes = Object.keys(CAMPOS); const novos = Object.fromEntries(nomes.map((k) => [k, limpar(p[k], 200)]));
   const apagados = p.apagar ?? []; const alterados = nomes.filter((k) => novos[k]);
   if (!Array.isArray(apagados) || apagados.some((k) => !nomes.includes(k) || novos[k])) throw new Falha(422, 'Em cada campo, escreva um valor novo ou apague o guardado.');
-  if (!alterados.length && !apagados.length) throw new Falha(422, 'Indique pelo menos um valor.');
+  const adicionar = p.adicionar ?? [], remover = p.remover ?? [];
+  if (!Array.isArray(adicionar) || !Array.isArray(remover) ||
+      adicionar.some(x => typeof x?.senha !== 'string' || !x.senha.trim() || x.senha.length > 200 ||
+        typeof x.nome !== 'string' || !x.nome.trim() || x.nome.length > 60))
+    throw new Falha(422, 'Indique um nome e uma senha para cada campo adicional.');
+  if (!adicionar.length && !remover.length && !alterados.length && !apagados.length) throw new Falha(422, 'Indique pelo menos um valor.');
   const antes = await db.prepare('SELECT iv,cifra FROM segredos WHERE acesso = ?').bind(a.id).first();
   let valores = { u: '', p: '', c: '' };
-  // Com os três campos indicados não é preciso ler o anterior (permite repor uma credencial ilegível).
-  if (antes && nomes.some((k) => !novos[k] && !apagados.includes(k))) {
-    try { valores = { ...valores, ...await decifrar(env, a.id, antes) }; } catch { throw new Falha(409, 'A credencial guardada não se consegue ler. Para a substituir, escreva ou apague os três campos.'); }
+  if (antes) {
+    try { valores = { ...valores, ...await decifrar(env, a.id, antes) }; }
+    catch {
+      if (adicionar.length || remover.length || nomes.some(k => k !== 'contabilidade' && !novos[k] && !apagados.includes(k)))
+        throw new Falha(409, 'A credencial guardada não se consegue ler. Para a substituir, escreva ou apague os três campos.');
+    }
   }
+  const antigas = valores.extras || [];
+  if (remover.some(id => !antigas.some(x => x.id === id))) throw new Falha(409, 'Atualize as senhas deste acesso.');
+  const extras = antigas.filter(x => !remover.includes(x.id));
+  for (const x of adicionar) {
+    const nome = x.nome.trim();
+    if (extras.some(y => y.nome.toLowerCase() === nome.toLowerCase())) throw new Falha(422, 'Use nomes diferentes para as senhas.');
+    extras.push({ id: crypto.randomUUID(), nome, senha: x.senha });
+  }
+  if (extras.length > 30) throw new Falha(422, 'Limite de 30 senhas adicionais por acesso.');
+  if (extras.length) valores.extras = extras;
+  else delete valores.extras;
   for (const k of alterados) valores[CAMPOS[k]] = novos[k];
   for (const k of apagados) valores[CAMPOS[k]] = '';
-  const segredo = !!(valores.u || valores.p || valores.c);
+  const segredo = !!(extras.length || valores.k || valores.u || valores.p || valores.c);
   // A escrita só entra se a credencial ainda for a que foi lida; senão perdia-se a alteração de outra pessoa.
   const ivAntes = antes?.iv ?? ''; let r;
   if (segredo) {
@@ -65,7 +84,7 @@ export async function guardar(db, env, sessao, p) {
       .bind(a.id, iv, cifra, Date.now(), ivAntes).run();
   } else r = await db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes).run();
   if (!r.meta.changes && (segredo || antes)) throw new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.');
-  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados });
+  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados, adicionadas: adicionar.length, removidas: remover.length });
   return { ok: true, segredo };
 }
 
@@ -100,13 +119,13 @@ export async function utilizadores(db, env, sessao) {
   exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
   exigirPalavraCofre(sessao);
   const { results } = await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
-  const saida = {};
+  const saida = {}, campos = {};
   for (const r of results) {
     if (!podeLer(sessao, { id: r.cid, cc: r.cc, tc: r.tc })) continue;
-    try { const v = await decifrar(env, r.acesso, r); if (v.u) saida[r.acesso] = v.u; } catch { /* segredo ilegível: fica sem utilizador na lista */ }
+    try { const v = await decifrar(env, r.acesso, r); if (v.u) saida[r.acesso] = v.u; campos[r.acesso] = { p: !!v.p, k: !!v.k, extras: !!v.extras?.length }; } catch { /* segredo ilegível: fica sem utilizador na lista */ }
   }
   await auditar(db, sessao.id, 'cofre.consultado', 'acesso', null, { total: Object.keys(saida).length });
-  return { utilizadores: saida };
+  return { utilizadores: saida, campos };
 }
 
 // Busca rápida (O meu trabalho): cliente, serviço e URL dos acessos da carteira. Nunca lê a cifra nem devolve utilizador ou senha.

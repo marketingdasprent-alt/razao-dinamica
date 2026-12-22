@@ -175,7 +175,7 @@ test('B05: menu do front segue o perfil do servidor (SG administrador; CC, TC e 
   const slugs = (perfil) => UI.navegacao(UI.papelDe(perfil), true, perfil).flatMap((g) => g.items.map((i) => i.slug));
   for (const p of ['SG', 'AD', 'AF']) assert.ok(slugs(p).includes('s07-cofre-acessos'), p);
   for (const p of ['CC', 'TC', 'AU']) { assert.ok(!slugs(p).includes('s07-cofre-acessos'), p); assert.ok(!UI.permitido('s07-cofre-acessos', UI.papelDe(p), p), p); assert.ok(slugs(p).includes('s04-clientes'), p); }
-  for (const p of ['SG', 'AD']) assert.ok(!slugs(p).includes('s25-auditoria') && slugs(p).includes('s23-permissoes'), p);
+  for (const p of ['SG', 'AD']) assert.ok(slugs(p).includes('s25-auditoria') && slugs(p).includes('s23-permissoes'), p);
   for (const p of ['AF', 'CC', 'TC', 'AU']) assert.ok(!slugs(p).includes('s25-auditoria'), p);
   // Coerência com o servidor: quem vê o cofre no menu é quem o servidor deixa revelar.
   for (const p of PERFIS) assert.equal(UI.permitido('s07-cofre-acessos', UI.papelDe(p), p), capacidades(p).revelar, p);

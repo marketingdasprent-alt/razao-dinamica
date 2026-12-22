@@ -101,7 +101,7 @@
       if (real && g.g === 'Clientes') rotas.push('s28-portal-dashboard');
       if (real && g.g === 'Operação fiscal') rotas.push('s14-fecho-mensal');
       // Módulos pendentes aparecem só como prévia (nome), respeitando o cargo; nunca abrem funções.
-      const items = rotas.filter(s => visivelNoMenu(s, papel, real, perfil, perm))
+      const items = rotas.filter(s => (visivelNoMenu(s, papel, real, perfil, perm) || (permitido(s, papel, perfil, perm) && emConstrucao(s, real))))
         .map(s => ({ slug:s, label:ECRAS[s][0], icon:ECRAS[s][1], construcao:emConstrucao(s, real) }));
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);

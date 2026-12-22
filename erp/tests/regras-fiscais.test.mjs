@@ -8,8 +8,8 @@ import { OBRIGACOES, versaoRegra } from '../worker/obrigacoes.mjs';
 await import('../backoffice/perfis.js');
 const UI = globalThis.RDUI;
 
-test('regras fiscais: fora do menu de gestão dos dois perfis e só valida quem tem a permissão do cargo', () => {
-  for (const papel of ['AD', 'AF']) assert.ok(!UI.navegacao(papel, true).find((g) => g.items.some((i) => i.slug === 'regras-fiscais')), papel);
+test('regras fiscais: no menu de gestão dos dois perfis e só valida quem tem a permissão do cargo', () => {
+  for (const papel of ['AD', 'AF']) assert.ok(UI.navegacao(papel, true).find((g) => g.items.some((i) => i.slug === 'regras-fiscais')), papel);
   assert.equal(UI.validaRegras(new Set(['obrigacoes.regras'])), true);
   for (const p of [new Set(['obrigacoes.editar']), null, undefined]) assert.equal(UI.validaRegras(p), false);
 });

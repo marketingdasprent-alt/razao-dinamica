@@ -178,8 +178,8 @@ test('menu do front-end segue as permissões do cargo (o servidor continua a dec
   assert.ok(adm.includes('s07-cofre-acessos') && !adm.includes('s23-permissoes') && !adm.includes('s25-auditoria'));
   const semCofre = slugs('AF', ['tarefas.criar']);
   assert.ok(!semCofre.includes('s07-cofre-acessos'));
-  assert.ok(!slugs('AF', ['auditoria.consultar']).includes('s25-auditoria'));
+  assert.ok(slugs('AF', ['auditoria.consultar']).includes('s25-auditoria'));
   const admin = slugs('AD', TODAS);
-  assert.ok(admin.includes('s23-permissoes') && !admin.includes('s25-auditoria'));
+  assert.ok(admin.includes('s23-permissoes') && admin.includes('s25-auditoria'));
   assert.equal(UI.permitido('s23-permissoes', 'AF', 'AF', new Set(INICIAIS.administrativo.permissoes)), false);
 });

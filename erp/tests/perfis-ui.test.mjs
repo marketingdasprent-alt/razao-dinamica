@@ -13,7 +13,7 @@ test('entrada nos clientes e módulos visíveis sem ativar funções', () => {
     assert.equal(UI.inicio(papel), 's04-clientes');
     const itens = UI.navegacao(papel,true).flatMap(g => g.items);
     // A prévia só mostra módulos que o cargo poderia abrir: nunca revela nem concede o que o perfil não tem.
-    const esperados = Object.keys(UI.ECRAS).filter(s => UI.ECRAS[s][2].includes(papel) && !UI.emConstrucao(s,true));
+    const esperados = Object.keys(UI.ECRAS).filter(s => UI.ECRAS[s][2].includes(papel));
     assert.deepEqual(itens.map(i => i.slug).sort(), esperados.sort());
     const vivos = ['s04-clientes','s07-cofre-acessos','s11-tarefas-lista','s17-documentos','s21-leads','s23-permissoes'].filter(s => UI.ECRAS[s][2].includes(papel));
     assert.deepEqual(itens.filter(i => !i.construcao).map(i => i.slug).sort(), vivos.sort());
@@ -76,15 +76,15 @@ test('MVP: módulos pendentes têm apenas uma prévia e ecrãs internos ficam oc
   for (const papel of ['AD', 'AF']) {
     const s = slugs(papel, true);
     for (const x of fora) {
-      assert.equal(s.includes(x), false, papel + ' ' + x);
+      assert.equal(s.includes(x), Object.hasOwn(UI.ECRAS,x) && UI.ECRAS[x][2].includes(papel), papel + ' ' + x);
       assert.equal(UI.ocultoMvp(x, true), true, x);
       assert.equal(UI.disponivel(x, true), false, x);
       assert.equal(UI.ocultoMvp(x, false), false, 'protótipo mantém ' + x);
     }
   }
-  // Só permissões está na entrega parcial entre estes módulos.
-  for (const x of ['s19-registo-horas', 's27-configuracoes']) for (const papel of ['AD', 'AF']) assert.ok(!slugs(papel, true).includes(x), papel + ' ' + x);
-  assert.ok(slugs('AD',true).includes('s23-permissoes') && !slugs('AD',true).includes('s25-auditoria'));
+  // Ficam: registo de horas, configurações e, para o Administrador, permissões e auditoria.
+  for (const x of ['s19-registo-horas', 's27-configuracoes']) for (const papel of ['AD', 'AF']) assert.ok(slugs(papel, true).includes(x), papel + ' ' + x);
+  for (const x of ['s23-permissoes', 's25-auditoria']) assert.ok(slugs('AD', true).includes(x), x);
   for (const x of ['s19-registo-horas', 's25-auditoria', 's27-configuracoes', 's09-detalhe-obrigacao','s29-portal-documentos']) assert.equal(UI.emConstrucao(x, true), true, x);
   assert.equal(UI.emConstrucao('s13-detalhe-tarefa',true),false);
   // Leads entrou no âmbito parcial: abre em modo real e continua no protótipo.

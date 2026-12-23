@@ -3911,7 +3911,9 @@
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
-    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Avaliação com dados fictícios.</strong> <span class="long">Não introduza dados ou credenciais reais.</span>';
+    // Dados reais em uso: a faixa de avaliação sai e a altura que ela ocupava volta a zero.
+    if (banner) banner.remove();
+    document.documentElement.style.setProperty('--banner-h', '0px');
   }
   /* >>> ESTADOS DE ARRANQUE (D, B42) >>> */
   const dCarregar = () => { $('#app').innerHTML = `<main id="conteudo" class="content d-arranque">${stateBox('loading')}</main>`; };

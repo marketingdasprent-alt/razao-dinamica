@@ -49,6 +49,7 @@ test('opção A: tipo e motivo aparecem no Mapa, na Ficha e em O meu trabalho; P
   // Mapa: a dica da célula junta os sinais dos cantos (item 3) e o tipo e motivo do impedimento.
   assert.match(app, /const dica = \[sinais, impTxt\(cell\)\]\.filter\(Boolean\)\.join\('\. '\)/);
   assert.match(app, /title="\$\{esc\(dica\)\}"/);
-  assert.equal((app.match(/\$\{impNota\(rows\.cells\[o\.id\]\)\}/g) || []).length, 2, 'Resumo e Obrigações da Ficha');
+  assert.equal((app.match(/\$\{impNota\(rows\.cells\[o\.id\]\)\}/g) || []).length, 1, 'Obrigações da Ficha');
+  assert.match(app, /\$\{resumoSub\(rows\.cells\[o\.id\]\)\}/, 'Resumo da Ficha (sublinha)');
   assert.match(app, /\(IMP_TIPOS\[i\.tipo\] \|\| 'Outro'\) \+ ': ' \+ i\.motivo \+ \(i\.resolve/);
 });

@@ -1,0 +1,9 @@
+> npm run typecheck && npm test && npm run build (v10-dev-excelencia-001-ronda2)
+> typecheck: sem erros
+ℹ tests 342
+ℹ pass 342
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 143879.3909
+[32m✓ built in 2.54s[39m

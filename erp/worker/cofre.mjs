@@ -96,10 +96,23 @@ export async function revelar(db, env, sessao, p) {
 }
 
 // Utilizadores (nunca senhas nem códigos) dos acessos visíveis, para a lista do cofre. Um registo por consulta.
-export async function utilizadores(db, env, sessao) {
+// Estado da confirmação de palavra-passe (sem segredos): deixa o ecrã decidir se pede a confirmação em vez de provocar um 403.
+export function confirmacao(sessao) {
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
+  const ate = Number(sessao?.sessao_reaut) || 0;
+  return { exigida: sessao?.exigir_palavra_cofre !== 0, confirmada: sessao?.exigir_palavra_cofre === 0 || ate > Date.now() };
+}
+
+// INT-05: com `ids` só decifra os acessos pedidos (os que o ecrã mostra), em vez de todos os que o utilizador pode ler.
+// ids === null: sem parâmetro (compatibilidade). Lista explícita, mesmo vazia ou inválida: nunca amplia, devolve só o que for válido.
+export async function utilizadores(db, env, sessao, ids = null) {
   exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
   exigirPalavraCofre(sessao);
-  const { results } = await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
+  const explicito = Array.isArray(ids);
+  const lista = !explicito ? [] : [...new Set(ids)].filter((i) => /^[A-Za-z0-9_-]{1,80}$/.test(i)).slice(0, 300);
+  const { results } = explicito && !lista.length ? { results: [] } : lista.length
+    ? await db.prepare(`SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente WHERE s.acesso IN (${lista.map(() => '?').join(',')})`).bind(...lista).all()
+    : await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
   const saida = {};
   for (const r of results) {
     if (!podeLer(sessao, { id: r.cid, cc: r.cc, tc: r.tc })) continue;

@@ -14,7 +14,7 @@ const FUSO = 'Europe/Lisbon';
 const diaValido = (s) => DIA.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 // Dia civil no fuso do gabinete (a sessão das 23:30 UTC de inverno é desse dia, a de verão já é do seguinte).
 const diaEm = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
-const paraFront = (h) => ({ id: h.id, user: h.utilizador, client: h.cliente, task: h.tarefa ?? null, activity: h.atividade, date: h.dia, h: h.segundos / 3600, seconds: h.segundos, billable: !!h.faturavel, note: h.nota, origin: h.origem, versao: h.ver ?? 1 });
+const paraFront = (h) => ({ id: h.id, user: h.utilizador, client: h.cliente, task: h.tarefa ?? null, activity: h.atividade, date: h.dia, h: h.segundos / 3600, seconds: h.segundos, billable: !!h.faturavel, note: h.nota, origin: h.origem, versao: h.ver ?? 1, registadoEm: h.criado_em ?? null });
 
 // Clientes cujas horas o cargo vê além das suas: nenhum sem horas.consultar_equipa; senão o âmbito do cargo. null = todos.
 async function carteiraDe(db, sessao) {

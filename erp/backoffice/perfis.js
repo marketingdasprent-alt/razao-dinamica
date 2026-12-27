@@ -27,7 +27,7 @@
     's16-honorarios': ['Honorários e cobranças', 'i-euro', FINANCAS],
     's20-rentabilidade': ['Rentabilidade', 'i-chart', FINANCAS],
     's22-equipa': ['Equipa', 'i-users', GESTAO],
-    's23-permissoes': ['Permissões', 'i-shield', ADMIN],
+    's23-permissoes': ['Utilizadores e permissões', 'i-shield', ADMIN],
     's24-relatorios': ['Relatórios', 'i-report', ALL],
     's25-auditoria': ['Auditoria', 'i-audit', ADMIN],
     's26-integracoes': ['Integrações', 'i-plug', GESTAO],
@@ -38,7 +38,7 @@
   const SEM_DADOS_REAIS = ['s15-contratos', 's16-honorarios', 's22-equipa', 's24-relatorios', 's26-integracoes'];
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
-  const OCULTOS_MVP = ['s21-leads', 's15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
+  const OCULTOS_MVP = ['s15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
     'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
 
   const GRUPOS = {
@@ -86,6 +86,8 @@
     if (perm) return noMenu(p, papel) && (REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel));
     return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
   };
+  // UX-006: ecrã que não consta do menu de nenhum cargo (ex.: Fecho mensal) não faz parte desta versão; não é falta de permissão.
+  const foraDoMenu = (slug) => { const p = ecraPai(slug); return !!p && !Object.values(GRUPOS).some((gs) => gs.some((g) => g.items.includes(p))); };
   const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);
   const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
   const visivelNoMenu = (slug, papel, real, perfil, perm) => permitido(slug, papel, perfil, perm) && disponivel(slug, real);
@@ -229,7 +231,7 @@
     return { para, campos };
   }
 
-  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
+  const api = { passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, foraDoMenu, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

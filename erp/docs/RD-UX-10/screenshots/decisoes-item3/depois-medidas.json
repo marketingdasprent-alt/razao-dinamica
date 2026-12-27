@@ -1,0 +1,327 @@
+{
+  "res": [
+    {
+      "conta": "admin",
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__admin__1440.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=0 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=0 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        179,
+        179,
+        179,
+        179,
+        179,
+        179
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 236,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440",
+      "tela": "s08-mapa-mensal",
+      "captura": "depois__mapa__admin__1440.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {
+        "mk mk-pv": 5,
+        "mk mk-at": 6,
+        "mk mk-imp": 2
+      },
+      "legenda": [
+        "Em atraso: canto vermelho em cima à direita",
+        "Com impedimento: canto âmbar em baixo à esquerda",
+        "Prazo por validar: canto âmbar em cima à esquerda"
+      ],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__admin__1280.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=0 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=0 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        158,
+        158,
+        158,
+        158,
+        158,
+        158
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 326,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1280",
+      "tela": "s08-mapa-mensal",
+      "captura": "depois__mapa__admin__1280.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {
+        "mk mk-pv": 5,
+        "mk mk-at": 6,
+        "mk mk-imp": 2
+      },
+      "legenda": [
+        "Em atraso: canto vermelho em cima à direita",
+        "Com impedimento: canto âmbar em baixo à esquerda",
+        "Prazo por validar: canto âmbar em cima à esquerda"
+      ],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__admin__390.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=0 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=0 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 3,
+      "larguraKpi": [
+        173,
+        173,
+        173,
+        173,
+        173,
+        173
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 1325,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "390",
+      "tela": "s08-mapa-mensal",
+      "captura": "depois__mapa__admin__390.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {
+        "mk mk-pv": 5,
+        "mk mk-at": 6,
+        "mk mk-imp": 2
+      },
+      "legenda": [
+        "Em atraso: canto vermelho em cima à direita",
+        "Com impedimento: canto âmbar em baixo à esquerda",
+        "Prazo por validar: canto âmbar em cima à esquerda"
+      ],
+      "rolagem": 168,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440-escuro",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__admin__1440-escuro.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=0 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=0 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        179,
+        179,
+        179,
+        179,
+        179,
+        179
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 244,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440-escuro",
+      "tela": "s08-mapa-mensal",
+      "captura": "depois__mapa__admin__1440-escuro.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {
+        "mk mk-pv": 5,
+        "mk mk-at": 6,
+        "mk mk-imp": 2
+      },
+      "legenda": [
+        "Em atraso: canto vermelho em cima à direita",
+        "Com impedimento: canto âmbar em baixo à esquerda",
+        "Prazo por validar: canto âmbar em cima à esquerda"
+      ],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__af__1440.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=2 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=1 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        179,
+        179,
+        179,
+        179,
+        179,
+        179
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 236,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__af__1280.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=2 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=1 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        158,
+        158,
+        158,
+        158,
+        158,
+        158
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 326,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__af__390.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=2 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=1 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 3,
+      "larguraKpi": [
+        173,
+        173,
+        173,
+        173,
+        173,
+        173
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 1413,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1440-escuro",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__af__1440-escuro.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "Com impedimento=2 #/meu-trabalho?f=impedimento&a=eu",
+        "Tarefas de hoje=1 #/meu-trabalho?f=tarefas-hoje&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        179,
+        179,
+        179,
+        179,
+        179,
+        179
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 244,
+      "horizontal": 0
+    }
+  ],
+  "erros": [
+    "admin/1440: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/1440: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "admin/1280: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/390: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/1440-escuro: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1440: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1280: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/390: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1440-escuro: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

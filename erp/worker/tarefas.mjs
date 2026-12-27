@@ -10,7 +10,7 @@ const CONFLITO = 'A tarefa foi alterada. Atualize a página e tente novamente.';
 
 // Forma esperada pelo front-end. "obr" decompõe a obrigação ligada (ano, mês 0-11, cliente, regra) para abrir o detalhe.
 const paraFront = (r, segundos = 0) => ({ id: r.id, client: r.cliente, title: r.titulo, owner: r.responsavel, due: r.prazo, priority: r.prioridade, col: r.estado, author: r.autor, versao: r.ver,
-  obrigacao: r.obrigacao || null, obr: r.obrigacao && r.def ? { y: r.ano, m: r.mes, c: r.cliente, o: r.def } : null, seconds: segundos, persisted: true });
+  criadaEm: r.criado_em, atualizadaEm: r.atualizado_em, obrigacao: r.obrigacao || null, obr: r.obrigacao && r.def ? { y: r.ano, m: r.mes, c: r.cliente, o: r.def } : null, seconds: segundos, persisted: true });
 
 async function clientesVisiveis(db, sessao) {
   const { results } = await db.prepare('SELECT id,cc,tc FROM clientes').all();
@@ -92,7 +92,7 @@ export async function operar(db, sessao, p) {
         .bind(p.id, p.client, obrigacao, titulo, p.owner, p.due, p.priority, 'A fazer', sessao.id, agora, agora),
       evento(db, sessao, p.id, 1, 1, 'criada', {}, depois, agora),
     ]);
-    await auditar(db, sessao.id, 'tarefa.criada', 'tarefa', p.id, obrigacao ? { obrigacao } : null);
+    await auditar(db, sessao.id, 'tarefa.criada', 'tarefa', p.id, { cliente: p.client, titulo, ...(obrigacao ? { obrigacao } : {}) });
     return paraFront(await ler(db, p.id));
   }
   if (!atual || !vis.has(atual.cliente)) throw new Falha(404, 'Tarefa indisponível.');
@@ -119,7 +119,7 @@ export async function operar(db, sessao, p) {
       db.prepare('UPDATE tarefas SET titulo=?, prazo=?, responsavel=?, prioridade=?, obrigacao=?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?')
         .bind(titulo, prazo, responsavel, prioridade, obrigacao, agora, atual.id, atual.ver),
     ]);
-    await auditar(db, sessao.id, 'tarefa.editada', 'tarefa', atual.id, { campos: Object.keys(depois) });
+    await auditar(db, sessao.id, 'tarefa.editada', 'tarefa', atual.id, { cliente: atual.cliente, campos: Object.keys(depois) });
     return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
   }
 
@@ -133,7 +133,7 @@ export async function operar(db, sessao, p) {
     db.prepare('UPDATE tarefas SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(estado, agora, atual.id, atual.ver),
   ]);
   const acao = estado === 'Concluída' ? 'tarefa.concluida' : atual.estado === 'Concluída' ? 'tarefa.reaberta' : 'tarefa.estado';
-  await auditar(db, sessao.id, acao, 'tarefa', atual.id, { de: atual.estado, para: estado });
+  await auditar(db, sessao.id, acao, 'tarefa', atual.id, { cliente: atual.cliente, de: atual.estado, para: estado });
   return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
 }
 

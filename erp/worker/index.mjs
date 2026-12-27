@@ -20,7 +20,7 @@ import { tem, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 // D03: módulos fora do âmbito do MVP. A API responde 404 e o arranque omite-os; retirar daqui reverte.
 // POST /api/publico/lead (formulário do site) mantém-se ativo.
-export const MODULOS_OCULTOS = new Set(['leads']);
+export const MODULOS_OCULTOS = new Set([]);
 
 const CABECALHOS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin',
@@ -87,7 +87,7 @@ export async function tratar(req, env) {
     const acc = new Map(); for (const u of results) acc.set(u.id, { id: u.id, ...(await carregarAcesso(db, u)) });
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
     return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
-      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { leads: await leads.listar(db, sessao) }) });
+      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { crm: {criar: ['SG','AD','AF','CC'].includes(sessao.perfil) && await leads.autorizado(db,sessao)}, leads: await leads.listar(db, sessao) }) });
   }
   if (rota === 'POST /api/clientes') { const b = await corpo(req); return json(200, { cliente: await gravar(db, sessao, b?.cliente, b?.mudanca, b?.marca) }); }
   if (rota === 'POST /api/clientes/previa') { const b = await corpo(req); return json(200, await previa(db, sessao, b?.cliente, b?.mudanca)); }
@@ -119,10 +119,11 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/acessos') return json(200, { acesso: await acessos.gravar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));
-  if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+  if (rota === 'GET /api/cofre/confirmacao') return json(200, cofre.confirmacao(sessao), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao, url.searchParams.has('ids') ? (url.searchParams.get('ids') || '').split(',').map((x) => x.trim()).filter(Boolean) : null), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
   if (rota === 'POST /api/cofre/procurar') return json(200, await cofre.procurar(db, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
-  if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '' })); }
+  if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '', cliente: q.get('cliente') || '' })); }
   if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });
   if (rota === 'POST /api/documentos/carregar') {
     if (Number(req.headers.get('content-length') || 0) > documentos.MAXIMO) throw new Falha(413, 'Ficheiro acima de 15 MB.');
@@ -131,7 +132,7 @@ export async function tratar(req, env) {
     if (idPedido) return json(200, await pedidos.carregarComPedido(db, env, sessao, idPedido, req.headers.get('x-nome'), await req.arrayBuffer()));
     return json(200, { documento: await documentos.carregar(db, env, sessao, req.headers.get('x-nome'), await req.arrayBuffer()) });
   }
-  if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'));
+  if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'), url.searchParams.get('inline') === '1');
   /* B: pedidos de documentos e comunicação */
   if (rota === 'POST /api/pedidos') return json(200, { pedido: await pedidos.operar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/contactos') return json(200, { contacto: await contactos.operar(db, sessao, await corpo(req)) });
@@ -166,5 +167,6 @@ export default {
   // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
   async scheduled(_evento, env) {
     try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); throw e; }
+    try { await auditoria.purgar(env.DB, env); } catch (e) { registarErro(e); }
   },
 };

@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ambiente,pedido,falha} from './_helpers.mjs';
+import {tratar} from '../worker/index.mjs';
+test('notas e conversas persistem por empresa sem expor notas privadas ou outra carteira',async()=>{
+ const {env,ck,ids,mk}=await ambiente();
+ const c=await mk(), d=await mk({nif:'503504564',cc:ids.cc2,tc:ids.tc2});
+ assert.ok(c?.id); assert.ok(d?.id);
+ const call=(k,b)=>tratar(pedido('POST','/api/contactos',b,ck[k]),env);
+ const b={acao:'criar',cliente:c.id,tipo:'nota',canal:'outro',assunto:'Nota A',nota:'Texto A'};
+ const x=(await (await call('tc1',b)).json()).contacto;
+ assert.equal(x.categoria,'nota');assert.equal(x.cliente,c.id);assert.equal(x.autor,ids.tc1);assert.ok(x.em);
+ assert.equal((await (await call('tc1',{...b,tipo:'conversa',canal:'telefone'})).json()).contacto.categoria,'conversa');
+ assert.equal(await falha(call('tc2',b)),404);
+ assert.equal(await falha(call('au',b)),403);
+ assert.equal(await falha(call('tc1',{...b,cliente:''})),404);
+ await tratar(pedido('POST','/api/notas',{texto:'Privada antiga',ver:0},ck.tc1),env);
+ const boot=async k=>(await (await tratar(pedido('GET','/api/arranque',null,ck[k]),env)).json());
+ assert.equal((await boot('tc1')).contactos.filter(k=>k.cliente===c.id).length,2);
+ assert.equal((await boot('tc2')).contactos.filter(k=>k.cliente===c.id).length,0);
+ assert.equal((await env.DB.prepare('SELECT texto FROM notas_rapidas WHERE utilizador=?').bind(ids.tc1).first()).texto,'Privada antiga');
+ assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM contactos').first()).n,2);
+});

@@ -1,0 +1,165 @@
+{
+  "res": [
+    {
+      "perfil": "1024",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__1024.png",
+      "rolagem": 1205,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "CRONO",
+      "captura": "depois__crono__1024.png",
+      "rolagem": 1552,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "1024",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__1024.png",
+      "rolagem": 26,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__1024.png",
+      "rolagem": 951,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__1024.png",
+      "rolagem": 682,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__1024.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "EDITAR",
+      "captura": "depois__editar__1024.png",
+      "rolagem": 1100,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1024",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__1024.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__390.png",
+      "rolagem": 1325,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "CRONO",
+      "captura": "depois__crono__390.png",
+      "rolagem": 1672,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "390",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__390.png",
+      "rolagem": 172,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__390.png",
+      "rolagem": 1382,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__390.png",
+      "rolagem": 708,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__390.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "EDITAR",
+      "captura": "depois__editar__390.png",
+      "rolagem": 2209,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "390",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__390.png",
+      "rolagem": 534,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    }
+  ],
+  "erros": []
+}

@@ -1,0 +1,33 @@
+{
+  "gerado": "2026-12-20T19:26:46.679Z",
+  "linhas": 41789,
+  "ambiente": "node v26.13.1, SQLite em memória, mesmo processo, 3 aquecimentos + 40 amostras",
+  "v8 (até 0026)": {
+    "listagem500": {
+      "p50": 62.924,
+      "p95": 78.58
+    },
+    "porAcao": {
+      "p50": 8.864,
+      "p95": 15.852
+    },
+    "contadorRevelacoes": {
+      "p50": 3.277,
+      "p95": 5.651
+    }
+  },
+  "v9 (até 0027)": {
+    "listagem500": {
+      "p50": 0.748,
+      "p95": 1.418
+    },
+    "porAcao": {
+      "p50": 6.355,
+      "p95": 8.286
+    },
+    "contadorRevelacoes": {
+      "p50": 0.013,
+      "p95": 0.026
+    }
+  }
+}

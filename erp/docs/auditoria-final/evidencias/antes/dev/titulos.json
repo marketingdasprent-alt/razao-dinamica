@@ -1,0 +1,2 @@
+{"origem":"Medição no browser (ensaio local 8845, perfil Administrador, dados sintéticos), saltos de nível entre títulos consecutivos dentro de #conteudo. «Antes» = níveis naturais (h1→h3); «depois» = aria-level exposto com niveisTitulos().",
+"naturais_antes":{"s03-dashboard":0,"meu-trabalho":0,"s04-clientes":0,"s11-tarefas-lista":0,"s12-tarefas-kanban":1,"s18-pedidos-documentos":1,"s07-cofre-acessos":1,"s08-mapa-mensal":0,"s17-documentos":0,"s22-equipa":0}}

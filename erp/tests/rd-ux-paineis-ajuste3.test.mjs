@@ -38,7 +38,7 @@ test('Cargos: novo, guardar, cancelar e eliminar voltam à lista com o foco no s
 });
 
 test('Cargos: o caminho mostra Permissões > Cargo', () => {
-  assert.match(app, /slug === 's23-permissoes' && q\.cargo\) return base\.concat\(\[\['Permissões', '#\/s23-permissoes'\]/);
+  assert.match(app, /slug === 's23-permissoes' && q\.cargo\) return base\.concat\(\[\['Utilizadores e permissões', '#\/s23-permissoes'\]/);
 });
 
 test('Página do cargo cabe no ecrã: só a matriz rola, com cabeçalho fixo', () => {

@@ -1,13 +1,16 @@
 // Portal do cliente: contas, sessão própria (cookie rd_portal) e rotas /api/portal/*.
 // Isolamento: todas as consultas usam o cliente da sessão do portal; nunca um id de cliente vindo do pedido.
 import { Falha, json, corpo, aleatorio, derivar, igual, sha256, ITERACOES } from './util.mjs';
-import { auditar, validarPalavra } from './auth.mjs';
+import { auditar, validarPalavra, MAX_FALHAS_IP } from './auth.mjs';
 import { MAXIMO } from './documentos.mjs';
 import { receberDocumento } from './pedidos.mjs';
 import { OBRIGACOES, regrasValidadas } from './obrigacoes.mjs';
 import { exigir, podeLer } from './permissoes.mjs';
 
 const SESSAO_MS = 8 * 3600 * 1000;
+const INATIVIDADE_MS = 60 * 60 * 1000; // INT-04: sessão esquecida num telemóvel/PC partilhado termina sozinha
+const TOQUE_MS = 60 * 1000; // ultimo_uso grava no máximo uma vez por minuto
+const JANELA_IP_MS = 15 * 60 * 1000;
 const MAX_FALHAS = 5;
 const BLOQUEIO_MS = 15 * 60 * 1000;
 const COOKIE = 'rd_portal';
@@ -18,26 +21,40 @@ const publico = (u, c) => ({ nome: u.nome, email: u.email, deveMudarPw: !!u.deve
 export async function sessaoPortal(db, req) {
   const token = new RegExp(`(?:^|; *)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.get('cookie') || '')?.[1];
   if (!token) return null;
-  const linha = await db.prepare(`SELECT u.* FROM portal_sessoes s JOIN portal_utilizadores u ON u.id = s.utilizador
-    WHERE s.token_hash = ? AND s.expira_em > ? AND u.ativo = 1`).bind(await sha256(token), Date.now()).first();
-  return linha ? { ...linha, token } : null;
+  const agora = Date.now(); const th = await sha256(token);
+  const linha = await db.prepare(`SELECT u.*, COALESCE(s.ultimo_uso, s.criado_em) AS sessao_uso FROM portal_sessoes s JOIN portal_utilizadores u ON u.id = s.utilizador
+    WHERE s.token_hash = ? AND s.expira_em > ? AND COALESCE(s.ultimo_uso, s.criado_em) > ? AND u.ativo = 1`).bind(th, agora, agora - INATIVIDADE_MS).first();
+  if (!linha) return null;
+  if (agora - linha.sessao_uso >= TOQUE_MS) await db.prepare('UPDATE portal_sessoes SET ultimo_uso = ? WHERE token_hash = ?').bind(agora, th).run();
+  const { sessao_uso, ...u } = linha;
+  return { ...u, token };
 }
 
-async function entrar(db, pepper, { email, palavra }, https) {
+async function entrar(db, pepper, { email, palavra }, https, ip = '') {
   const u = await db.prepare('SELECT * FROM portal_utilizadores WHERE email = ?').bind(String(email || '').trim().toLowerCase()).first();
   const agora = Date.now();
+  // INT-04: limite por IP (mesma tabela e janela da equipa, chave própria do portal): trava tentativas por várias contas a partir da mesma ligação.
+  const ipHash = ip ? await sha256(pepper + ':portal-ip:' + ip) : null;
+  if (ipHash) {
+    const { n } = await db.prepare('SELECT COUNT(*) AS n FROM login_falhas_ip WHERE ip_hash = ? AND em > ?').bind(ipHash, agora - JANELA_IP_MS).first();
+    if (n >= MAX_FALHAS_IP) throw new Falha(429, 'Demasiadas tentativas falhadas a partir desta ligação. Tente mais tarde.');
+  }
   // Derivação sempre feita: o tempo de resposta não revela se o e-mail existe.
   const hash = await derivar(String(palavra || ''), u?.sal || '00'.repeat(16), pepper, u?.iteracoes || ITERACOES);
   if (u?.bloqueado_ate && u.bloqueado_ate > agora) throw new Falha(429, 'Conta temporariamente bloqueada. Tente mais tarde.');
   if (!u || !u.ativo || !igual(hash, u.hash)) {
+    if (ipHash) {
+      await db.prepare('DELETE FROM login_falhas_ip WHERE em <= ?').bind(agora - JANELA_IP_MS).run();
+      await db.prepare('INSERT INTO login_falhas_ip (ip_hash, em) VALUES (?,?)').bind(ipHash, agora).run();
+    }
     if (u) await falhaPortal(db, u, agora, 'portal.login.falhou');
     throw new Falha(401, 'E-mail ou palavra-passe incorretos.');
   }
   const token = aleatorio(32);
   await db.prepare('UPDATE portal_utilizadores SET tentativas = 0, bloqueado_ate = NULL, ultimo_acesso = ? WHERE id = ?').bind(agora, u.id).run();
-  await db.prepare('DELETE FROM portal_sessoes WHERE expira_em < ?').bind(agora).run();
-  await db.prepare('INSERT INTO portal_sessoes (token_hash,utilizador,criado_em,expira_em) VALUES (?,?,?,?)')
-    .bind(await sha256(token), u.id, agora, agora + SESSAO_MS).run();
+  await db.prepare('DELETE FROM portal_sessoes WHERE expira_em < ? OR COALESCE(ultimo_uso, criado_em) < ?').bind(agora, agora - INATIVIDADE_MS).run();
+  await db.prepare('INSERT INTO portal_sessoes (token_hash,utilizador,criado_em,expira_em,ultimo_uso) VALUES (?,?,?,?,?)')
+    .bind(await sha256(token), u.id, agora, agora + SESSAO_MS, agora).run();
   await auditar(db, u.id, 'portal.login.ok', 'cliente', u.cliente);
   return { utilizador: publico(u, await cliente(db, u.cliente)), cookie: cookie(token, https, SESSAO_MS / 1000) };
 }
@@ -100,13 +117,15 @@ async function resumo(db, s) {
   const pedidos = ped.map(({ sem_anexo, obrigacao, ...p }) => ({ ...p, semAnexo: sem_anexo === 1, documentos: docs.filter((d) => d.pedido === p.id).map((d) => ({ nome: d.nome, em: d.em, origem: d.origem })) }));
   // Prazos que o gabinete ainda não validou não se mostram ao cliente (B05).
   const obrigacoes = [], hoje = hojeLisboa(), validadas = await regrasValidadas(db);
+  let aValidar = false; // só um sim/não: há prazos deste período que o gabinete ainda não validou (sem dizer quais)
   for (const { y, m } of periodosPortal()) {
     const { results } = await db.prepare(`SELECT id, def, ano, mes, prazo, estado,
         estado NOT IN ('su','ok') AND EXISTS (SELECT 1 FROM impedimentos i WHERE i.obrigacao = obrigacoes.id AND i.tipo = 'documentos' AND i.fechado_em IS NULL) AS documentos FROM obrigacoes
       WHERE cliente = ? AND ano = ? AND mes = ? AND estado <> 'na' AND def <> 'fecho' ORDER BY prazo, def`).bind(s.cliente, y, m).all();
+    for (const o of results) if (RESUMO[o.estado] && !validadas.has(o.def)) aValidar = true;
     for (const o of results) if (RESUMO[o.estado] && validadas.has(o.def)) obrigacoes.push({ nome: NOMES[o.def] || o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, ...estadoCliente(o, ped, hoje) });
   }
-  return { cliente: { nome: c?.nome || '' }, pedidos, obrigacoes };
+  return { cliente: { nome: c?.nome || '' }, pedidos, obrigacoes, ...(!obrigacoes.length && aValidar ? { prazosEmValidacao: true } : {}) };
 }
 
 // Mesmos formatos e limite dos documentos da equipa (worker/documentos.mjs).
@@ -129,7 +148,7 @@ async function rotaEntregar(db, env, s, req) {
 export async function tratar(req, env, url) {
   const db = env.DB; const https = url.protocol === 'https:'; const rota = req.method + ' ' + url.pathname;
   if (rota === 'POST /api/portal/entrar') {
-    const r = await entrar(db, env.PEPPER, await corpo(req), https);
+    const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('cf-connecting-ip') || '');
     return json(200, { utilizador: r.utilizador }, { 'Set-Cookie': r.cookie });
   }
   const s = await sessaoPortal(db, req);

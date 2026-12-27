@@ -1,0 +1,66 @@
+{
+  "ambiente": {
+    "node": "v26.13.1",
+    "motor": "node:sqlite em memória",
+    "linhas": 41789,
+    "repeticoes": 200
+  },
+  "resultados": [
+    {
+      "fase": "antes (sem 0027)",
+      "consulta": "ultimas 500 (ecrã Auditoria)",
+      "p50_ms": 0.277,
+      "p95_ms": 0.51,
+      "plano": "SCAN auditoria"
+    },
+    {
+      "fase": "antes (sem 0027)",
+      "consulta": "ordenar por em DESC LIMIT 500",
+      "p50_ms": 39.102,
+      "p95_ms": 48.497,
+      "plano": "SCAN auditoria | USE TEMP B-TREE FOR ORDER BY"
+    },
+    {
+      "fase": "antes (sem 0027)",
+      "consulta": "anomalia por utilizador (cofre)",
+      "p50_ms": 2.763,
+      "p95_ms": 3.612,
+      "plano": "SCAN auditoria"
+    },
+    {
+      "fase": "antes (sem 0027)",
+      "consulta": "revelações 10 min por utilizador",
+      "p50_ms": 2.862,
+      "p95_ms": 4.631,
+      "plano": "SCAN auditoria"
+    },
+    {
+      "fase": "depois (com 0027)",
+      "consulta": "ultimas 500 (ecrã Auditoria)",
+      "p50_ms": 0.249,
+      "p95_ms": 0.594,
+      "plano": "SCAN auditoria"
+    },
+    {
+      "fase": "depois (com 0027)",
+      "consulta": "ordenar por em DESC LIMIT 500",
+      "p50_ms": 0.644,
+      "p95_ms": 1.047,
+      "plano": "SCAN auditoria USING INDEX auditoria_em"
+    },
+    {
+      "fase": "depois (com 0027)",
+      "consulta": "anomalia por utilizador (cofre)",
+      "p50_ms": 0.001,
+      "p95_ms": 0.001,
+      "plano": "SEARCH auditoria USING COVERING INDEX auditoria_util_acao_em (utilizador=? AND acao=? AND em>?)"
+    },
+    {
+      "fase": "depois (com 0027)",
+      "consulta": "revelações 10 min por utilizador",
+      "p50_ms": 0.002,
+      "p95_ms": 0.002,
+      "plano": "SEARCH auditoria USING COVERING INDEX auditoria_util_acao_em (utilizador=? AND acao=? AND em>?)"
+    }
+  ]
+}

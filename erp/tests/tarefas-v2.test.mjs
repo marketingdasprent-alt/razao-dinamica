@@ -97,9 +97,7 @@ test('B14: Fecho mensal fora do menu de todos os perfis, ecrã preservado', asyn
   await import('../backoffice/perfis.js');
   const UI = globalThis.RDUI;
   for (const papel of ['AF', 'AD']) for (const real of [true, false]) {
-    // Em modo real o Fecho mensal só aparece como prévia (nome, sem funções); no protótipo continua fora do menu.
-    const it = UI.navegacao(papel, real).flatMap((g) => g.items).find((i) => i.slug === 's14-fecho-mensal');
-    if (real) assert.ok(it && it.construcao === true && UI.disponivel('s14-fecho-mensal', true) === false, papel); else assert.ok(!it, papel);
+    assert.ok(!UI.navegacao(papel, real).flatMap((g) => g.items).some((i) => i.slug === 's14-fecho-mensal'), papel);
   }
   assert.ok(UI.ECRAS['s14-fecho-mensal'], 'o ecrã continua definido');
 });

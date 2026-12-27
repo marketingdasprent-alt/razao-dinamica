@@ -492,3 +492,6 @@ svg.i-xs { width: 12px; height: 12px; vertical-align: -2px; }
   .portal-top .theme-sw, .portal-top .btn { flex-shrink: 0; }
   .portal-nav span { white-space: nowrap; padding: 12px 10px; }
 }
+
+/* Celular: sem "|" solto no fim da linha quebrada do cabeçalho (Detalhe) */
+@media (max-width: 640px) { .page-head .meta > .muted { display: none; } .page-head .meta { gap: 4px 12px; } }

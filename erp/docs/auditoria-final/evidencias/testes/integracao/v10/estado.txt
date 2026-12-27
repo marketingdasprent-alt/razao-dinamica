@@ -1,0 +1,5 @@
+check exit 0
+seg exit 0
+mig exit 0
+flx exit 0
+fim

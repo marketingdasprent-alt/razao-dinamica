@@ -240,7 +240,7 @@ export async function alterar(db, sessao, pedidos) {
     if (/NOT NULL/i.test(String(e.message))) throw new Falha(409, 'A obrigação foi alterada. Reveja o estado e tente novamente.');
     throw e;
   }
-  await auditar(db, sessao.id, 'obrigacoes.alteradas', 'obrigacao', null, { total: saida.length });
+  await auditar(db, sessao.id, 'obrigacoes.alteradas', 'obrigacao', null, { total: saida.length, clientes: [...new Set(saida.map((x) => x.c))].slice(0, 50) });
   return saida;
 }
 

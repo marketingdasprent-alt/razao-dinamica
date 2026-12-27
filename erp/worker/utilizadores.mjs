@@ -139,8 +139,11 @@ export async function reativar(db, sessao, b) {
   exigirAdmin(sessao);
   const u = await alvo(db, b?.id);
   await db.prepare('UPDATE utilizadores SET ativo = 1, tentativas = 0, bloqueado_ate = NULL WHERE id = ?').bind(u.id).run();
-  await auditar(db, sessao.id, 'utilizador.reativado', 'utilizador', u.id);
-  return { ok: true };
+  // INT-11: reativar não devolve carteira antiga nem transfere trabalho; avisa quando a conta volta sem clientes.
+  const carteira = await db.prepare('SELECT COUNT(*) AS n FROM clientes WHERE cc = ? OR tc = ?').bind(u.id, u.id).first();
+  const semCarteira = !(carteira?.n > 0);
+  await auditar(db, sessao.id, 'utilizador.reativado', 'utilizador', u.id, { semCarteira });
+  return { ok: true, semCarteira };
 }
 
 // Palavra temporária devolvida uma única vez; obriga a mudar no próximo acesso e termina as sessões do utilizador.

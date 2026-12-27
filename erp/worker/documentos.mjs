@@ -112,14 +112,18 @@ export async function listar(db, sessao) {
   return results.filter((d) => ids.has(d.cliente)).map(paraFront);
 }
 
-export async function descarregar(db, env, sessao, id) {
+// Pré-visualização (F-K): só PDF e imagens simples, com isolamento (sandbox) e sem deixar o navegador adivinhar o tipo.
+const PREVISUALIZAVEIS = { 'application/pdf': /\.pdf$/i, 'image/png': /\.png$/i, 'image/jpeg': /\.jpe?g$/i };
+export async function descarregar(db, env, sessao, id, inline = false) {
   const d = await db.prepare('SELECT d.*, c.cc, c.tc FROM documentos d JOIN clientes c ON c.id = d.cliente WHERE d.id = ?').bind(String(id || '')).first();
   if (!d || !podeLer(sessao, d)) throw new Falha(404, 'Documento indisponível.');
   semArmazenamento(env);
   const obj = await armazenamento(env).get(d.chave);
   if (!obj) throw new Falha(404, 'Ficheiro indisponível.');
-  await auditar(db, sessao.id, 'documento.descarregado', 'documento', d.id);
-  // Sempre como anexo: o navegador não executa o conteúdo na origem da aplicação.
+  const previa = inline && PREVISUALIZAVEIS[d.mime]?.test(d.nome || '');
+  await auditar(db, sessao.id, previa ? 'documento.previsualizado' : 'documento.descarregado', 'documento', d.id);
+  if (previa) return new Response(obj.body, { headers: { 'Content-Type': d.mime, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(d.nome)}`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'" } });
+  // Fora da pré-visualização, sempre como anexo: o navegador não executa o conteúdo na origem da aplicação.
   return new Response(obj.body, { headers: { 'Content-Type': d.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(d.nome)}`, 'Cache-Control': 'no-store' } });
 }
 

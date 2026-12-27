@@ -8,22 +8,23 @@ await import('../backoffice/perfis.js');
 const UI = globalThis.RDUI;
 const slugs = (papel, real) => UI.navegacao(papel, real).flatMap((g) => g.items.map((i) => i.slug));
 
-test('entrada nos clientes e módulos visíveis sem ativar funções', () => {
+test('entrada por cargo e menu completo: módulos pendentes só como prévia, o resto aberto', () => {
   for (const papel of UI.ALL) {
-    assert.equal(UI.inicio(papel), 's04-clientes');
-    const itens = UI.navegacao(papel,true).flatMap(g => g.items);
+    assert.equal(UI.inicio(papel), papel === 'AD' ? 's03-dashboard' : 'meu-trabalho');
+    const itens = UI.navegacao(papel, true).flatMap(g => g.items);
     // A prévia só mostra módulos que o cargo poderia abrir: nunca revela nem concede o que o perfil não tem.
-    const esperados = Object.keys(UI.ECRAS).filter(s => UI.ECRAS[s][2].includes(papel));
+    // Painel só no menu do Administrador; Fecho mensal fora de todos os menus.
+    const esperados = Object.keys(UI.ECRAS).filter(s => UI.ECRAS[s][2].includes(papel) && s !== 's14-fecho-mensal' && (papel === 'AD' || s !== 's03-dashboard'));
     assert.deepEqual(itens.map(i => i.slug).sort(), esperados.sort());
-    const vivos = ['s04-clientes','s07-cofre-acessos','s11-tarefas-lista','s17-documentos','s21-leads','s23-permissoes'].filter(s => UI.ECRAS[s][2].includes(papel));
-    assert.deepEqual(itens.filter(i => !i.construcao).map(i => i.slug).sort(), vivos.sort());
-    for (const i of itens) assert.equal(UI.disponivel(i.slug,true), !i.construcao);
-    for (const g of UI.navegacao(papel,true)) assert.ok(g.flat || g.items.length > 1);
-    assert.ok(!slugs(papel,true).includes('motor'));
+    // Em construção: só os módulos ainda por concluir (OCULTOS_MVP); tudo o resto abre.
+    assert.deepEqual(itens.filter(i => i.construcao).map(i => i.slug).sort(), esperados.filter(s => UI.OCULTOS_MVP.includes(s)).sort());
+    for (const i of itens) assert.equal(UI.disponivel(i.slug, true), !i.construcao);
+    for (const g of UI.navegacao(papel, true)) assert.ok(g.flat || g.items.length > 1);
+    assert.ok(!slugs(papel, true).includes('motor'));
   }
-  assert.ok(!slugs('AF',false).includes('s03-dashboard'));
-  assert.ok(slugs('AD',false).includes('s03-dashboard'));
-  assert.ok(!UI.navegacao('AF',true,'AF',new Set()).some(g => g.items.some(i => i.slug === 's07-cofre-acessos')));
+  assert.ok(!slugs('AF', false).includes('s03-dashboard'));
+  assert.ok(slugs('AD', false).includes('s03-dashboard'));
+  assert.ok(!UI.navegacao('AF', true, 'AF', new Set()).some(g => g.items.some(i => i.slug === 's07-cofre-acessos')));
 });
 
 test('acesso direto: a mesma regra vale para ecrãs filhos', () => {
@@ -54,7 +55,7 @@ test('servidor: Administrativo não cria contas nem lê auditoria; configuraçõ
   const post = (c, b) => tratar(pedido('POST', c, b, ck.af), env);
   const get = (c) => tratar(pedido('GET', c, null, ck.af), env);
   assert.equal(await falha(post('/api/utilizadores', { email: 'x@t.pt', nome: 'X', perfil: 'AF', palavra: 'Palavra-Segura-123' })), 403);
-  assert.equal(await falha(get('/api/auditoria')), 404);
+  assert.equal(await falha(get('/api/auditoria')), 403);
   assert.equal(await falha(get('/api/cofre/registo')), 403);
   for (const c of ['/api/configuracoes', '/api/honorarios', '/api/rentabilidade', '/api/permissoes']) {
     assert.equal(await falha(get(c)), 404, 'GET ' + c);
@@ -85,7 +86,9 @@ test('MVP: módulos pendentes têm apenas uma prévia e ecrãs internos ficam oc
   // Ficam: registo de horas, configurações e, para o Administrador, permissões e auditoria.
   for (const x of ['s19-registo-horas', 's27-configuracoes']) for (const papel of ['AD', 'AF']) assert.ok(slugs(papel, true).includes(x), papel + ' ' + x);
   for (const x of ['s23-permissoes', 's25-auditoria']) assert.ok(slugs('AD', true).includes(x), x);
-  for (const x of ['s19-registo-horas', 's25-auditoria', 's27-configuracoes', 's09-detalhe-obrigacao','s29-portal-documentos']) assert.equal(UI.emConstrucao(x, true), true, x);
+  // Registo de horas, auditoria, configurações, obrigações e portal já são reais: não têm marca de construção.
+  for (const x of ['s19-registo-horas', 's25-auditoria', 's27-configuracoes', 's09-detalhe-obrigacao', 's29-portal-documentos']) assert.equal(UI.emConstrucao(x, true), false, x);
+  for (const x of ['s15-contratos', 's16-honorarios', 's24-relatorios']) assert.equal(UI.emConstrucao(x, true), true, x);
   assert.equal(UI.emConstrucao('s13-detalhe-tarefa',true),false);
   // Leads entrou no âmbito parcial: abre em modo real e continua no protótipo.
   assert.ok(slugs('AD', false).includes('s21-leads'));

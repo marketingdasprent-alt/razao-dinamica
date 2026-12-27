@@ -1,0 +1,340 @@
+{
+  "res": [
+    {
+      "perfil": "1680",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "CRONO",
+      "captura": "depois__crono__1680.png",
+      "rolagem": 155,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista od-prazos rola corta Próximos prazos 32"
+      ],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "1680",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "EDITAR",
+      "captura": "depois__editar__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "CRONO",
+      "captura": "depois__crono__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista od-prazos rola corta Próximos prazos 32"
+      ],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "1920",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "EDITAR",
+      "captura": "depois__editar__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "CRONO",
+      "captura": "depois__crono__1440.png",
+      "rolagem": 175,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista od-prazos rola corta Próximos prazos 32"
+      ],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "1440",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "EDITAR",
+      "captura": "depois__editar__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "depois__meu-trabalho__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola corta Tarefas 4"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "CRONO",
+      "captura": "depois__crono__1280.png",
+      "rolagem": 339,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola corta Tarefas 12"
+      ],
+      "vazios": [],
+      "cronoTit": 18
+    },
+    {
+      "perfil": "1280",
+      "tela": "MAPA1",
+      "captura": "depois__mapa1__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:resumo",
+      "captura": "depois__ficha-resumo__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "fc-tl rola Atividade recente 44"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:obrigacoes",
+      "captura": "depois__ficha-obrigacoes__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "fc-cal-l rola Próximos prazos 52",
+        "fc-tl rola Última atividade 44"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:historico",
+      "captura": "depois__ficha-historico__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "EDITAR",
+      "captura": "depois__editar__1280.png",
+      "rolagem": 329,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "s27-configuracoes",
+      "captura": "depois__configuracoes__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    }
+  ],
+  "erros": []
+}

@@ -1,0 +1,409 @@
+{
+  "res": [
+    {
+      "perfil": "1680",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 72",
+        "od-lista od-prazos rola corta Próximos prazos 64"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "CRONO",
+      "captura": "antes__crono__1680.png",
+      "rolagem": 155,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 183",
+        "od-lista od-prazos rola corta Próximos prazos 160",
+        "od-lista rola corta Tarefas 9"
+      ],
+      "vazios": [],
+      "cronoTit": 20
+    },
+    {
+      "perfil": "1680",
+      "tela": "MAPA1",
+      "captura": "antes__mapa1__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:resumo",
+      "captura": "antes__ficha-resumo__1680.png",
+      "rolagem": 176,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card  Tarefas do cliente 365/502",
+        "fc-card  Pedidos e solicitações 193/502"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:obrigacoes",
+      "captura": "antes__ficha-obrigacoes__1680.png",
+      "rolagem": 52,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card fc-cal Próximos prazos 173/386"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "FICHA:historico",
+      "captura": "antes__ficha-historico__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Histórico do cliente 419/620"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "EDITAR",
+      "captura": "antes__editar__1680.png",
+      "rolagem": 217,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Identificação e contactos 94/373",
+        "panel Morada e sítio web 94/225"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1680",
+      "tela": "s27-configuracoes",
+      "captura": "antes__configuracoes__1680.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Gabinete 183/329",
+        "panel Prazos 144/329",
+        "panel Segurança 131/329",
+        "panel Notificações 219/329"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "CRONO",
+      "captura": "antes__crono__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 183",
+        "od-lista od-prazos rola corta Próximos prazos 160",
+        "od-lista rola corta Tarefas 4"
+      ],
+      "vazios": [],
+      "cronoTit": 20
+    },
+    {
+      "perfil": "1920",
+      "tela": "MAPA1",
+      "captura": "antes__mapa1__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:resumo",
+      "captura": "antes__ficha-resumo__1920.png",
+      "rolagem": 16,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card  Tarefas do cliente 365/502",
+        "fc-card  Pedidos e solicitações 193/502"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:obrigacoes",
+      "captura": "antes__ficha-obrigacoes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card  Obrigações fiscais 59/428",
+        "fc-card fc-cal Próximos prazos 215/428",
+        "fc-card  Última atividade 59/248"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "FICHA:historico",
+      "captura": "antes__ficha-historico__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Histórico do cliente 579/780"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "EDITAR",
+      "captura": "antes__editar__1920.png",
+      "rolagem": 57,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Identificação e contactos 94/373",
+        "panel Morada e sítio web 94/225"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1920",
+      "tela": "s27-configuracoes",
+      "captura": "antes__configuracoes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Gabinete 263/409",
+        "panel Prazos 224/409",
+        "panel Segurança 211/409",
+        "panel Notificações 319/409"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 72",
+        "od-lista od-prazos rola corta Próximos prazos 96"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "CRONO",
+      "captura": "antes__crono__1440.png",
+      "rolagem": 175,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 183",
+        "od-lista od-prazos rola corta Próximos prazos 160",
+        "od-lista rola corta Tarefas 15"
+      ],
+      "vazios": [],
+      "cronoTit": 20
+    },
+    {
+      "perfil": "1440",
+      "tela": "MAPA1",
+      "captura": "antes__mapa1__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:resumo",
+      "captura": "antes__ficha-resumo__1440.png",
+      "rolagem": 196,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card  Tarefas do cliente 365/502",
+        "fc-card  Pedidos e solicitações 193/502"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:obrigacoes",
+      "captura": "antes__ficha-obrigacoes__1440.png",
+      "rolagem": 72,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card fc-cal Próximos prazos 173/386"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "FICHA:historico",
+      "captura": "antes__ficha-historico__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Histórico do cliente 399/600"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "EDITAR",
+      "captura": "antes__editar__1440.png",
+      "rolagem": 260,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Identificação e contactos 105/385",
+        "panel Morada e sítio web 105/236"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1440",
+      "tela": "s27-configuracoes",
+      "captura": "antes__configuracoes__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Gabinete 173/319",
+        "panel Prazos 112/319",
+        "panel Segurança 121/319",
+        "panel Notificações 209/319"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 146",
+        "od-lista od-prazos rola corta Próximos prazos 160"
+      ],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "CRONO",
+      "captura": "antes__crono__1280.png",
+      "rolagem": 339,
+      "horizontal": 0,
+      "rolam": [
+        "od-lista rola Prioridades 146",
+        "od-lista od-prazos rola corta Próximos prazos 160"
+      ],
+      "vazios": [],
+      "cronoTit": 20
+    },
+    {
+      "perfil": "1280",
+      "tela": "MAPA1",
+      "captura": "antes__mapa1__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:resumo",
+      "captura": "antes__ficha-resumo__1280.png",
+      "rolagem": 299,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card  Tarefas do cliente 361/494",
+        "fc-card  Pedidos e solicitações 205/494"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:obrigacoes",
+      "captura": "antes__ficha-obrigacoes__1280.png",
+      "rolagem": 175,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "fc-card fc-cal Próximos prazos 169/378"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "FICHA:historico",
+      "captura": "antes__ficha-historico__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Histórico do cliente 270/471"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "EDITAR",
+      "captura": "antes__editar__1280.png",
+      "rolagem": 432,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Identificação e contactos 117/397",
+        "panel Morada e sítio web 117/248"
+      ],
+      "cronoTit": null
+    },
+    {
+      "perfil": "1280",
+      "tela": "s27-configuracoes",
+      "captura": "antes__configuracoes__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "rolam": [],
+      "vazios": [
+        "panel Gabinete 97/243",
+        "panel Notificações 133/243"
+      ],
+      "cronoTit": null
+    }
+  ],
+  "erros": []
+}

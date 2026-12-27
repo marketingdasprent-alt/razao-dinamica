@@ -1,0 +1,263 @@
+{
+  "res": [
+    {
+      "conta": "admin",
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__admin__1440.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        277,
+        277,
+        277,
+        277
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 236,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440",
+      "tela": "s08-mapa-mensal",
+      "captura": "antes__mapa__admin__1440.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__admin__1280.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        243,
+        243,
+        243,
+        243
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 326,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1280",
+      "tela": "s08-mapa-mensal",
+      "captura": "antes__mapa__admin__1280.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__admin__390.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 2,
+      "larguraKpi": [
+        173,
+        173,
+        173,
+        173
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 1231,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "390",
+      "tela": "s08-mapa-mensal",
+      "captura": "antes__mapa__admin__390.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 134,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440-escuro",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__admin__1440-escuro.png",
+      "kpis": [
+        "Prioridades=7 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=2 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        276,
+        276,
+        276,
+        276
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 244,
+      "horizontal": 0
+    },
+    {
+      "conta": "admin",
+      "perfil": "1440-escuro",
+      "tela": "s08-mapa-mensal",
+      "captura": "antes__mapa__admin__1440-escuro.png",
+      "kpis": [],
+      "linhasKpi": 0,
+      "larguraKpi": [],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 0,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__af__1440.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        277,
+        277,
+        277,
+        277
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 236,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__af__1280.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        243,
+        243,
+        243,
+        243
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 326,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__af__390.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 2,
+      "larguraKpi": [
+        173,
+        173,
+        173,
+        173
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 1319,
+      "horizontal": 0
+    },
+    {
+      "conta": "af",
+      "perfil": "1440-escuro",
+      "tela": "meu-trabalho",
+      "captura": "antes__meu-trabalho__af__1440-escuro.png",
+      "kpis": [
+        "Prioridades=14 #/meu-trabalho?f=prioridades&a=eu",
+        "Atrasadas=5 #/meu-trabalho?f=atraso&a=eu",
+        "A aguardar resposta=0 #/meu-trabalho?f=resposta&a=eu",
+        "Tempo hoje=0 h 00 min #/s19-registo-horas"
+      ],
+      "linhasKpi": 1,
+      "larguraKpi": [
+        276,
+        276,
+        276,
+        276
+      ],
+      "kpiApertados": [],
+      "marcas": {},
+      "legenda": [],
+      "rolagem": 244,
+      "horizontal": 0
+    }
+  ],
+  "erros": [
+    "admin/1440: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/1440: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "admin/1280: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/390: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "admin/1440-escuro: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1440: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1280: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/390: Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "af/1440-escuro: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

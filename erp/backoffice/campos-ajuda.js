@@ -2,6 +2,10 @@
 (function (root) {
   const normalizar = (s) => s.replace(/\([^)]*\)/g, '').replace(/[?*:]/g, '').trim().toLocaleLowerCase('pt-PT');
   const textos = {
+    'permitir editar os seus leads': 'Ao marcar e guardar, esta pessoa pode editar os leads que lhe foram atribuídos. Desmarque e guarde para retirar a autorização; os outros leads continuam inacessíveis.',
+    'responsável do lead': 'Escolha o utilizador que pode consultar este lead. Atribuir não concede automaticamente permissão para editar.',
+    'resumo da conversa': 'Registe o contexto da conversa no histórico do lead. Este registo é simulado: não envia mensagens ao contacto.',
+    'só em atraso': 'Ao marcar, mostra apenas tarefas cujo prazo passou e que ainda estão por concluir. Desmarque para voltar a mostrar as restantes tarefas.',
     'cliente': 'Escolha a empresa ou pessoa a que este trabalho pertence. Confira o nome antes de guardar.',
     'atividade': 'Indique o tipo de trabalho realizado, por exemplo IVA ou salários. No cronómetro, mudar a atividade pausa a anterior e retoma a escolhida.',
     'tarefa': 'Escolha uma das suas tarefas gravadas e ainda abertas. No cronómetro, as opções dependem do cliente escolhido; Sem tarefa regista apenas o cliente e a atividade.',
@@ -25,6 +29,7 @@
     'motivo da alteração': 'Explique por que precisa de mudar este estado ou dado. O texto permite compreender a alteração no histórico.',
     'motivo para reabrir': 'Explique o que ficou por tratar e por que este pedido precisa de voltar a estar aberto.',
     'motivo da suspensão': 'Explique por que o trabalho ou acesso deve ficar suspenso.',
+    'motivo da inativação': 'Explique por que o cliente fica inativo. Fica arquivado para consulta e nunca é eliminado.',
     'tipo': 'Escolha a categoria que melhor descreve o registo. No impedimento, identifica a natureza do que está em falta.',
     'nota': 'Acrescente contexto útil a este registo. Evite palavras-passe e outros segredos.',
     'nova nota': 'Escreva a informação que quer acrescentar ao registo. Evite credenciais e palavras-passe.',
@@ -97,6 +102,19 @@
     'referência do recibo no software certificado': 'Identificador do recibo emitido no software de faturação certificado. Este campo não emite um recibo.'
   };
   Object.assign(textos, {
+    'empresa principal': 'Empresa a que a tarefa pertence e cuja equipa é responsável por ela. Pode juntar outras empresas da sua carteira.',
+    'pasta de destino': 'Pasta onde o documento fica guardado. Escolha uma existente ou crie uma nova com o campo seguinte.',
+    'criar pasta': 'Nome de uma pasta nova para este cliente. Se o preencher, o documento é guardado nela.',
+    'nome da obrigação': 'Nome da obrigação manual, como aparece no calendário do cliente. Use um nome curto e reconhecível.',
+    'ficheiros': 'Escolha um ou mais ficheiros a anexar. Só são aceites os tipos permitidos e até ao tamanho máximo indicado.',
+    'tipo de documento': 'Classifique o documento para o encontrar mais tarde, por exemplo fatura, declaração ou contrato.',
+    'mês': 'Mês a que o documento ou a obrigação se refere.',
+    'ano': 'Ano a que o documento ou a obrigação se refere.',
+    'senha do cliente': 'Palavra-passe de acesso do cliente ao serviço. É guardada cifrada no Cofre e nunca aparece nas listas.',
+    'senha da contabilidade': 'Palavra-passe usada pela contabilidade neste serviço. É guardada cifrada no Cofre e nunca aparece nas listas.',
+    'tipo de registo': 'Nota é uma anotação interna, sem canal. Conversa é o resumo de um contacto, com canal. Solicitação é um pedido que fica em aberto até ser tratado. Notas e conversas ficam resolvidas ao guardar. Todos ficam no histórico da empresa escolhida, com autor e data.',
+    'canal da conversa': 'Escolha como aconteceu a conversa. Numa nota este campo não se aplica e fica desativado.',
+    'texto': 'Detalhe do registo, opcional, até 4000 caracteres. Não inclua senhas. Fica visível à equipa com acesso à empresa.',
     'cae': textos['cae principal'],
     'titular': 'Pessoa ou entidade em cujo nome este acesso está registado.',
     'validade': 'Data até à qual esta credencial ou autorização pode ser utilizada.',
@@ -138,7 +156,7 @@
       b.textContent = '?'; b.dataset.action = 'campo-ajuda'; b.dataset.explicacao = ajuda;
       b.dataset.campo = nome; b.setAttribute('aria-label', 'Ajuda: ' + nome); b.title = ajuda;
       if (label.matches('.field,.check')) {
-        const wrapper = doc.createElement('div'); wrapper.className = label.className;
+        const wrapper = doc.createElement('div'); wrapper.className = label.className + (label.matches('.check') ? ' campo-check' : '');
         label.replaceWith(wrapper); label.className = 'campo-rotulo';
         if (label.contains(field) && !['checkbox', 'radio'].includes(field.type)) {
           // ícone junto ao texto: texto + "?" numa linha, controlo por baixo
@@ -146,7 +164,8 @@
           [...label.childNodes].forEach((n) => { if (n.nodeType === 3 || (n.nodeType === 1 && !n.matches('input,select,textarea,.sub,.err,button,.campo-ajuda'))) titulo.append(n); });
           titulo.append(b); label.prepend(titulo); if (!field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby')) field.setAttribute('aria-label', nome); wrapper.append(label); b.classList.add('campo-ajuda-junto');
         } else wrapper.append(label, b);
-      } else label.insertAdjacentElement('afterend', b);
+      } else if (label.classList.contains('sr-only') && field.parentElement === label.parentElement) field.insertAdjacentElement('afterend', b);
+      else label.insertAdjacentElement('afterend', b);
     });
   }
   const api = { explicar, montar, textos, normalizar };

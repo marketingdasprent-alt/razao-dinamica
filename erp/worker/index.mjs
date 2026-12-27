@@ -29,19 +29,9 @@ const CABECALHOS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-2zUKuuNVl7emdei5JuCftho2B4k5QDFJu55AwUfHwtw='; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-const liberadas = new Set([
-  'publico/lead','leads','auth/entrar','auth/eu','auth/prazo','auth/sair','auth/palavra','auth/confirmar','arranque',
-  'clientes','clientes/previa','clientes/prever','clientes/importar','acessos','acessos/pedido',
-  'cofre/guardar','cofre/utilizadores','cofre/procurar','cofre/revelar','cofre/registo',
-  // Prévia local (A1): tarefas, horas e documentos para o painel do cliente.
-  'tarefas','tarefas/eventos','horas','horas/totais','cronometro','documentos','documentos/acompanhamento','documentos/pasta','documentos/classificar','documentos/carregar','documentos/ficheiro','periodo','obrigacoes/manual',
-  // Equipa: cadastro de colaboradores e cargos (só o Administrador gere; ver permissoes.mjs).
-  'utilizadores','utilizadores/cargo','utilizadores/editar','utilizadores/trabalho','utilizadores/desativar','utilizadores/reativar','utilizadores/repor','utilizadores/cofre','utilizadores/sessoes/terminar','cargos','cargos/editar','cargos/eliminar'
-]);
 export async function tratar(req, env) {
   const url = new URL(req.url); const https = url.protocol === 'https:';
   if (!url.pathname.startsWith('/api/')) return null;
-  if (!liberadas.has(url.pathname.slice(5))) throw new Falha(404, 'Módulo em desenvolvimento.');
   // Formulário do site: outra origem, sem sessão; regras próprias em leads.publico.
   if (url.pathname === '/api/publico/lead') {
     if (env.HOMOLOGACAO === '1') throw new Falha(404, 'Endereço indisponível.');
@@ -100,7 +90,7 @@ export async function tratar(req, env) {
     const acc = new Map(); for (const u of results) acc.set(u.id, { id: u.id, ...(await carregarAcesso(db, u)) });
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
     return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
-      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pastas: await documentos.listarPastas(db, sessao), pedidos: [], contactos: [], leads: await leads.listar(db, sessao) });
+      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pastas: await documentos.listarPastas(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { crm: {criar: ['SG','AD','AF','CC'].includes(sessao.perfil) && await leads.autorizado(db,sessao)}, leads: await leads.listar(db, sessao) }) });
   }
   if (rota === 'POST /api/clientes') { const b = await corpo(req); return json(200, { cliente: await gravar(db, sessao, b?.cliente, b?.mudanca, b?.marca) }); }
   if (rota === 'POST /api/clientes/previa') { const b = await corpo(req); return json(200, await previa(db, sessao, b?.cliente, b?.mudanca)); }
@@ -133,10 +123,11 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/acessos') return json(200, { acesso: await acessos.gravar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/acessos/pedido') return json(200, await acessos.pedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cofre/guardar') return json(200, await cofre.guardar(db, env, sessao, await corpo(req)));
-  if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
+  if (rota === 'GET /api/cofre/confirmacao') return json(200, cofre.confirmacao(sessao), { 'Cache-Control': 'no-store, max-age=0' });
+  if (rota === 'GET /api/cofre/utilizadores') return json(200, await cofre.utilizadores(db, env, sessao, url.searchParams.has('ids') ? (url.searchParams.get('ids') || '').split(',').map((x) => x.trim()).filter(Boolean) : null), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
   if (rota === 'POST /api/cofre/procurar') return json(200, await cofre.procurar(db, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
-  if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '' })); }
+  if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '', cliente: q.get('cliente') || '' })); }
   if (rota === 'GET /api/documentos/acompanhamento') return json(200, await documentos.acompanhamento(db, sessao, Number(url.searchParams.get('ano'))));
   if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });
   if (rota === 'POST /api/documentos/carregar') {
@@ -147,7 +138,7 @@ export async function tratar(req, env) {
     return json(200, { documento: await documentos.carregar(db, env, sessao, req.headers.get('x-nome'), await req.arrayBuffer(), req.headers.get('x-cliente') ? { cliente: req.headers.get('x-cliente'), tipo: req.headers.get('x-tipo'), mes: req.headers.get('x-mes'), trimestre: req.headers.get('x-trimestre'), ano: req.headers.get('x-ano'), pasta: req.headers.get('x-pasta') } : undefined) });
   }
   if (rota === 'POST /api/documentos/pasta') return json(200, await documentos.gerirPastas(db, sessao, await corpo(req)));
-  if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'));
+  if (rota === 'GET /api/documentos/ficheiro') return documentos.descarregar(db, env, sessao, url.searchParams.get('id'), url.searchParams.get('inline') === '1');
   /* B: pedidos de documentos e comunicação */
   if (rota === 'POST /api/pedidos') return json(200, { pedido: await pedidos.operar(db, sessao, await corpo(req)) });
   if (rota === 'POST /api/contactos') return json(200, { contacto: await contactos.operar(db, sessao, await corpo(req)) });
@@ -181,6 +172,7 @@ export default {
   },
   // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
   async scheduled(_evento, env) {
-    // Geração diária suspensa nesta distribuição.
+    try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); throw e; }
+    try { await auditoria.purgar(env.DB, env); } catch (e) { registarErro(e); }
   },
 };

@@ -24,7 +24,7 @@
   const acoes = {
     'Criar tarefa': 'Abre o formulário de uma nova tarefa. Só é criada depois de confirmar o formulário.',
     'Pedir documentos': 'Abre um pedido ao cliente para indicar os documentos em falta e o prazo.',
-    'Notas': 'Abre as suas anotações privadas. Carregue em Guardar notas para conservar o texto.',
+    'Notas': 'Registe uma nota ou conversa numa empresa escolhida. As notas privadas antigas têm uma área separada.',
     'Cronometrar': 'Inicia a contagem deste trabalho ou troca para ele, guardando em pausa o contexto anterior.',
     'Concluir': 'Marca este trabalho como concluído. Confira se todas as ações necessárias foram feitas.',
     'Guardar estado': 'Guarda o estado escolhido para este trabalho.',
@@ -35,7 +35,9 @@
     'Guardar': 'Guarda os dados preenchidos neste formulário.',
     'Cancelar': 'Sai desta edição sem confirmar as alterações.',
     'Filtrar': 'Mostra apenas os resultados que correspondem aos critérios escolhidos.',
-    'Limpar filtros': 'Remove os filtros para voltar a mostrar todos os resultados permitidos.'
+    'Limpar filtros': 'Remove os filtros para voltar a mostrar todos os resultados permitidos.',
+    'Ativos': 'Mostra os clientes em trabalho. É a vista normal da carteira.',
+    'Inativos': 'Mostra os clientes inativos. Ficam arquivados para consulta e nunca são eliminados.'
   };
   const secoes = {
     'Decidir': 'Confira o que falta confirmar antes de avançar.',
@@ -51,7 +53,7 @@
     , 'Fila': 'Escolha o trabalho que quer tratar. Os filtros e a pesquisa mudam os itens apresentados.'
   };
   const estados = new Map();
-  const texto = (el) => (el.textContent || '').trim().replace(/\s+/g, ' ');
+  const texto = (el) => (el.textContent || '').trim().replace(/\s+/g, ' ').replace(/ \d+$/, '');
   function explicar(nome) { return acoes[nome] || ''; }
   function melhorar(doc) {
     const area = doc.querySelector('#conteudo'); if (!area) return;
@@ -77,25 +79,42 @@
     if (h1 && !area.querySelector('[data-action="painel-ajuda"], [data-action="posto-ajuda"]')) {
       const b = doc.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm ajuda-painel';
       b.dataset.action = 'painel-ajuda'; b.textContent = 'Como funciona';
-      // Posição única: último filho do cabeçalho, canto superior direito.
-      const cab = h1.closest('.page-head,.dash-head,.fc-head,.cl-head');
-      (cab || h1.parentElement).append(b);
+      const cab = h1.closest('.page-head,.dash-head,.fc-head,.cl-head,.map-head');
+      let alvo = cab?.querySelector('.actions,.od-acoes,.fc-actions,.cl-head-act');
+      if (!alvo && cab) { alvo = doc.createElement('div'); alvo.className = 'cl-head-act'; cab.append(alvo); }
+      (alvo || h1.parentElement).append(b);
     }
     area.querySelectorAll('button,a.btn').forEach((b) => {
       const ajuda = explicar(texto(b)); if (ajuda && !b.hasAttribute('title')) b.title = ajuda;
     });
   }
+  // Quadros do Painel, com a explicação própria de cada um.
+  const quadros = {
+    's03-dashboard': { 'Mapa de obrigações': 'Quantas obrigações estão por iniciar, em curso e concluídas neste mês.', 'Acessos a expirar': 'Acessos de clientes cuja validade termina nos próximos 30 dias.', 'Agenda fiscal': 'Próximos prazos fiscais e quantos clientes cada um afeta.', 'Tarefas': 'As suas tarefas e as da equipa. Pode concluir diretamente na lista.', 'Por responsável': 'Atrasos, impedimentos, revisões e obrigações prontas de cada pessoa.', 'Clientes com trabalho': 'Clientes com trabalho em aberto, do mais urgente para o menos.', 'Pedidos de documentos': 'Pedidos feitos aos clientes e ainda sem resposta.', 'Atividade do gabinete': 'Últimas ações registadas na auditoria, para o administrador acompanhar.' }
+  };
+  const especifico = ['s09-detalhe-obrigacao', 's13-detalhe-tarefa', 'meu-trabalho'];
+  const ESCONDER = /^(\?$|Saltar|Fechar|Concluir:|Ajuda:|Abrir ficha|Editar cliente)/;
   function conteudo(doc) {
     const area = doc.querySelector('#conteudo');
     const slug = location.hash.slice(2).split('?')[0];
-    const botoes = [...new Map([...area.querySelectorAll('button,a.btn,a[title]')].map((el) => {
-      const nome = texto(el); return [nome, explicar(nome) || el.getAttribute('title') || ''];
-    })).entries()].filter(([,t]) => t);
-    const partes = [...new Map([...area.querySelectorAll('h2')].map((el) => {
-      const nome = texto(el);
+    const vistos = new Set();
+    const botoes = [];
+    for (const el of area.querySelectorAll('button,a.btn')) {
+      if (el.closest('table,.cl-menu,li,[role=tablist],.tabs')) continue;
+      const nome = texto(el); if (!nome || vistos.has(nome) || ESCONDER.test(nome)) continue;
+      const t = explicar(nome) || (el.getAttribute('title') && el.getAttribute('title') !== nome ? el.getAttribute('title') : '');
+      if (t) { vistos.add(nome); botoes.push([nome, t]); }
+    }
+    const partes = []; const outros = []; const vP = new Set();
+    for (const el of area.querySelectorAll('h2')) {
+      const nome = texto(el); if (!nome || vP.has(nome)) continue; vP.add(nome);
       const chave = nome.startsWith('Fila') ? 'Fila' : nome.split(' · ')[0];
-      return [nome, secoes[chave] || (el.id === 'pd-h' ? 'Este é o trabalho escolhido na fila. Confira o cliente, o período e o próximo passo antes de agir.' : 'Consulte a informação identificada neste quadro. As ações disponíveis respeitam as suas permissões.')];
-    })).entries()];
+      const mapa = quadros[slug] || {};
+      const k = Object.keys(mapa).find((x) => nome.startsWith(x));
+      const t = k ? mapa[k] : (especifico.includes(slug) ? secoes[chave] : '') || (el.id === 'pd-h' ? 'Este é o trabalho escolhido na fila. Confira o cliente, o período e o próximo passo antes de agir.' : '');
+      if (t) partes.push([nome.replace(/\s*\(\d+\)$/, ''), t]); else outros.push(nome);
+    }
+    if (outros.length) partes.push(['Também neste ecrã', outros.join(' · ') + '. Informação de consulta; as ações dependem das suas permissões.']);
     return { objetivo: objetivos[slug] || 'Consulte a informação deste painel. Os controlos disponíveis dependem das suas permissões; um módulo indisponível não permite executar ações.', botoes, partes };
   }
   const api = { melhorar, conteudo, explicar, objetivos };

@@ -10,10 +10,13 @@ export const LIMITE_IP = 5, LIMITE_TOTAL = 100, MAXIMO_PUBLICO = 8192;
 const HORA = 3600000;
 const SITE = ['https://razaodinamica.pt', 'https://www.razaodinamica.pt'];
 
+export const verLead = (s, l) => LEITURA.includes(s.perfil) && (['SG','AD'].includes(s.perfil) || l.atribuido_a === s.id || (!l.atribuido_a && !l.dono_origem && l.estado === 'Novo'));
+export const autorizado = async (db,s) => ['SG','AD'].includes(s.perfil) || !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads;
+const editarLead = async (db,s,l) => ['SG','AD'].includes(s.perfil) || (l.atribuido_a === s.id && !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads);
 const paraFront = (l, notas = []) => ({
   id: l.id, nome: l.nome, apelido: l.apelido, email: l.email, empresa: l.empresa, ddi: l.ddi, telefone: l.telefone,
   servico: l.servico, mensagem: l.mensagem, consentimento: !!l.consentimento, origem: l.origem, dispositivo: l.dispositivo,
-  estado: l.estado, cliente: l.cliente, versao: l.ver, criadoEm: l.criado_em, atualizadoEm: l.atualizado_em, notas,
+  estado: l.estado, cliente: l.cliente, versao: l.ver, criadoEm: l.criado_em, atualizadoEm: l.atualizado_em, notas, atribuidoA: l.atribuido_a,
 });
 
 // Validação comum ao site, ao registo interno e ao script de importação.
@@ -52,45 +55,85 @@ export async function listar(db, sessao) {
   const { results: notas } = await db.prepare('SELECT n.id, n.lead, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor ORDER BY n.criado_em, n.id').all();
   const por = new Map();
   for (const n of notas) (por.get(n.lead) || por.set(n.lead, []).get(n.lead)).push({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em });
-  return results.map((l) => paraFront(l, por.get(l.id) || []));
+  const out = [];
+  for (const l of results.filter(l => verLead(sessao,l))) {
+    const r = await db.prepare('SELECT * FROM lead_registos WHERE lead = ? ORDER BY criado_em,id').bind(l.id).all();
+    out.push({...paraFront(l, por.get(l.id) || []), podeEditar:await editarLead(db,sessao,l), registos:r.results});
+  }
+  return out;
 }
 
 const ler = (db, id) => db.prepare('SELECT * FROM leads WHERE id = ?').bind(id).first();
-async function devolver(db, id) {
+async function devolver(db, id, sessao) {
   const { results } = await db.prepare('SELECT n.id, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor WHERE n.lead = ? ORDER BY n.criado_em, n.id').bind(id).all();
-  return paraFront(await ler(db, id), results.map((n) => ({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em })));
+  return {podeEditar:await editarLead(db,sessao,await ler(db,id)), ...paraFront(await ler(db, id), results.map((n) => ({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em }))), registos:(await db.prepare('SELECT * FROM lead_registos WHERE lead=? ORDER BY criado_em,id').bind(id).all()).results};
 }
 const versaoOk = (atual, v) => { if (!Number.isSafeInteger(v) || v !== atual.ver) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.'); };
 const mudou = (r) => (r.meta?.changes ?? r.changes) === 1;
 
 export async function operar(db, sessao, p) {
   if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para alterar leads.');
-  if (!p || !['criar', 'estado', 'nota', 'converter'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  if (!p || !['criar', 'estado', 'nota', 'conversa', 'atribuir', 'permissao', 'configuracao', 'converter'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
+  if (p.acao === 'configuracao') {
+    if (!['SG','AD'].includes(sessao.perfil)) throw new Falha(403,'Acesso reservado a administradores.');
+    const {results} = await db.prepare("SELECT u.id,u.nome,u.perfil,COALESCE(p.pode_editar_leads,0) permitir FROM utilizadores u LEFT JOIN crm_permissoes p ON p.utilizador=u.id WHERE u.ativo=1 AND u.perfil IN ('AF','CC') ORDER BY u.nome").all();
+    return {utilizadores:results};
+  }
+  if (p.acao === 'permissao') {
+    if (!['SG','AD'].includes(sessao.perfil) || typeof p.permitir !== 'boolean') throw new Falha(403,'Apenas administradores configuram edição.');
+    const u = await db.prepare("SELECT id FROM utilizadores WHERE ativo=1 AND perfil IN ('AF','CC') AND id=?").bind(p.utilizador || '').first();
+    if (!u) throw new Falha(422,'Utilizador indisponível.');
+    await db.prepare('INSERT INTO crm_permissoes VALUES (?,?) ON CONFLICT(utilizador) DO UPDATE SET pode_editar_leads=excluded.pode_editar_leads').bind(u.id,Number(p.permitir)).run();
+    await auditar(db,sessao.id,'lead.permissao','utilizador',u.id,{permitir:p.permitir});
+    return {ok:true};
+  }
   if (p.acao === 'criar') {
+    if (!await autorizado(db,sessao)) throw new Falha(403,'Sem autorização para editar leads. Peça acesso à administração.');
     const id = await inserir(db, normalizar(p.lead), { autor: sessao.id });
+    await db.prepare('UPDATE leads SET atribuido_a=? WHERE id=?').bind(sessao.id,id).run();
     await auditar(db, sessao.id, 'lead.criado', 'lead', id, { origem: 'manual' });
-    return { lead: await devolver(db, id) };
+    return { lead: await devolver(db, id, sessao) };
   }
   const atual = typeof p.id === 'string' ? await ler(db, p.id) : null;
-  if (!atual) throw new Falha(404, 'Lead indisponível.');
+  if (!atual || !verLead(sessao,atual)) throw new Falha(404, 'Lead indisponível.');
+  if (p.acao === 'atribuir') {
+    if (!['SG','AD'].includes(sessao.perfil)) throw new Falha(403,'Apenas administradores atribuem leads.');
+    const u = await db.prepare("SELECT id FROM utilizadores WHERE ativo=1 AND perfil IN ('SG','AD','AF','CC') AND id = ?").bind(p.utilizador || '').first();
+    if (!u) throw new Falha(422,'Utilizador indisponível.');
+    versaoOk(atual,p.versao);
+    const r = await db.prepare('UPDATE leads SET atribuido_a=?, atribuido_em=?, dono_origem=NULL, ver=ver+1 WHERE id=? AND ver=?').bind(u.id,Date.now(),atual.id,atual.ver).run();
+    if (!mudou(r)) throw new Falha(409,'O lead mudou. Atualize e tente novamente.');
+    await auditar(db,sessao.id,'lead.atribuido','lead',atual.id,{utilizador:u.id});
+    return {lead:await devolver(db,atual.id,sessao)};
+  }
+  const assumir = p.acao === 'estado' && !atual.atribuido_a && !atual.dono_origem && atual.estado === 'Novo';
+  if (!(assumir ? await autorizado(db,sessao) : await editarLead(db,sessao,atual))) throw new Falha(403,'Sem permissão para editar este lead.');
   const agora = Date.now();
+  if (p.acao === 'conversa') {
+    const texto = typeof p.corpo === 'string' ? p.corpo.trim() : '';
+    if (!texto || texto.length > 2000) throw new Falha(422,'Indique um resumo até 2000 caracteres.');
+    await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'conversa',?,?,?)").bind('r_'+aleatorio(8),atual.id,texto,sessao.id,agora).run();
+    await auditar(db,sessao.id,'lead.conversa','lead',atual.id);
+    return {lead:await devolver(db,atual.id,sessao)};
+  }
   if (p.acao === 'nota') {
     const texto = typeof p.corpo === 'string' ? p.corpo.trim() : '';
     if (!texto || texto.length > 2000) throw new Falha(422, 'Escreva uma nota até 2000 caracteres.');
     const id = 'n_' + aleatorio(8);
     await db.prepare('INSERT INTO lead_notas (id,lead,corpo,autor,criado_em) VALUES (?,?,?,?,?)').bind(id, atual.id, texto, sessao.id, agora).run();
     await auditar(db, sessao.id, 'lead.nota', 'lead', atual.id); // sem o texto: pode ter dados pessoais
-    return { lead: await devolver(db, atual.id) };
+    return { lead: await devolver(db, atual.id,sessao) };
   }
   if (atual.cliente) throw new Falha(409, 'Este lead já foi convertido em cliente.');
   versaoOk(atual, p.versao);
   if (p.acao === 'estado') {
     if (!ESTADOS.includes(p.estado)) throw new Falha(422, 'Estado inválido.');
-    if (p.estado === atual.estado) return { lead: await devolver(db, atual.id) };
-    const r = await db.prepare('UPDATE leads SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL').bind(p.estado, agora, atual.id, atual.ver).run();
+    if (p.estado === atual.estado) return { lead: await devolver(db, atual.id,sessao) };
+    const r = await db.prepare('UPDATE leads SET atribuido_a = COALESCE(atribuido_a, ?), estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL').bind(sessao.id, p.estado, agora, atual.id, atual.ver).run();
     if (!mudou(r)) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.');
+    await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'evento',?,?,?)").bind('e_'+aleatorio(8),atual.id,p.estado,sessao.id,agora).run();
     await auditar(db, sessao.id, 'lead.estado', 'lead', atual.id, { de: atual.estado, para: p.estado });
-    return { lead: await devolver(db, atual.id) };
+    return { lead: await devolver(db, atual.id,sessao) };
   }
   // Converter: cria o cliente com as regras da carteira (sem id, nunca edita um existente) e liga-o ao lead.
   if (!p.cliente || typeof p.cliente !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
@@ -102,8 +145,9 @@ export async function operar(db, sessao, p) {
     await auditar(db, sessao.id, 'lead.conversao_incompleta', 'lead', atual.id, { cliente: cliente.id });
     throw new Falha(409, 'O cliente foi criado, mas o lead foi alterado entretanto. Ligue-os manualmente a partir da ficha do lead.');
   }
+  await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'evento',?,?,?)").bind('e_'+aleatorio(8),atual.id,'Convertido em cliente',sessao.id,agora).run();
   await auditar(db, sessao.id, 'lead.convertido', 'lead', atual.id, { cliente: cliente.id });
-  return { lead: await devolver(db, atual.id), cliente };
+  return { lead: await devolver(db, atual.id,sessao), cliente };
 }
 
 // Formulário do site: sem sessão, só cria, nunca devolve dados guardados.

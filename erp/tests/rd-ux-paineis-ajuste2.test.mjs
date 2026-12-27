@@ -56,14 +56,15 @@ test('ficha, Histórico: o painel acaba no último registo e o autor fica à dir
   assert.match(bloco, /\.tl-larga > li \{ grid-template-columns: 150px minmax\(0, 1fr\) auto;/);
 });
 
-test('cliente: três grupos em colunas e o botão Guardar no fim (sem flutuar)', () => {
-  for (const g of ['cf-g1', 'cf-g2', 'cf-g3']) assert.ok(app.includes(`cf-grupo ${g}`), g);
-  assert.ok(app.indexOf('cf-g1') < app.indexOf("panel('Identificação e contactos'"));
-  assert.ok(app.indexOf("panel('Morada e sítio web'") < app.indexOf('cf-g2'), 'morada fica no primeiro grupo');
-  assert.ok(app.indexOf('cf-g3') < app.indexOf("panel('Representante legal'"));
+test('cliente: essencial em dois grupos, opcionais em «Mais dados» e Guardar no fim (v11, UX-002)', () => {
+  for (const g of ['cf-g1', 'cf-g2']) assert.ok(app.includes(`cf-grupo ${g}`), g);
+  assert.ok(!app.includes('cf-g3'), 'o terceiro grupo foi para «Mais dados»');
+  assert.ok(app.includes('<details class="cf-mais">'), 'secção opcional recolhida por omissão');
+  assert.ok(app.indexOf('cf-mais') > app.indexOf('cf-g2'), 'opcionais depois do essencial');
+  assert.ok(app.indexOf("panel('Morada e sítio web'") > app.indexOf('cf-mais'));
+  assert.ok(app.indexOf("panel('Representante legal'") > app.indexOf('cf-mais'));
   assert.match(bloco, /form\[data-carteira-form\] \.form-pe \{ position: static;/);
   assert.match(bloco, /\.cf-colunas \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.25fr\) minmax\(0, 1fr\);/);
-  assert.match(bloco, /@media \(min-width: 1180px\) and \(max-width: 1399px\) \{\r?\n  \.cf-colunas \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
 });
 
 test('Configurações: duas colunas que empilham, sem painéis esticados', () => {

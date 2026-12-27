@@ -1,0 +1,1622 @@
+{
+  "gerado": "2026-12-20T18:52:04.689Z",
+  "ambiente": {
+    "node": "v26.13.1",
+    "base": "SQLite (node:sqlite) em memória e ficheiro temporário apagado no fim",
+    "origem": "sintética, isolada"
+  },
+  "total": 36,
+  "ok": 36,
+  "falhas": 0,
+  "resultados": [
+    {
+      "id": "M01",
+      "grupo": "M. Migrações",
+      "desc": "existem 25 ficheiros de migração, numeração crescente",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M02",
+      "grupo": "M. Migrações",
+      "desc": "lacunas de numeração (informativo): 7 (0007 não existe)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M03",
+      "grupo": "M. Migrações",
+      "desc": "base vazia + 0001..0026 em sequência sem erro (foreign_keys=ON)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M04",
+      "grupo": "M. Migrações",
+      "desc": "PRAGMA integrity_check = ok",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M05",
+      "grupo": "M. Migrações",
+      "desc": "PRAGMA foreign_key_check sem violações",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M06",
+      "grupo": "M. Migrações",
+      "desc": "reaplicar tudo (informativo): 2 idempotentes, 23 falham (esperado com ALTER TABLE; D1 impede reaplicação pelo registo d1_migrations)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M07",
+      "grupo": "M. Migrações",
+      "desc": "foreign_key_check limpo após cada migração individual",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M08",
+      "grupo": "M. Migrações",
+      "desc": "inventário: 31 tabelas, 31 índices explícitos, 53 chaves estrangeiras",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M09",
+      "grupo": "M. Migrações",
+      "desc": "colunas de ligação sem índice à cabeça (informativo, 7): auditoria.utilizador, contactos.pedido, cronometros.tarefa, cronometros.cliente, lead_registos.lead, obrigacoes_eventos.utilizador, tarefas_eventos.utilizador",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M10",
+      "grupo": "M. Migrações",
+      "desc": "tabelas com colunas de ligação mas sem FOREIGN KEY declarada (informativo): auditoria",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M11",
+      "grupo": "M. Migrações",
+      "desc": "planos EXPLAIN: 16 consultas analisadas, 3 com varrimento integral (ver JSON), 1 com erro de coluna (esquema diferente do suposto)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M12",
+      "grupo": "M. Migrações",
+      "desc": "atualização 0006 → 0026 (19 migrações) sobre dados sintéticos: utilizadores e clientes mantêm contagem",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M13",
+      "grupo": "M. Migrações",
+      "desc": "após atualização: integrity_check ok e foreign_key_check limpo",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M14",
+      "grupo": "M. Migrações",
+      "desc": "a base atualizada tem o mesmo conjunto de tabelas que a base nova",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "M15",
+      "grupo": "M. Migrações",
+      "desc": "esquema (colunas, por ordem) idêntico entre base nova e base atualizada",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P00",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "preparação: credencial guardada no cofre (cifrada)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P00b",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "preparação: horas registadas",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P01",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "exportação completa gerada (69 KiB, 31 tabelas, 180 linhas)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P02",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "testarRestauro() (função real de scripts/backup-d1.mjs) carrega o export e contagens por tabela coincidem",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P03",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "restauro numa base nova: todas as tabelas com mesma contagem e hash de conteúdo",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P04",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "após restauro: integrity_check ok e foreign_key_check limpo",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P05",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "login com a palavra-passe original funciona na base restaurada (hash/sal/pepper preservados)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P06",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "cofre: o segredo decifra na base restaurada com a mesma CHAVE_COFRE",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P07",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "cofre: com chave errada o restauro NÃO revela nada (falha fechada, sem valor na resposta)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P08",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "com PEPPER errado o login falha (segredo fora da base é necessário para restaurar acessos)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P09",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "arranque da aplicação lê os clientes e dados restaurados",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P10",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "nota: o export inclui 8 sessões ativas (hashes) e segredos cifrados — o ficheiro de backup tem de ser tratado como confidencial e cifrado",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P11",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "backup cifrado (AES-256-GCM, formato RDB1) não contém texto em claro",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P12",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "decifrar com a chave certa devolve o export idêntico",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P13",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "chave de backup errada → recusa",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P14",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "ficheiro cifrado adulterado (1 bit) → deteção pela etiqueta GCM",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P15",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "chave de backup inválida (não 64 hex) é recusada antes de exportar",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P16",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "persistência em ficheiro: gravar (VACUUM INTO), fechar e reabrir mantém todas as tabelas idênticas",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P17",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "alteração gravada num ficheiro persiste após reabrir (7 utilizadores)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P18",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "recuperação seletiva: tabela \"horas\" apagada (0 linhas) e recuperada do export (1 linhas)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "P19",
+      "grupo": "P. Persistência e recuperação",
+      "desc": "lote com erro a meio faz rollback completo (nenhuma linha parcial)",
+      "ok": true,
+      "det": ""
+    }
+  ],
+  "info": {
+    "lacunasNumeracao": [
+      7
+    ],
+    "reaplicacao": {
+      "idempotentes": [
+        "0018_auditor_auditoria.sql",
+        "0024_horas_precisas.sql"
+      ],
+      "falham": [
+        [
+          "0001_base.sql",
+          "table utilizadores already exists"
+        ],
+        [
+          "0002_clientes.sql",
+          "table clientes already exists"
+        ],
+        [
+          "0003_obrigacoes.sql",
+          "duplicate column name: intracom"
+        ],
+        [
+          "0004_tarefas_horas.sql",
+          "table tarefas already exists"
+        ],
+        [
+          "0005_acessos.sql",
+          "table acessos already exists"
+        ],
+        [
+          "0006_segredos.sql",
+          "table segredos already exists"
+        ],
+        [
+          "0008_obrigacoes_regras.sql",
+          "duplicate column name: regime_por_definir"
+        ],
+        [
+          "0009_acessos_link.sql",
+          "duplicate column name: link"
+        ],
+        [
+          "0010_clientes_dados.sql",
+          "duplicate column name: dados"
+        ],
+        [
+          "0011_documentos.sql",
+          "table documentos already exists"
+        ],
+        [
+          "0012_leads.sql",
+          "table leads already exists"
+        ],
+        [
+          "0013_tarefas_horas_v2.sql",
+          "table tarefas_eventos already exists"
+        ],
+        [
+          "0014_pedidos_comunicacao.sql",
+          "table pedidos already exists"
+        ],
+        [
+          "0015_seguranca.sql",
+          "duplicate column name: reautenticada_ate"
+        ],
+        [
+          "0016_portal.sql",
+          "table portal_utilizadores already exists"
+        ],
+        [
+          "0017_cargos.sql",
+          "table cargos already exists"
+        ],
+        [
+          "0019_pedido_sem_anexo.sql",
+          "duplicate column name: sem_anexo"
+        ],
+        [
+          "0020_exigir_palavra_cofre.sql",
+          "duplicate column name: exigir_palavra_cofre"
+        ],
+        [
+          "0021_primeiro_mes.sql",
+          "duplicate column name: primeiro_mes"
+        ],
+        [
+          "0022_base_obrigacao.sql",
+          "table impedimentos already exists"
+        ],
+        [
+          "0023_notas_crono.sql",
+          "table notas_rapidas already exists"
+        ],
+        [
+          "0025_comunicacao_categoria.sql",
+          "duplicate column name: categoria"
+        ],
+        [
+          "0026_crm_historico.sql",
+          "duplicate column name: atribuido_a"
+        ]
+      ]
+    },
+    "tabelasPorMigracao": [
+      {
+        "f": "0001_base.sql",
+        "fk": 0,
+        "tabelas": 3
+      },
+      {
+        "f": "0002_clientes.sql",
+        "fk": 0,
+        "tabelas": 4
+      },
+      {
+        "f": "0003_obrigacoes.sql",
+        "fk": 0,
+        "tabelas": 6
+      },
+      {
+        "f": "0004_tarefas_horas.sql",
+        "fk": 0,
+        "tabelas": 8
+      },
+      {
+        "f": "0005_acessos.sql",
+        "fk": 0,
+        "tabelas": 9
+      },
+      {
+        "f": "0006_segredos.sql",
+        "fk": 0,
+        "tabelas": 10
+      },
+      {
+        "f": "0008_obrigacoes_regras.sql",
+        "fk": 0,
+        "tabelas": 11
+      },
+      {
+        "f": "0009_acessos_link.sql",
+        "fk": 0,
+        "tabelas": 11
+      },
+      {
+        "f": "0010_clientes_dados.sql",
+        "fk": 0,
+        "tabelas": 11
+      },
+      {
+        "f": "0011_documentos.sql",
+        "fk": 0,
+        "tabelas": 12
+      },
+      {
+        "f": "0012_leads.sql",
+        "fk": 0,
+        "tabelas": 14
+      },
+      {
+        "f": "0013_tarefas_horas_v2.sql",
+        "fk": 0,
+        "tabelas": 16
+      },
+      {
+        "f": "0014_pedidos_comunicacao.sql",
+        "fk": 0,
+        "tabelas": 19
+      },
+      {
+        "f": "0015_seguranca.sql",
+        "fk": 0,
+        "tabelas": 20
+      },
+      {
+        "f": "0016_portal.sql",
+        "fk": 0,
+        "tabelas": 22
+      },
+      {
+        "f": "0017_cargos.sql",
+        "fk": 0,
+        "tabelas": 23
+      },
+      {
+        "f": "0018_auditor_auditoria.sql",
+        "fk": 0,
+        "tabelas": 23
+      },
+      {
+        "f": "0019_pedido_sem_anexo.sql",
+        "fk": 0,
+        "tabelas": 23
+      },
+      {
+        "f": "0020_exigir_palavra_cofre.sql",
+        "fk": 0,
+        "tabelas": 23
+      },
+      {
+        "f": "0021_primeiro_mes.sql",
+        "fk": 0,
+        "tabelas": 23
+      },
+      {
+        "f": "0022_base_obrigacao.sql",
+        "fk": 0,
+        "tabelas": 27
+      },
+      {
+        "f": "0023_notas_crono.sql",
+        "fk": 0,
+        "tabelas": 29
+      },
+      {
+        "f": "0024_horas_precisas.sql",
+        "fk": 0,
+        "tabelas": 29
+      },
+      {
+        "f": "0025_comunicacao_categoria.sql",
+        "fk": 0,
+        "tabelas": 29
+      },
+      {
+        "f": "0026_crm_historico.sql",
+        "fk": 0,
+        "tabelas": 31
+      }
+    ],
+    "inventario": [
+      {
+        "tabela": "acessos",
+        "colunas": 12,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "acessos_validade",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_acessos_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_acessos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "titular→utilizadores.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "auditoria",
+        "colunas": 7,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "auditoria_entidade",
+            "unico": false,
+            "origem": "c"
+          }
+        ],
+        "fks": [],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "cargos",
+        "colunas": 9,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_cargos_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_cargos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "clientes",
+        "colunas": 28,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "clientes_tc",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "clientes_cc",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_clientes_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_clientes_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "tc→utilizadores.id (NO ACTION)",
+          "cc→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "clientes_enquadramento",
+        "colunas": 12,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "enquadramento_cliente",
+            "unico": false,
+            "origem": "c"
+          }
+        ],
+        "fks": [
+          "autor→utilizadores.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "contactos",
+        "colunas": 13,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "contactos_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_contactos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "autor→utilizadores.id (NO ACTION)",
+          "pedido→pedidos.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente",
+          "pedido"
+        ]
+      },
+      {
+        "tabela": "crm_permissoes",
+        "colunas": 2,
+        "pk": [
+          "utilizador"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_crm_permissoes_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "crono_pausados",
+        "colunas": 3,
+        "pk": [
+          "utilizador",
+          "contexto"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_crono_pausados_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "cronometros",
+        "colunas": 11,
+        "pk": [
+          "utilizador"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_cronometros_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_cronometros_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "cliente→clientes.id (NO ACTION)",
+          "tarefa→tarefas.id (NO ACTION)",
+          "utilizador→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador",
+          "tarefa",
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "documentos",
+        "colunas": 14,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "documentos_unico",
+            "unico": true,
+            "origem": "c"
+          },
+          {
+            "nome": "documentos_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_documentos_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_documentos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "criado_por→utilizadores.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "geracao_execucao",
+        "colunas": 4,
+        "pk": [
+          "id"
+        ],
+        "indices": [],
+        "fks": [],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "geracao_falhas",
+        "colunas": 3,
+        "pk": [
+          "cliente"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_geracao_falhas_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "horas",
+        "colunas": 12,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "horas_tarefa",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "horas_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "horas_utilizador",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "horas_dia",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_horas_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "tarefa→tarefas.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)",
+          "utilizador→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador",
+          "cliente",
+          "tarefa"
+        ]
+      },
+      {
+        "tabela": "impedimentos",
+        "colunas": 10,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "impedimentos_resolve",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "impedimentos_obrigacao",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_impedimentos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "fechado_por→utilizadores.id (NO ACTION)",
+          "aberto_por→utilizadores.id (NO ACTION)",
+          "resolve→utilizadores.id (NO ACTION)",
+          "obrigacao→obrigacoes.id (NO ACTION)"
+        ],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "lead_notas",
+        "colunas": 5,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "lead_notas_lead",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_lead_notas_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "autor→utilizadores.id (NO ACTION)",
+          "lead→leads.id (CASCADE)"
+        ],
+        "colunasCliente": [
+          "lead"
+        ]
+      },
+      {
+        "tabela": "lead_registos",
+        "colunas": 8,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_lead_registos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "autor→utilizadores.id (NO ACTION)",
+          "lead→leads.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "lead"
+        ]
+      },
+      {
+        "tabela": "leads",
+        "colunas": 23,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "leads_cliente",
+            "unico": true,
+            "origem": "c"
+          },
+          {
+            "nome": "leads_ip",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "leads_estado",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_leads_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_leads_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "atribuido_a→utilizadores.id (NO ACTION)",
+          "criado_por→utilizadores.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "login_falhas_ip",
+        "colunas": 3,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "login_falhas_ip_hash",
+            "unico": false,
+            "origem": "c"
+          }
+        ],
+        "fks": [],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "notas_rapidas",
+        "colunas": 3,
+        "pk": [
+          "utilizador"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_notas_rapidas_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "obrigacoes",
+        "colunas": 14,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "obrigacoes_periodo",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_obrigacoes_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_obrigacoes_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "responsavel→utilizadores.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "obrigacoes_eventos",
+        "colunas": 15,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "eventos_obrigacao",
+            "unico": false,
+            "origem": "c"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (NO ACTION)",
+          "obrigacao→obrigacoes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "obrigacoes_regras_validacao",
+        "colunas": 5,
+        "pk": [
+          "regra",
+          "versao"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_obrigacoes_regras_validacao_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "validado_por→utilizadores.id (NO ACTION)"
+        ],
+        "colunasCliente": []
+      },
+      {
+        "tabela": "pedido_documentos",
+        "colunas": 4,
+        "pk": [
+          "pedido",
+          "documento"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_pedido_documentos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "documento→documentos.id (NO ACTION)",
+          "pedido→pedidos.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "pedido"
+        ]
+      },
+      {
+        "tabela": "pedidos",
+        "colunas": 12,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "pedidos_obrigacao",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "pedidos_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_pedidos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "criado_por→utilizadores.id (NO ACTION)",
+          "obrigacao→obrigacoes.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "portal_sessoes",
+        "colunas": 4,
+        "pk": [
+          "token_hash"
+        ],
+        "indices": [
+          {
+            "nome": "portal_sessoes_utilizador",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_portal_sessoes_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "utilizador→portal_utilizadores.id (CASCADE)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "portal_utilizadores",
+        "colunas": 14,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "portal_utilizadores_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_portal_utilizadores_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_portal_utilizadores_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "segredos",
+        "colunas": 4,
+        "pk": [
+          "acesso"
+        ],
+        "indices": [
+          {
+            "nome": "sqlite_autoindex_segredos_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "acesso→acessos.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "acesso"
+        ]
+      },
+      {
+        "tabela": "sessoes",
+        "colunas": 7,
+        "pk": [
+          "token_hash"
+        ],
+        "indices": [
+          {
+            "nome": "sessoes_utilizador",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_sessoes_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (CASCADE)"
+        ],
+        "colunasCliente": [
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "tarefas",
+        "colunas": 12,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "tarefas_obrigacao",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "tarefas_responsavel",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "tarefas_cliente",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_tarefas_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "autor→utilizadores.id (NO ACTION)",
+          "responsavel→utilizadores.id (NO ACTION)",
+          "obrigacao→obrigacoes.id (NO ACTION)",
+          "cliente→clientes.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "cliente"
+        ]
+      },
+      {
+        "tabela": "tarefas_eventos",
+        "colunas": 8,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "tarefas_eventos_tarefa",
+            "unico": false,
+            "origem": "c"
+          }
+        ],
+        "fks": [
+          "utilizador→utilizadores.id (NO ACTION)",
+          "tarefa→tarefas.id (NO ACTION)"
+        ],
+        "colunasCliente": [
+          "tarefa",
+          "utilizador"
+        ]
+      },
+      {
+        "tabela": "utilizadores",
+        "colunas": 15,
+        "pk": [
+          "id"
+        ],
+        "indices": [
+          {
+            "nome": "utilizadores_cargo",
+            "unico": false,
+            "origem": "c"
+          },
+          {
+            "nome": "sqlite_autoindex_utilizadores_2",
+            "unico": true,
+            "origem": "u"
+          },
+          {
+            "nome": "sqlite_autoindex_utilizadores_1",
+            "unico": true,
+            "origem": "pk"
+          }
+        ],
+        "fks": [
+          "cargo→cargos.id (NO ACTION)"
+        ],
+        "colunasCliente": []
+      }
+    ],
+    "totalTabelas": 31,
+    "totalIndices": 31,
+    "indicesNomeados": [
+      {
+        "name": "acessos_validade",
+        "tbl_name": "acessos"
+      },
+      {
+        "name": "auditoria_entidade",
+        "tbl_name": "auditoria"
+      },
+      {
+        "name": "clientes_cc",
+        "tbl_name": "clientes"
+      },
+      {
+        "name": "clientes_tc",
+        "tbl_name": "clientes"
+      },
+      {
+        "name": "enquadramento_cliente",
+        "tbl_name": "clientes_enquadramento"
+      },
+      {
+        "name": "contactos_cliente",
+        "tbl_name": "contactos"
+      },
+      {
+        "name": "documentos_cliente",
+        "tbl_name": "documentos"
+      },
+      {
+        "name": "documentos_unico",
+        "tbl_name": "documentos"
+      },
+      {
+        "name": "horas_cliente",
+        "tbl_name": "horas"
+      },
+      {
+        "name": "horas_dia",
+        "tbl_name": "horas"
+      },
+      {
+        "name": "horas_tarefa",
+        "tbl_name": "horas"
+      },
+      {
+        "name": "horas_utilizador",
+        "tbl_name": "horas"
+      },
+      {
+        "name": "impedimentos_obrigacao",
+        "tbl_name": "impedimentos"
+      },
+      {
+        "name": "impedimentos_resolve",
+        "tbl_name": "impedimentos"
+      },
+      {
+        "name": "lead_notas_lead",
+        "tbl_name": "lead_notas"
+      },
+      {
+        "name": "leads_cliente",
+        "tbl_name": "leads"
+      },
+      {
+        "name": "leads_estado",
+        "tbl_name": "leads"
+      },
+      {
+        "name": "leads_ip",
+        "tbl_name": "leads"
+      },
+      {
+        "name": "login_falhas_ip_hash",
+        "tbl_name": "login_falhas_ip"
+      },
+      {
+        "name": "obrigacoes_periodo",
+        "tbl_name": "obrigacoes"
+      },
+      {
+        "name": "eventos_obrigacao",
+        "tbl_name": "obrigacoes_eventos"
+      },
+      {
+        "name": "pedidos_cliente",
+        "tbl_name": "pedidos"
+      },
+      {
+        "name": "pedidos_obrigacao",
+        "tbl_name": "pedidos"
+      },
+      {
+        "name": "portal_sessoes_utilizador",
+        "tbl_name": "portal_sessoes"
+      },
+      {
+        "name": "portal_utilizadores_cliente",
+        "tbl_name": "portal_utilizadores"
+      },
+      {
+        "name": "sessoes_utilizador",
+        "tbl_name": "sessoes"
+      },
+      {
+        "name": "tarefas_cliente",
+        "tbl_name": "tarefas"
+      },
+      {
+        "name": "tarefas_obrigacao",
+        "tbl_name": "tarefas"
+      },
+      {
+        "name": "tarefas_responsavel",
+        "tbl_name": "tarefas"
+      },
+      {
+        "name": "tarefas_eventos_tarefa",
+        "tbl_name": "tarefas_eventos"
+      },
+      {
+        "name": "utilizadores_cargo",
+        "tbl_name": "utilizadores"
+      }
+    ],
+    "colunasLigacaoSemIndice": [
+      "auditoria.utilizador",
+      "contactos.pedido",
+      "cronometros.tarefa",
+      "cronometros.cliente",
+      "lead_registos.lead",
+      "obrigacoes_eventos.utilizador",
+      "tarefas_eventos.utilizador"
+    ],
+    "tabelasComLigacaoSemFk": [
+      "auditoria"
+    ],
+    "planos": [
+      {
+        "nome": "sessão por token",
+        "sql": "SELECT * FROM sessoes WHERE token_hash = ?",
+        "plano": [
+          "SEARCH sessoes USING INDEX sqlite_autoindex_sessoes_1 (token_hash=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "utilizador por email",
+        "sql": "SELECT * FROM utilizadores WHERE email = ?",
+        "plano": [
+          "SEARCH utilizadores USING INDEX sqlite_autoindex_utilizadores_2 (email=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "obrigações do cliente",
+        "sql": "SELECT * FROM obrigacoes WHERE cliente = ?",
+        "plano": [
+          "SEARCH obrigacoes USING INDEX sqlite_autoindex_obrigacoes_2 (cliente=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "acessos do cliente",
+        "sql": "SELECT * FROM acessos WHERE cliente = ?",
+        "plano": [
+          "SEARCH acessos USING INDEX sqlite_autoindex_acessos_2 (cliente=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "segredo por acesso",
+        "sql": "SELECT * FROM segredos WHERE acesso = ?",
+        "plano": [
+          "SEARCH segredos USING INDEX sqlite_autoindex_segredos_1 (acesso=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "documentos do cliente",
+        "sql": "SELECT * FROM documentos WHERE cliente = ?",
+        "plano": [
+          "SEARCH documentos USING INDEX documentos_cliente (cliente=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "documentos por hash (dedup)",
+        "sql": "SELECT * FROM documentos WHERE cliente = ? AND sha256 = ?",
+        "plano": [
+          "SEARCH documentos USING INDEX documentos_unico (cliente=? AND sha256=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "pedidos do cliente",
+        "sql": "SELECT * FROM pedidos WHERE cliente = ?",
+        "plano": [
+          "SEARCH pedidos USING INDEX pedidos_cliente (cliente=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "tarefas do responsável",
+        "sql": "SELECT * FROM tarefas WHERE responsavel = ?",
+        "plano": [
+          "SEARCH tarefas USING INDEX tarefas_responsavel (responsavel=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "horas do utilizador no intervalo",
+        "sql": "SELECT * FROM horas WHERE utilizador = ? AND data BETWEEN ? AND ?",
+        "erro": "no such column: data"
+      },
+      {
+        "nome": "auditoria por data",
+        "sql": "SELECT * FROM auditoria ORDER BY em DESC LIMIT 500",
+        "plano": [
+          "SCAN auditoria",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "varrimento": true
+      },
+      {
+        "nome": "auditoria por ação",
+        "sql": "SELECT * FROM auditoria WHERE acao LIKE ? ORDER BY em DESC LIMIT 500",
+        "plano": [
+          "SCAN auditoria",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "varrimento": true
+      },
+      {
+        "nome": "auditoria por utilizador (limite de revelações/hora)",
+        "sql": "SELECT count(*) FROM auditoria WHERE utilizador = ? AND acao = 'acesso.revelado' AND em > ?",
+        "plano": [
+          "SCAN auditoria"
+        ],
+        "varrimento": true
+      },
+      {
+        "nome": "falhas de login por IP",
+        "sql": "SELECT count(*) FROM login_falhas_ip WHERE ip_hash = ? AND em > ?",
+        "plano": [
+          "SEARCH login_falhas_ip USING COVERING INDEX login_falhas_ip_hash (ip_hash=? AND em>?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "contactos do cliente",
+        "sql": "SELECT * FROM contactos WHERE cliente = ? ORDER BY em DESC",
+        "plano": [
+          "SEARCH contactos USING INDEX contactos_cliente (cliente=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "leads por estado",
+        "sql": "SELECT * FROM leads WHERE estado = ?",
+        "plano": [
+          "SEARCH leads USING INDEX leads_estado (estado=?)"
+        ],
+        "varrimento": false
+      },
+      {
+        "nome": "cronómetros do utilizador",
+        "sql": "SELECT * FROM cronometros WHERE utilizador = ?",
+        "plano": [
+          "SEARCH cronometros USING INDEX sqlite_autoindex_cronometros_1 (utilizador=?)"
+        ],
+        "varrimento": false
+      }
+    ],
+    "tabelasEm0006": [
+      "acessos",
+      "auditoria",
+      "clientes",
+      "horas",
+      "obrigacoes",
+      "obrigacoes_eventos",
+      "segredos",
+      "sessoes",
+      "tarefas",
+      "utilizadores"
+    ],
+    "colunasClientes0006": [
+      "id",
+      "nome",
+      "nif",
+      "tipo",
+      "estado",
+      "regime",
+      "cc",
+      "tc",
+      "cae",
+      "cae_label",
+      "email",
+      "telefone",
+      "servicos",
+      "trabalhadores",
+      "contab",
+      "honorario",
+      "desde",
+      "ver",
+      "criado_em",
+      "atualizado_em",
+      "intracom",
+      "selo",
+      "nao_res"
+    ],
+    "baseOrigem": {
+      "tabelas": 31,
+      "linhas": 180
+    },
+    "exportBytes": 70310,
+    "sessoesNoExport": 8,
+    "tamanhoFicheiro": 458752
+  }
+}

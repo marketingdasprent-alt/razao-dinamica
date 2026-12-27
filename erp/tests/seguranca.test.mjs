@@ -217,8 +217,8 @@ test('B06: sessão termina com 30 min de inatividade; ultimo_uso grava no máxim
 /* ---------- D03: módulos ocultos ---------- */
 test('D03: leads e rotas fora do âmbito respondem 404; formulário do site mantém-se', async () => {
   const { env, ck } = await ambiente();
-  assert.equal(await falha(post(env, ck.sg, '/api/leads', { acao: 'criar', lead: { nome: 'X' } })), 404);
-  assert.ok(!('leads' in (await (await get(env, ck.sg, '/api/arranque')).json())));
+  assert.equal(await falha(post(env, ck.sg, '/api/leads', { acao: 'criar', lead: { nome: 'X' } })), 422);
+  assert.ok(('leads' in (await (await get(env, ck.sg, '/api/arranque')).json())));
   for (const c of ['/api/honorarios', '/api/contratos', '/api/rentabilidade', '/api/equipamento']) {
     assert.equal(await falha(get(env, ck.sg, c)), 404, c); assert.equal(await falha(post(env, ck.sg, c, {})), 404, c);
   }

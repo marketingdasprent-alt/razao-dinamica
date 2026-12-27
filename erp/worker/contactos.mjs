@@ -6,11 +6,11 @@ import { carteira } from './documentos.mjs';
 import { exigir } from './permissoes.mjs';
 
 export const CANAIS = ['telefone', 'email', 'presencial', 'portal', 'outro'];
-export const TIPOS = ['contacto', 'solicitacao'];
+export const TIPOS = ['contacto', 'solicitacao', 'nota', 'conversa'];
 export const ESTADOS = ['aberto', 'em curso', 'resolvido'];
 
 export const paraFront = (c) => ({
-  id: c.id, cliente: c.cliente, canal: c.canal, tipo: c.tipo, assunto: c.assunto, nota: c.nota, estado: c.estado,
+  categoria: c.categoria, id: c.id, cliente: c.cliente, canal: c.canal, tipo: c.tipo, assunto: c.assunto, nota: c.nota, estado: c.estado,
   pedido: c.pedido, autor: c.autor, em: c.em, versao: c.ver, atualizadoEm: c.atualizado_em,
 });
 
@@ -33,8 +33,9 @@ export async function operar(db, sessao, b) {
   if (b.acao === 'criar') {
     const c = typeof b.cliente === 'string' ? await db.prepare('SELECT id, cc, tc FROM clientes WHERE id = ?').bind(b.cliente).first() : null;
     if (!c || !podeLer(sessao, c)) throw new Falha(404, 'Cliente indisponível.');
+    if (b.tipo === 'nota') b = {...b, canal:'outro'};
     if (!CANAIS.includes(b.canal)) throw new Falha(422, 'Escolha um canal válido.');
-    if (!TIPOS.includes(b.tipo)) throw new Falha(422, 'Escolha se é um contacto ou uma solicitação.');
+    if (!TIPOS.includes(b.tipo)) throw new Falha(422, 'Escolha Nota, Conversa ou Solicitação.');
     const assunto = texto(b.assunto, 160, 'Indique o assunto (até 160 caracteres).', true);
     const nota = texto(b.nota, 4000, 'A nota tem no máximo 4000 caracteres.');
     let pedido = null;
@@ -45,10 +46,12 @@ export async function operar(db, sessao, b) {
     }
     // Sem estado indicado: contacto nasce resolvido, solicitação nasce em aberto.
     if (b.estado !== undefined && !ESTADOS.includes(b.estado)) throw new Falha(422, 'Estado inválido.');
-    const estado = b.estado || (b.tipo === 'contacto' ? 'resolvido' : 'aberto');
+    const estado = b.estado || (b.tipo === 'solicitacao' ? 'aberto' : 'resolvido');
+    const categoria = ['nota','conversa'].includes(b.tipo) ? b.tipo : 'legado';
+    const tipo = categoria === 'legado' ? b.tipo : 'contacto';
     const id = 'k_' + aleatorio(8);
-    await db.prepare('INSERT INTO contactos (id,cliente,canal,tipo,assunto,nota,estado,pedido,autor,em,ver,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)')
-      .bind(id, c.id, b.canal, b.tipo, assunto, nota, estado, pedido, sessao.id, agora, agora).run();
+    await db.prepare('INSERT INTO contactos (id,cliente,canal,tipo,assunto,nota,estado,pedido,autor,em,ver,atualizado_em,categoria) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)')
+      .bind(id, c.id, b.canal, tipo, assunto, nota, estado, pedido, sessao.id, agora, agora, categoria).run();
     await auditar(db, sessao.id, 'contacto.criado', 'contacto', id, { cliente: c.id, canal: b.canal, tipo: b.tipo });
     return paraFront(await db.prepare('SELECT * FROM contactos WHERE id = ?').bind(id).first());
   }

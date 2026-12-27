@@ -1,6 +1,6 @@
 // Ensaio visual isolado: Worker real sobre D1 em memória, com dados descartáveis. Nada é gravado em disco.
 // Uso: node scripts/ensaio-ux.mjs [--porta=8791] [--vazio]   (--vazio: contas sem clientes)
-// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) e tecnico@ensaio.test (TC); palavra-passe abaixo, só para este ensaio.
+// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) , tecnico@ensaio.test (TC) e auditor@ensaio.test (AU); palavra-passe abaixo, só para este ensaio.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -31,7 +31,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const emDias = (n) => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 const ids = {};
-for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio'], ['contabilista', 'CC', 'Rita Ensaio'], ['tecnico', 'TC', 'Tomás Ensaio']]) {
+for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio'], ['contabilista', 'CC', 'Rita Ensaio'], ['tecnico', 'TC', 'Tomás Ensaio'], ['auditor', 'AU', 'Augusto Ensaio']]) {
   ids[k] = await criarUtilizador(env.DB, env.PEPPER, { email: k + '@ensaio.test', nome, perfil, palavra: PALAVRA, deveMudar: false });
 }
 const ck = {};
@@ -80,6 +80,7 @@ if (!VAZIO) {
   }
   // Leads são semeados só quando o módulo está ativo.
   if (!MODULOS_OCULTOS.has('leads')) {
+  await env.DB.prepare('INSERT OR IGNORE INTO crm_permissoes VALUES (?,1)').bind(ids.administrativo).run();
   for (const [nome, email, servico] of [['Marta Ensaio', 'marta@ensaio.test', 'Contabilidade'], ['Rui Teste', 'rui@ensaio.test', 'IRS']]) {
     await chamar('POST', '/api/publico/lead', { nome, email, servico, telefone: '912 000 000', mensagem: 'Pedido de proposta (ensaio).', consentimento: true, origem: 'home', device_type: 'mobile' });
   }

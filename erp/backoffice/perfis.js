@@ -11,6 +11,7 @@
 
   // slug: [rótulo, ícone, perfis, ecrãs filhos]
   const ECRAS = {
+    'acompanhamento-producao': ['Acompanhamento', 'i-chart', ADMIN],
     's03-dashboard': ['Painel', 'i-grid', ALL],
     'meu-trabalho': ['O meu trabalho', 'i-user', ALL],
     's11-tarefas-lista': ['Tarefas', 'i-tasks', ALL, ['s12-tarefas-kanban', 's13-detalhe-tarefa']],
@@ -52,7 +53,7 @@
     ],
     // Administrador: painel de risco como entrada, operação e gestão.
     AD: [
-      { g: 'Painel', flat: true, items: ['s03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
+      { g: 'Painel', flat: true, items: ['acompanhamento-producao', 's03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
       { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's19-registo-horas', 's20-rentabilidade'] },
@@ -70,7 +71,7 @@
   // O Proprietário (só leitura) usa o menu da gestão, com Painel como entrada; as permissões do cargo escondem tudo o que não pode abrir.
   const papelDoCargo = (cargo) => (cargo?.sistema || cargo?.id === 'proprietario' ? 'AD' : 'AF');
   // Ecrãs cuja abertura depende de permissões (basta uma). Os restantes seguem o papel do menu.
-  const REQUER_PERM = { 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'] };
+  const REQUER_PERM = { 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'], 'acompanhamento-producao': ['acompanhamento.consultar'] };
 
   const ecraPai = (slug) => {
     if (ECRAS[slug]) return slug;

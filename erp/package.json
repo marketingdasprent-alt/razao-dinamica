@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "publicar": "node scripts/publicar.mjs",
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",

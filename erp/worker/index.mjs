@@ -2,6 +2,7 @@ import { Falha, json, corpo } from './util.mjs';
 import { listar, gravar, previa, prever, importar } from './clientes.mjs';
 import { periodo, alterar, impedir, manter, validarRegra, confirmarRegime, registarManual } from './obrigacoes.mjs';
 import * as geracao from './geracao.mjs';
+import * as acompanhamento from './acompanhamento.mjs';
 import * as tarefas from './tarefas.mjs';
 import * as horas from './horas.mjs';
 import * as acessos from './acessos.mjs';
@@ -107,6 +108,7 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/obrigacoes/impedimento') return json(200, await impedir(db, sessao, await corpo(req)));
   if (rota === 'POST /api/obrigacoes/manual') return json(200, await registarManual(db, sessao, await corpo(req)));
   if (rota === 'POST /api/obrigacoes/manter') return json(200, await manter(db, sessao, await corpo(req)));
+  if (rota === 'GET /api/acompanhamento') return json(200, await acompanhamento.consultar(db, sessao, { semana: url.searchParams.get('semana') || '' }));
   if (rota === 'GET /api/geracao') return json(200, await geracao.estado(db, sessao));
   if (rota === 'POST /api/geracao') return json(200, await geracao.operar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/leads' && !MODULOS_OCULTOS.has('leads')) return json(200, await leads.operar(db, sessao, await corpo(req)));

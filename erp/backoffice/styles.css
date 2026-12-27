@@ -5472,3 +5472,9 @@ ul + .pg-auto, ol + .pg-auto { padding-top: 4px; }
 @media (max-width: 700px) { .rf-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .rf-cab .btn { width: 100%; } }
 
 /* ===================================================================
+/* Acompanhamento da produção */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-4); } @media (max-width: 1100px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+[data-acomp] > .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--s-3) 0 var(--s-4); } @media (max-width: 700px) { [data-acomp] > .kpi-row { grid-template-columns: minmax(0, 1fr); } }
+[data-acomp] .panel { margin-top: var(--s-4); } [data-acomp] .grid-2 .panel { margin-top: 0; } [data-acomp] th.num { text-align: right; }
+.sem-intervalo { padding: 0 var(--s-3); }
+.aud-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

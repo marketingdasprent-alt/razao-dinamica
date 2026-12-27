@@ -59,6 +59,12 @@ if (!VAZIO) {
   // Regime por confirmar: sem obrigações de IVA até alguém confirmar (RD-FLUXOS-01, B09).
   await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1 WHERE id = ?').bind(cli[3].id).run();
   await env.DB.prepare("DELETE FROM obrigacoes WHERE cliente = ? AND def IN ('efat','ivad','ivap')").bind(cli[3].id).run();
+  // Acompanhamento (dono): pedidos de documentos (um em atraso, um com prazo esta semana) e horas desta semana, tudo sintético.
+  const dd = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }; const ag = Date.now();
+  for (const [pid, i, tit, prazo] of [['pe1', 0, 'Extratos bancários de novembro', dd(-6)], ['pe2', 1, 'Faturas de fornecedores', dd(-2)], ['pe3', 2, 'Mapa de férias', dd(1)]])
+    await env.DB.prepare("INSERT INTO pedidos (id,cliente,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES (?,?,?,'',?,'aberto',?,1,?,?)").bind(pid, cli[i].id, tit, prazo, ids.administrador, ag, ag).run();
+  for (const [hid, u, seg] of [['H-ens1', ids.administrador, 9000], ['H-ens2', ids.administrativo, 14400]])
+    await env.DB.prepare("INSERT INTO horas (id,utilizador,cliente,atividade,dia,segundos,faturavel,nota,origem,criado_em) VALUES (?,?,?,'Lançamentos',?,?,1,'','manual',?)").bind(hid, u, cli[0].id, dd(0), seg, ag).run();
   await rotinaDiaria(env.DB);
   // Estados variados no período de referência (mês anterior): execução, revisão, pronta e duas com impedimento.
   const hoje = new Date(); const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); const y = ref.getFullYear(), m = ref.getMonth();

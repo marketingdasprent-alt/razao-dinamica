@@ -49,6 +49,8 @@ export const CATALOGO = [
     { chave: 'equipa.consultar', acao: 'consultar', rotulo: 'Ver a equipa e os cargos' },
     { chave: 'equipa.gerir', acao: 'especifica', rotulo: 'Gerir contas da equipa', soAdmin: true },
     { chave: 'cargos.gerir', acao: 'especifica', rotulo: 'Criar cargos e editar permissões', soAdmin: true }] },
+  { area: 'acompanhamento', rotulo: 'Acompanhamento da produção', acoes: [
+    { chave: 'acompanhamento.consultar', acao: 'consultar', rotulo: 'Ver documentos em atraso, entregas e atividade da equipa' }] },
   { area: 'auditoria', rotulo: 'Auditoria', acoes: [
     { chave: 'auditoria.consultar', acao: 'consultar', rotulo: 'Consultar o registo de ações' }] },
 ];
@@ -80,7 +82,7 @@ export const PADRAO = {
   contabilista: { nome: 'Contabilista', ambito: 'carteira', permissoes: INICIAIS['legado-cc'].permissoes },
   tecnico: { nome: 'Técnico', ambito: 'carteira', permissoes: INICIAIS['legado-tc'].permissoes },
   auditor: { nome: 'Auditor', ambito: 'todos', permissoes: INICIAIS['legado-au'].permissoes },
-  proprietario: { nome: 'Proprietário', ambito: 'todos', permissoes: ['auditoria.consultar', 'equipa.consultar', 'horas.consultar_equipa'] },
+  proprietario: { nome: 'Proprietário', ambito: 'todos', permissoes: ['acompanhamento.consultar', 'auditoria.consultar', 'equipa.consultar', 'horas.consultar_equipa'] },
 };
 export async function garantirCargosPadrao(db) {
   const agora = Date.now();

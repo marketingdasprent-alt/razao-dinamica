@@ -14,6 +14,7 @@ const uuid = (p) => p + '-' + crypto.randomUUID();
 const prazo = '2026-12-31';
 const cargos = async (env, ck) => (await (await get(env, ck, '/api/cargos')).json()).cargos;
 
+const PERMISSOES_POSTERIORES_A_0017 = ['acompanhamento.consultar'];
 test('migração 0017: cargos iniciais iguais ao código, perfis mapeados e sessões preservadas', () => {
   const s = new DatabaseSync(':memory:'); s.exec('PRAGMA foreign_keys = ON');
   const fs = readdirSync(new URL('../migrations/', import.meta.url)).sort();
@@ -29,7 +30,10 @@ test('migração 0017: cargos iniciais iguais ao código, perfis mapeados e sess
   assert.equal(s.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'cargo.permissoes_alteradas'").get().n, 1); // 0018 auditada
   for (const c of linhas) {
     const i = INICIAIS[c.id];
-    assert.deepEqual([c.nome, c.sistema, c.legado, c.ambito, JSON.parse(c.permissoes)], [i.nome, i.sistema, i.legado, i.ambito, i.permissoes], c.id);
+    // O cargo de sistema usa sempre o catálogo inteiro (acessoDe); a lista guardada pode ficar atrás do código sem migração.
+    const guardadas = JSON.parse(c.permissoes);
+    const esperadas = c.sistema ? i.permissoes.filter((k) => !PERMISSOES_POSTERIORES_A_0017.includes(k)) : i.permissoes;
+    assert.deepEqual([c.nome, c.sistema, c.legado, c.ambito, guardadas], [i.nome, i.sistema, i.legado, i.ambito, esperadas], c.id);
   }
   assert.equal(s.prepare('SELECT COUNT(*) AS n FROM sessoes').get().n, 1);
 });

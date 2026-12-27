@@ -1,6 +1,14 @@
 // Armazenamento privado; a autorização por cliente ocorre no Worker antes de cada operação.
 import { Falha } from './util.mjs';
 
+// Uma repetição única quando o Supabase está a acordar ou limita (429, 5xx, 544); só para pedidos repetíveis.
+async function fetchComRepeticao(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  if (!(r.status === 429 || r.status >= 500)) return r;
+  await new Promise((f) => setTimeout(f, 800));
+  return fetch(url, opcoes);
+}
+
 export function armazenamento(env) {
   if (env.ARMAZENAMENTO === 'supabase') {
     if (!env.SUPABASE_URL || !env.SUPABASE_STORAGE_KEY || !env.SUPABASE_BUCKET) throw new Falha(503, 'Armazenamento de documentos indisponível.');
@@ -13,7 +21,7 @@ export function armazenamento(env) {
     const pedir = async (url, opcoes) => {
       let r;
       try {
-        r = await fetch(url, { ...opcoes, redirect: 'manual' });
+        r = await fetchComRepeticao(url, { ...opcoes, redirect: 'manual' });
         if ([307, 308].includes(r.status)) {
           const alvo = new URL(r.headers.get('location') || '', url);
           const ref = base.hostname.slice(0, -'.supabase.co'.length);
@@ -37,6 +45,10 @@ export function armazenamento(env) {
     const origem = `https://${base.hostname.slice(0, -'.supabase.co'.length)}.storage.supabase.co/storage/v1/object/`;
     return {
       async put(chave, bytes, opcoes) {
+        const info = await pedir(origem.replace('/object/', '/bucket/') + bucket, { headers: headers() });
+        const destino = info.ok && await info.json().catch(() => null);
+        if (destino?.id !== env.SUPABASE_BUCKET || destino.public !== false)
+          throw new Falha(503, 'Não foi possível confirmar o armazenamento privado.');
         const r = await pedir(origem + bucket + '/' + caminho(chave), { method: 'POST', headers: { ...headers(), 'Content-Type': opcoes.httpMetadata.contentType, 'x-upsert': 'false' }, body: bytes });
         if (!r.ok) { console.error('Armazenamento recusou operação:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
       },

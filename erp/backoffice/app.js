@@ -308,7 +308,8 @@
   // Regras por perfil centralizadas em perfis.js (também testadas em Node).
   const UI = window.RDUI;
   const { ALL, GESTAO } = UI;
-  const inicio = () => '#/' + UI.inicio(app.role);
+  const entrada = () => app.real && app.cargo?.id === 'proprietario' && podeP('acompanhamento.consultar') ? 'acompanhamento-producao' : UI.inicio(app.role);
+  const inicio = () => '#/' + entrada();
   const navParent = (slug) => UI.ecraPai(slug);
   const allowed = (slug) => !UI.ocultoMvp(slug, true) && UI.permitido(slug, app.role, app.perfil, app.real ? app.perm : null);
   const podeP = (k) => !!app.perm?.has(k);
@@ -2696,6 +2697,72 @@
   S['s24-relatorios'] = () => page('Relatórios', 'Modelos com exportação Excel e PDF. Cada exportação fica registada na auditoria.', '',
     table([{ h: 'Relatório', f: (r) => `<strong>${r[0]}</strong><div class="sub">${r[1]}</div>` }, { h: 'Formatos', f: (r) => r[2] }, { h: 'Última geração', f: (r) => r[3] }, { h: '<span class="sr-only">Ações</span>', f: (r) => btn('Gerar', { cls: 'btn-sm', icon: 'i-download', action: 'toast', attrs: `data-msg="Relatório ${esc(r[0])} gerado (simulação, dados sintéticos)."` }) }],
       [['Mapa mensal de obrigações', 'Estados, fases e evidências por cliente', 'Excel, PDF', '08/12/2026'], ['Obrigações em atraso', 'Por responsável e por cliente', 'Excel, PDF', '09/12/2026'], ['Conta corrente de honorários', 'Dívida e antiguidade', 'Excel', '01/12/2026'], ['Rentabilidade por cliente', 'Avença, horas e margem', 'Excel', '30/11/2026'], ['Carga da equipa', 'Horas planeadas e registadas', 'Excel, PDF', 'Nunca'], ['Registo de revelações de acessos', 'Para auditoria do cofre', 'Excel', '01/12/2026']], { label: 'Relatórios' }));
+  /* ---------- Acompanhamento da produção (só leitura, Proprietário e Administrador) ---------- */
+  const acomp = { dados: null, erro: false, semana: '' };
+  const diaCurto = (iso) => { const [, m, d] = String(iso).split('-'); return d + '/' + m; };
+  const atrasoTxt = (n) => n === 1 ? '1 dia' : n + ' dias';
+  S['acompanhamento-producao'] = (q) => {
+    if (q.semana !== undefined && q.semana !== acomp.semana) { acomp.semana = /^20\d{2}-\d{2}-\d{2}$/.test(q.semana) ? q.semana : ''; acomp.dados = null; }
+    return page('Acompanhamento da produção', 'Tudo o que está a acontecer no gabinete: documentos, entregas e atividade de cada colaborador. Só leitura.', '',
+      `<div data-acomp>${acomp.dados ? acompHtml(acomp.dados) : stateBox('loading', { title: 'A carregar o acompanhamento' })}</div>`);
+  };
+  function acompHtml(d) {
+    const t = d.totais, de = d.semana.de, ate = d.semana.ate;
+    const somaDias = (iso, n) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const nav = `<div class="toolbar"><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, -7) })}">${ic('i-chevron-left', 'i-sm')} Semana anterior</a><strong class="sem-intervalo">${diaCurto(de)} a ${diaCurto(ate)}</strong><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, 7) })}">Semana seguinte ${ic('i-chevron-right', 'i-sm')}</a>${acomp.semana ? `<a class="btn btn-ghost" href="#/acompanhamento-producao">Esta semana</a>` : ''}</div>`;
+    const k = (cls, icon, label, v, note, href) => `<${href ? 'a' : 'div'} class="kpi-card ${cls}${v === 0 ? ' zero' : ''}" ${href ? `href="${href}"` : ''}><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${v}</span>${note ? `<span class="note">${note}</span>` : ''}</span></${href ? 'a' : 'div'}>`;
+    const kpis = `<div class="kpi-row">
+      ${k('danger', 'i-alert', 'Documentos em atraso', t.documentosEmAtraso, 'Pedidos aos clientes por receber', url('s18-pedidos-documentos', { e: 'aberto', at: '1' }))}
+      ${k('doc', 'i-inbox', 'Documentos da semana', t.documentosPrazoSemana + t.documentosRecebidosSemana, t.documentosPrazoSemana + ' com prazo, ' + t.documentosRecebidosSemana + ' recebidos', '')}
+      ${k('danger', 'i-alert', 'Obrigações em atraso', t.obrigacoesAtrasadas, '', url('s08-mapa-mensal', {}))}
+      ${k('', 'i-check-sq', 'Entregas da semana', t.entregasSemana, 'Obrigações submetidas ou concluídas', '')}
+      ${k('danger', 'i-tasks', 'Tarefas em atraso', t.tarefasAtrasadas, t.tarefasConcluidasSemana + ' concluídas na semana', url('s11-tarefas-lista', {}))}
+      ${k('', 'i-clock', 'Horas registadas', String(t.horasSemana).replace('.', ',') + ' h', 'Toda a equipa, esta semana', '')}
+    </div>`;
+    const tab = (cols, rows, vazioT, vazio, label) => table(cols, rows, { label, sticky: true, emptyIcon: 'i-check', emptyTitle: vazioT, empty: vazio });
+    const lnkCli = (id, nome) => id ? `<a href="${url('s06-ficha-cliente', { id })}">${esc(nome)}</a>` : esc(nome);
+    const colab = tab([
+      { h: 'Colaborador', f: (c) => `<strong>${esc(c.nome)}</strong><br><span class="muted">${esc(c.cargo)}</span>` },
+      { h: 'Entregas', cls: 'num', f: (c) => c.entregasSemana },
+      { h: 'Tarefas concluídas', cls: 'num', f: (c) => c.tarefasConcluidasSemana },
+      { h: 'Documentos', cls: 'num', f: (c) => c.documentosSemana },
+      { h: 'Horas', cls: 'num', f: (c) => String(c.horasSemana).replace('.', ',') + ' h' },
+      { h: 'Tarefas abertas', cls: 'num', f: (c) => c.tarefasAbertas },
+      { h: 'Em atraso', cls: 'num', f: (c) => c.tarefasAtrasadas + c.obrigacoesAtrasadas ? tone(c.tarefasAtrasadas + (c.tarefasAtrasadas === 1 ? ' tarefa' : ' tarefas') + ' · ' + c.obrigacoesAtrasadas + (c.obrigacoesAtrasadas === 1 ? ' obrigação' : ' obrigações'), 'danger') : '<span class="muted">Nenhum</span>' },
+      { h: 'Última atividade', f: (c) => c.ultimaAtividade ? QUANDO(c.ultimaAtividade) : '<span class="muted">Sem atividade</span>' },
+    ], d.colaboradores, 'Sem atividade registada', 'Ainda ninguém registou trabalho nesta semana.', 'Atividade por colaborador');
+    const atraso = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento pedido', f: (r) => esc(r.titulo) },
+      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
+    ], d.docsAtraso, 'Nenhum documento em atraso', 'Todos os pedidos aos clientes estão dentro do prazo.', 'Documentos em atraso');
+    const semanaPrazo = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento pedido', f: (r) => esc(r.titulo) },
+      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Estado', f: (r) => r.estado === 'recebido' ? tone('Recebido, por validar', 'warning') : tone('Aberto', 'neutral') },
+    ], d.docsSemanaPrazo, 'Sem prazos esta semana', 'Nenhum pedido de documentos vence nesta semana.', 'Pedidos com prazo nesta semana');
+    const recebidos = tab([
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Documento', f: (r) => esc(r.nome) }, { h: 'Pasta', f: (r) => esc(r.pasta) }, { h: 'Registado por', f: (r) => esc(r.por) },
+    ], d.docsRecebidos, 'Sem documentos novos', 'Nenhum documento foi carregado nesta semana.', 'Documentos recebidos');
+    const ent = tab([
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Obrigação', f: (r) => esc(r.obrigacao) }, { h: 'Resultado', f: (r) => tone(r.estado, r.estado === 'Concluída' ? 'success' : 'info') }, { h: 'Por', f: (r) => esc(r.por) },
+    ], d.entregas, 'Sem entregas', 'Nenhuma obrigação foi submetida ou concluída nesta semana.', 'Entregas da semana');
+    const tkAtraso = tab([
+      { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Tarefa', f: (r) => esc(r.titulo) }, { h: 'Responsável', f: (r) => esc(r.responsavel) }, { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
+    ], d.tarefasAtraso, 'Nenhuma tarefa em atraso', 'Todas as tarefas abertas estão dentro do prazo.', 'Tarefas em atraso');
+    const recente = d.recente?.length ? `<ol class="aud-lista">${d.recente.map((e) => `<li><span class="muted">${QUANDO(e.em)}</span> ${quemAud(e)} · ${esc(NOMES_ACAO[e.acao] || e.acao)}${e.cliente ? ' · ' + esc(e.cliente) : ''}</li>`).join('')}</ol>` : '<p class="muted">Sem movimentos recentes.</p>';
+    return `${nav}${kpis}
+      ${panel('Atividade por colaborador', colab, '', true)}
+      <div class="grid-2">${panel('Documentos em atraso (' + t.documentosEmAtraso + ')', atraso, '', true)}${panel('Pedidos com prazo esta semana (' + t.documentosPrazoSemana + ')', semanaPrazo, '', true)}</div>
+      <div class="grid-2">${panel('Documentos recebidos esta semana (' + t.documentosRecebidosSemana + ')', recebidos, '', true)}${panel('Entregas da semana (' + t.entregasSemana + ')', ent, '', true)}</div>
+      ${panel('Tarefas em atraso (' + t.tarefasAtrasadas + ')', tkAtraso, '', true)}
+      ${panel('Movimentos recentes', recente, link('#/s25-auditoria', 'Ver registo completo', 'btn btn-ghost'))}
+      <p class="muted">Atualizado em ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}. Contagens a partir dos registos do ERP; as horas só incluem o que a equipa registou.</p>`;
+  }
+  async function carregarAcompanhamento() {
+    const alvo = document.querySelector('[data-acomp]'); if (!alvo || !app.real) return;
+    try { acomp.dados = await pedir('acompanhamento' + (acomp.semana ? '?semana=' + acomp.semana : '')); acomp.erro = false; alvo.innerHTML = acompHtml(acomp.dados); }
+    catch (x) { alvo.innerHTML = x.status === 403 ? stateBox('denied', { title: 'Sem permissão', text: 'O seu cargo não inclui o acompanhamento da produção.', actions: '' }) : stateBox('error', { title: 'Acompanhamento indisponível', text: 'O servidor não respondeu. Tente novamente.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-acompanhamento' }) }); }
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-action="recarregar-acompanhamento"]')) carregarAcompanhamento(); });
   S['s25-auditoria'] = (q) => app.real ? page('Auditoria', 'Ninguém edita nem apaga eventos.', '',
     superficie(`<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['cofre', 'Consultas e alertas do cofre'], ['login', 'Sessões'], ['reautenticacao', 'Confirmações de palavra-passe'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><select class="select" name="cliente" aria-label="Cliente"><option value="">Todos os clientes</option>${carteiraVisivel().slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-PT')).map((c) => `<option value="${esc(c.id)}"${(q.cliente || '') === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button>${q.acao || q.de || q.ate || q.cliente ? link('#/s25-auditoria', 'Limpar filtros', 'btn-ghost') : ''}</form>`, `<div data-auditoria-lista>${stateBox('loading')}</div>`))
   : page('Auditoria', 'Registo imutável de eventos. Ninguém edita ou apaga registos, incluindo o administrador.', btn('Exportar', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada (fica registada)."' }),
@@ -2803,7 +2870,7 @@
     `<div class="grid g-2">${['loading', 'empty', 'error', 'denied', 'confirm', 'success', 'unavailable', 'expired'].map((k, i) => panel(['1. A carregar', '2. Vazio', '3. Erro', '4. Sem permissões', '5. Confirmação', '6. Sucesso', '7. Dados indisponíveis', '8. Sessão expirada'][i], k === 'confirm' ? stateBox('confirm', { actions: `${btn('Cancelar')}${btn('Reabrir novembro de Padaria Lumivale', { cls: 'btn-danger', action: 'demo-confirm' })}` }) : stateBox(k))).join('')}</div>`);
   const SCREENS = [
     ['Autenticação', [['s01-login', 'Iniciar sessão'], ['s02-recuperacao-acesso', 'Recuperar acesso']]],
-    ['Operação fiscal', [['s03-dashboard', 'Painel'], ['s08-mapa-mensal', 'Mapa mensal de obrigações'], ['s09-detalhe-obrigacao', 'Detalhe da obrigação'], ['s10-calendario-fiscal', 'Calendário fiscal'], ['s11-tarefas-lista', 'Tarefas em lista'], ['s12-tarefas-kanban', 'Tarefas em Kanban'], ['s13-detalhe-tarefa', 'Detalhe de tarefa'], ['s14-fecho-mensal', 'Fecho mensal']]],
+    ['Operação fiscal', [['s03-dashboard', 'Painel'], ['acompanhamento-producao', 'Acompanhamento da produção'], ['s08-mapa-mensal', 'Mapa mensal de obrigações'], ['s09-detalhe-obrigacao', 'Detalhe da obrigação'], ['s10-calendario-fiscal', 'Calendário fiscal'], ['s11-tarefas-lista', 'Tarefas em lista'], ['s12-tarefas-kanban', 'Tarefas em Kanban'], ['s13-detalhe-tarefa', 'Detalhe de tarefa'], ['s14-fecho-mensal', 'Fecho mensal']]],
     ['Clientes e documentos', [['s04-clientes', 'Clientes'], ['s05-novo-cliente', 'Novo cliente e onboarding'], ['s06-ficha-cliente', 'Ficha 360 do cliente'], ['s07-cofre-acessos', 'Cofre de acessos'], ['s07-cofre-acessos?pedido=1', 'Pedido de acesso'], ['s17-documentos', 'Documentos'], ['s18-pedidos-documentos', 'Pedidos de documentos'], ['s21-leads', 'Leads e onboarding']]],
     ['Financeiro', [['s15-contratos', 'Contratos e avenças'], ['s16-honorarios', 'Honorários e cobranças'], ['s19-registo-horas', 'Registo de horas'], ['s20-rentabilidade', 'Rentabilidade']]],
     ['Equipa e administração', [['s27-configuracoes?sec=regras', 'Motor de obrigações'], ['s22-equipa', 'Equipa e carga'], ['s23-permissoes', 'Utilizadores e permissões'], ['s24-relatorios', 'Relatórios'], ['s25-auditoria', 'Auditoria'], ['s26-integracoes', 'Integrações'], ['s27-configuracoes', 'Configurações']]],
@@ -2895,7 +2962,7 @@
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
     const q = Object.fromEntries(new URLSearchParams(qs));
-    return { slug: path || UI.inicio(app.role), q };
+    return { slug: path || entrada(), q };
   }
   function crumbsFor(slug, q) {
     const base = [['Razão Dinâmica', inicio()]];
@@ -3765,7 +3832,7 @@
   setInterval(() => { if (!document.hidden) carregarFeedAud(); }, 30000);
   document.addEventListener('submit', (e) => { if (!e.target.matches('[data-auditoria-filtro]')) return; e.preventDefault(); location.hash = url('s25-auditoria', Object.fromEntries(new FormData(e.target))); });
   document.addEventListener('click', (e) => { if (e.target.closest('[data-auditoria-repetir]')) carregarAuditoria(); });
-  window.addEventListener('hashchange', () => { setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); });
+  window.addEventListener('hashchange', () => { setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); });
   async function carregarRegistoCofre() {
     const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
     try {
@@ -4075,7 +4142,7 @@
     botao.disabled = true; botao.setAttribute('aria-busy', 'true'); dCarregar();
     try { await arrancar(); } catch (x) { app.falhaArranque = x.status ? x.message : 'O servidor não respondeu.'; }
     render();
-    if (!app.falhaArranque) { setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); }
+    if (!app.falhaArranque) { setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-action="repetir-arranque"]'); if (b) dRepetirArranque(b); });
   /* <<< ESTADOS DE ARRANQUE (D, B42) <<< */
@@ -5138,7 +5205,7 @@
     if (r && (r.status === 200 || r.status === 401)) {
       app.real = true; avisoReal();
       if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { app.falhaArranque = 'Não foi possível carregar os dados.'; } }
-      render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); return;
+      render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); return;
     }
     app.real = true; app.falhaArranque = 'Servidor indisponível.'; render();
   })();

@@ -74,6 +74,21 @@ export const INICIAIS = {
   // auditoria.consultar acrescentada pela migração 0018 (decisão de 15/12).
   'legado-au': { nome: 'Auditor (antigo)', sistema: 0, legado: 'AU', ambito: 'todos', permissoes: ['horas.consultar_equipa', 'auditoria.consultar'] },
 };
+// Cargos normais oferecidos a contas novas (sem o rótulo "antigo"). Criados na primeira utilização, sem migração, e nunca
+// alteram os existentes (INSERT OR IGNORE). O "Proprietário" é só de leitura: acompanha a produção, não altera nada.
+export const PADRAO = {
+  contabilista: { nome: 'Contabilista', ambito: 'carteira', permissoes: INICIAIS['legado-cc'].permissoes },
+  tecnico: { nome: 'Técnico', ambito: 'carteira', permissoes: INICIAIS['legado-tc'].permissoes },
+  auditor: { nome: 'Auditor', ambito: 'todos', permissoes: INICIAIS['legado-au'].permissoes },
+  proprietario: { nome: 'Proprietário', ambito: 'todos', permissoes: ['auditoria.consultar', 'equipa.consultar', 'horas.consultar_equipa'] },
+};
+export async function garantirCargosPadrao(db) {
+  const agora = Date.now();
+  for (const [id, c] of Object.entries(PADRAO)) {
+    await db.prepare('INSERT OR IGNORE INTO cargos (id,nome,sistema,legado,ambito,permissoes,ver,criado_em,atualizado_em) VALUES (?,?,0,NULL,?,?,1,?,?)')
+      .bind(id, c.nome, c.ambito, JSON.stringify([...c.permissoes].sort()), agora, agora).run();
+  }
+}
 export const CARGO_DO_PERFIL = { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc', AU: 'legado-au' };
 // Código guardado em utilizadores.perfil (coluna antiga com CHECK) para cargos novos: AU nunca dá acesso por si, falha fechado.
 export const PERFIL_DO_CARGO = (c) => (c?.sistema ? 'AD' : c?.id === 'administrativo' ? 'AF' : c?.legado || 'AU');

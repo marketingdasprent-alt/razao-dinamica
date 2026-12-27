@@ -1,7 +1,7 @@
 // Gestão de contas da equipa (B04): só o Administrador; tudo auditado, sem segredos no registo.
 import { Falha, aleatorio, derivar, sha256, ITERACOES } from './util.mjs';
 import { auditar, criarUtilizador, exigirReautenticacao, palavraTemporaria, validarPalavra } from './auth.mjs';
-import { exigir, tem, carregarAcesso, lugarResponsavel, rotuloAutor } from './permissoes.mjs';
+import { exigir, tem, carregarAcesso, lugarResponsavel, rotuloAutor, garantirCargosPadrao } from './permissoes.mjs';
 import { restaAdministrador, atribuir } from './cargos.mjs';
 
 const exigirAdmin = (sessao) => exigir(sessao, 'equipa.gerir', 'Só o Administrador gere contas da equipa.');
@@ -33,10 +33,12 @@ export async function criar(db, pepper, sessao, b) {
   const gerada = b?.palavra ? null : palavraTemporaria();
   // Contas novas recebem sempre um cargo; o perfil antigo deixa de ser aceite pela API.
   if (typeof b?.cargo !== 'string') throw new Falha(422, 'Escolha um cargo válido.');
-  const g = await db.prepare('SELECT legado FROM cargos WHERE id = ?').bind(b.cargo).first();
+  await garantirCargosPadrao(db);
+  const g = await db.prepare('SELECT legado,nome FROM cargos WHERE id = ?').bind(b.cargo).first();
   if (g?.legado) throw new Falha(422, 'Os cargos antigos não podem ser atribuídos a contas novas.');
   const id = await criarUtilizador(db, pepper, { email: b?.email, nome: b?.nome, cargo: b.cargo, palavra: gerada || b.palavra, deveMudar: true });
-  await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { cargo: b.cargo });
+  // O registo mostra quem foi criado (nome e email) e com que cargo, não só o identificador.
+  await auditar(db, sessao.id, 'utilizador.criado', 'utilizador', id, { nome: String(b?.nome || '').trim(), email: String(b?.email || '').trim().toLowerCase(), cargo: b.cargo, cargoNome: g?.nome || b.cargo });
   return gerada ? { id, palavra: gerada } : { id };
 }
 

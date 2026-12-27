@@ -1,6 +1,6 @@
 // Ensaio visual isolado: Worker real sobre D1 em memória, com dados descartáveis. Nada é gravado em disco.
 // Uso: node scripts/ensaio-ux.mjs [--porta=8791] [--vazio]   (--vazio: contas sem clientes)
-// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) , tecnico@ensaio.test (TC) e auditor@ensaio.test (AU); palavra-passe abaixo, só para este ensaio.
+// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) , tecnico@ensaio.test (TC) auditor@ensaio.test (AU) e proprietario@ensaio.test (Proprietário, só leitura); palavra-passe abaixo, só para este ensaio.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -9,6 +9,7 @@ import { d1 } from '../tests/_helpers.mjs';
 import { tratar, MODULOS_OCULTOS } from '../worker/index.mjs';
 import { rotinaDiaria } from '../worker/geracao.mjs';
 import { criarUtilizador } from '../worker/auth.mjs';
+import { garantirCargosPadrao } from '../worker/permissoes.mjs';
 import { aleatorio, derivar, ITERACOES } from '../worker/util.mjs';
 
 const arg = (k, v) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || v;
@@ -34,6 +35,9 @@ const ids = {};
 for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio'], ['contabilista', 'CC', 'Rita Ensaio'], ['tecnico', 'TC', 'Tomás Ensaio'], ['auditor', 'AU', 'Augusto Ensaio']]) {
   ids[k] = await criarUtilizador(env.DB, env.PEPPER, { email: k + '@ensaio.test', nome, perfil, palavra: PALAVRA, deveMudar: false });
 }
+// Proprietário (só leitura), para ensaiar o acompanhamento da produção. Conta fictícia, só neste ensaio.
+await garantirCargosPadrao(env.DB);
+ids.proprietario = await criarUtilizador(env.DB, env.PEPPER, { email: 'proprietario@ensaio.test', nome: 'Paula Direção Ensaio', cargo: 'proprietario', palavra: PALAVRA, deveMudar: false });
 const ck = {};
 for (const k of Object.keys(ids)) ck[k] = (await chamar('POST', '/api/auth/entrar', { email: k + '@ensaio.test', palavra: PALAVRA })).headers.get('set-cookie').split(';')[0];
 

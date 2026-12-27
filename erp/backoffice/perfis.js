@@ -67,7 +67,8 @@
   const VEDADOS = { CC: SO_GESTAO, TC: SO_GESTAO, AU: SO_GESTAO };
   const papelDe = (perfil) => MENU_DE[perfil] || 'AF';
   // Cargos (2026-12-15): o cargo de sistema usa o menu do Administrador; os outros, o do Administrativo filtrado pelas permissões.
-  const papelDoCargo = (cargo) => (cargo?.sistema ? 'AD' : 'AF');
+  // O Proprietário (só leitura) usa o menu da gestão, com Painel como entrada; as permissões do cargo escondem tudo o que não pode abrir.
+  const papelDoCargo = (cargo) => (cargo?.sistema || cargo?.id === 'proprietario' ? 'AD' : 'AF');
   // Ecrãs cuja abertura depende de permissões (basta uma). Os restantes seguem o papel do menu.
   const REQUER_PERM = { 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'] };
 

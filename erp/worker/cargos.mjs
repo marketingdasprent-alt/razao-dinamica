@@ -1,7 +1,7 @@
 // Gestão de cargos (DECISIONS 2026-12-15): só quem tem cargos.gerir (cargo de sistema Administrador). Tudo auditado.
 import { Falha, aleatorio } from './util.mjs';
 import { auditar } from './auth.mjs';
-import { CATALOGO, TODAS, exigir, validarPermissoes, PERFIL_DO_CARGO } from './permissoes.mjs';
+import { CATALOGO, TODAS, exigir, validarPermissoes, PERFIL_DO_CARGO, garantirCargosPadrao } from './permissoes.mjs';
 
 const lerLista = (s) => { try { return JSON.parse(s || '[]'); } catch { return []; } };
 const paraFront = (c, n = 0) => ({ id: c.id, nome: c.nome, sistema: !!c.sistema, legado: c.legado || null, ambito: c.ambito,
@@ -22,6 +22,7 @@ const nomeRepetido = (e) => /UNIQUE/i.test(String(e?.message)) ? new Falha(409, 
 
 export async function listar(db, sessao) {
   exigir(sessao, 'equipa.consultar');
+  await garantirCargosPadrao(db);
   const { results } = await db.prepare(`SELECT g.*, (SELECT COUNT(*) FROM utilizadores u WHERE u.cargo = g.id AND u.ativo = 1) AS n
     FROM cargos g ORDER BY g.sistema DESC, g.legado IS NOT NULL, g.nome`).all();
   return { catalogo: CATALOGO, cargos: results.map((c) => paraFront(c, c.n)) };

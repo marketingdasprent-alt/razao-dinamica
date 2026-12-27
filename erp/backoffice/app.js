@@ -3627,7 +3627,7 @@
   }
   function linhasReais(y, m) {
     const d = periodos.get(chavePer(y, m));
-    if (!d) return [];
+    if (!d) { if (!aCarregar.has(chavePer(y, m)) && !falhados.has(chavePer(y, m))) carregarPeriodo(y, m).then(render, () => toast('Não foi possível carregar o período.', { error: true })); return []; }
     const porCliente = new Map(d.linhas.map((l) => [l.c, l.celulas]));
     return R.clients.map((client) => {
       const cells = {};
@@ -3725,11 +3725,11 @@
     'portal.login.ok': 'Entrou no portal', 'portal.login.falhou': 'Falhou a entrada no portal', 'portal.login.bloqueado': 'Conta do portal bloqueada', 'portal.documento.entregue': 'Entregou documento pelo portal',
     'portal.conta.criada': 'Criou conta do portal', 'portal.conta.desativada': 'Desativou conta do portal', 'portal.conta.palavra_reposta': 'Repôs palavra-passe do portal', 'portal.palavra.alterada': 'Alterou a palavra-passe do portal', 'portal.palavra.falhou': 'Falhou a alteração da palavra-passe do portal' };
   const PERFIS_AUD = { SG: 'Administrador', AD: 'Administrador', AF: 'Administrativo', CC: 'Contabilista', TC: 'Técnico', AU: 'Auditor' };
-  const ROTULOS_AUD = { desde: 'Desde', retoma: 'Retoma', ultimo_mes: 'Último mês', periodo: 'Período', criadas: 'Obrigações criadas', nao_aplicaveis: 'Passaram a Não aplicável', transferidos: 'Trabalhos transferidos', destino: 'Recebeu o trabalho', clientes: 'Clientes', obrigacoes: 'Obrigações', tarefas: 'Tarefas', impedimentos: 'Impedimentos', de: 'De', para: 'Para', tipo: 'Tipo', plataforma: 'Plataforma', motivo: 'Motivo', dia: 'Dia', total: 'Total', cargo: 'Cargo', estado: 'Estado', nome: 'Nome', titulo: 'Título', perfil: 'Perfil', antes: 'Antes', depois: 'Depois', nota: 'Nota', versao: 'Versão', origem: 'Origem', permissoes: 'Permissões', ambito: 'Clientes visíveis', campos: 'Campos', canal: 'Canal', justificacao: 'Justificação', sessoesTerminadas: 'Sessões terminadas', exigir: 'Exigir palavra-passe', limite: 'Limite', revelacoes10min: 'Senhas em 10 min', ip: 'Origem (código)', autor_tecnico: 'Pedido por' };
-  const quemAud = (e) => e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador) ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : esc(e.utilizador)) + ' <span class="muted">(portal)</span>' : esc(e.utilizador) + (e.perfil ? ` <span class="muted">(${esc(PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
+  const ROTULOS_AUD = { desde: 'Desde', retoma: 'Retoma', ultimo_mes: 'Último mês', periodo: 'Período', criadas: 'Obrigações criadas', nao_aplicaveis: 'Passaram a Não aplicável', transferidos: 'Trabalhos transferidos', destino: 'Recebeu o trabalho', clientes: 'Clientes', obrigacoes: 'Obrigações', tarefas: 'Tarefas', impedimentos: 'Impedimentos', de: 'De', para: 'Para', tipo: 'Tipo', plataforma: 'Plataforma', motivo: 'Motivo', dia: 'Dia', total: 'Total', cargo: 'Cargo', cargoNome: 'Cargo', email: 'Email', conta: 'Conta', estado: 'Estado', nome: 'Nome', titulo: 'Título', perfil: 'Perfil', antes: 'Antes', depois: 'Depois', nota: 'Nota', versao: 'Versão', origem: 'Origem', permissoes: 'Permissões', ambito: 'Clientes visíveis', campos: 'Campos', canal: 'Canal', justificacao: 'Justificação', sessoesTerminadas: 'Sessões terminadas', exigir: 'Exigir palavra-passe', limite: 'Limite', revelacoes10min: 'Senhas em 10 min', ip: 'Origem (código)', autor_tecnico: 'Pedido por' };
+  const quemAud = (e) => e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador) ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : esc(e.utilizador)) + ' <span class="muted">(portal)</span>' : esc(e.utilizador) + ((e.cargoNome || e.perfil) ? ` <span class="muted">(${esc(e.cargoNome || PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
   // Identificadores internos viram nomes ou saem do texto; o detalhe completo fica na dica da célula.
   const detalheAud = (x) => Object.entries(x || {}).map(([k, v]) => {
-    if (v == null || v === '' || k === 'cliente') return '';
+    if (v == null || v === '' || k === 'cliente' || (k === 'cargo' && x.cargoNome)) return '';
     if (k === 'segundos') return 'Duração: ' + fmtHM(v);
     if (typeof v === 'string' && /^u_/.test(v)) return (k === 'de' ? 'Colaborador' : ROTULOS_AUD[k] || k) + ': ' + (R.users.find((u) => u.id === v)?.name || 'utilizador removido');
     if (typeof v === 'string' && (/^[a-z]{1,2}_[0-9a-f]{8,}$/.test(v) || /^[A-Z]-[0-9a-f-]{30,}$/i.test(v))) return '';
@@ -4054,12 +4054,14 @@
     periodos.clear(); falhados.clear();
     R.pedidos = d.pedidos || [];
     // Períodos em falha ficam em `falhados` e cada ecrã mostra o seu erro; não bloqueiam a aplicação.
-
+    await Promise.allSettled([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras(), aCarregarCrono(), carregarGeracao()]);
     fict = '';
   }
   function avisoReal() {
     const banner = document.querySelector('.proto-banner');
-    if (banner) banner.innerHTML = '<span class="dot" aria-hidden="true"></span><strong>Avaliação com dados fictícios.</strong> <span class="long">Não introduza dados ou credenciais reais.</span>';
+    // Dados reais em uso: a faixa de avaliação sai e a altura que ela ocupava volta a zero.
+    if (banner) banner.remove();
+    document.documentElement.style.setProperty('--banner-h', '0px');
   }
   /* >>> ESTADOS DE ARRANQUE (D, B42) >>> */
   const dCarregar = () => { $('#app').innerHTML = `<main id="conteudo" class="content d-arranque">${stateBox('loading')}</main>`; };
@@ -5297,7 +5299,7 @@
       };
       alvo.innerHTML = table([
         { h: 'Nome', f: (u) => esc(u.nome) + (u.id === app.me ? ' <span class="muted">(você)</span>' : '') }, { h: 'Email', f: (u) => esc(u.email) },
-        { h: 'Cargo', f: (u) => esc(u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
+        { h: 'Cargo', f: (u) => esc((u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil).replace(/\s*\(antigo\)\s*$/i, '')) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
         { h: 'Estado', f: estado },
         ...(admin ? [{ h: 'Sessões ativas', f: (u) => String(u.sessoes ?? 0), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: (u) => `<div class="acoes-linha">${acoes(u)}</div>` }] : []),
       ], utilizadores, { label: naAba ? 'Contas desativadas' : 'Utilizadores', empty: naAba ? 'Nenhuma conta desativada. As contas desativadas ficam aqui para consulta e podem ser reativadas.' : 'Sem utilizadores.' });
@@ -5461,7 +5463,7 @@
     const u = (c1.utilizadores || []).find((x) => x.id === id); if (!u) return;
     try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
     const ligado = u.exigir_palavra_cofre !== 0, eu = id === app.me;
-    const opcoesCargo = c1.cargos.filter((c) => !c.legado || c.id === u.cargo).map((c) => `<option value="${esc(c.id)}" ${c.id === u.cargo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    const opcoesCargo = c1.cargos.filter((c) => !c.legado || c.id === u.cargo).map((c) => `<option value="${esc(c.id)}" ${c.id === u.cargo ? 'selected' : ''}>${esc(c.nome.replace(/\s*\(antigo\)\s*$/i, ''))}</option>`).join('');
     openLayer('modal', 'Editar colaborador', `<form id="c1-config" novalidate>
       <h3 class="c1-sec">Perfil</h3>
       <div class="field"><label for="c1-ed-nome">Nome</label><input class="input" id="c1-ed-nome" name="nome" maxlength="120" required autocomplete="off" value="${esc(u.nome)}"></div>

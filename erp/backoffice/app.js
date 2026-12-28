@@ -402,7 +402,7 @@
   /* ---------- Ecrãs de autenticação ---------- */
   function authLayout(inner) {
     const cells = Array.from({ length: 48 }, (_, i) => `<i class="${[3, 9, 10, 17, 22, 25, 30, 33, 41].includes(i) ? 'f' : [14, 36].includes(i) ? 'g' : ''}"></i>`).join('');
-    return `<div class="auth"><div class="auth-side"><img src="assets/logo-rd-compacta-cor-fundo-escuro.svg" width="769" height="204" alt="Razão Dinâmica"><p class="big">Cada cliente, cada obrigação, cada mês num só mapa.</p><div class="grid-art" aria-hidden="true">${cells}</div><p class="ledger">Área reservada à equipa do gabinete.${app.real ? '' : ' Acesso com autenticação de dois fatores.'} Os clientes entram pelo portal próprio.</p></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
+    return `<div class="auth"><div class="auth-side"><img src="assets/logo-rd-compacta-cor-fundo-escuro.svg" width="769" height="204" alt="Razão Dinâmica"><p class="big">Cada cliente,<br>cada obrigação,<br>cada mês,<br><span class="big-ouro">mesmo mapa.</span></p><div class="grid-art" aria-hidden="true">${cells}</div></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
   }
   const S = {};
   // S01: só credenciais. O segundo fator foi retirado por decisão do Luiz (2026-12-14).

@@ -5522,3 +5522,12 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .auth-card .field:has(> .campo-ajuda) > :not(label):not(.campo-ajuda) { grid-column: 1 / -1; width: auto; justify-self: stretch; min-width: 0; }
 .auth-card form > .btn-block { display: flex; width: auto; min-width: 160px; margin: var(--s-4) auto 0; justify-content: center; }
 @media (max-width: 480px) { .auth-card .field > .campo-ajuda { top: auto; right: auto; margin: -8px -8px -4px; } }
+
+/* Entrada: lema em 4 linhas com "mesmo mapa" a dourado, logótipo maior e centrado, erro sem deslocar o botão. */
+.auth-side { justify-content: flex-start; gap: var(--s-10); }
+.auth-side img { height: 72px; width: auto; align-self: center; }
+.auth-side .big { max-width: none; font-size: clamp(30px, 3.2vw, 44px); line-height: 1.15; margin: auto 0; }
+.auth-side .big .big-ouro { color: var(--rd-gold); font-weight: 500; }
+.auth-card form > .err { display: block; width: 100%; margin: 0 0 var(--s-3); text-align: center; overflow-wrap: anywhere; }
+.auth-card form > .err[hidden] { display: none; }
+@media (max-width: 900px) { .auth-side { align-items: center; } .auth-side img { height: 56px; } }

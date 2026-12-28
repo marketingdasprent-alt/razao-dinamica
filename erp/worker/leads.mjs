@@ -1,18 +1,32 @@
 import { Falha, json, corpo, aleatorio, sha256 } from './util.mjs';
 import { auditar } from './auth.mjs';
 import { gravar } from './clientes.mjs';
+import { tem, carregarAcesso } from './permissoes.mjs';
 
 export const ESTADOS = ['Novo', 'Contactado', 'Qualificado', 'Proposta enviada', 'Ganho', 'Perdido'];
-const LEITURA = ['SG', 'AD', 'AF', 'CC', 'AU'];
-const ESCRITA = ['SG', 'AD', 'AF', 'CC'];
+// O acesso ao CRM decide-se pelo cargo (permissões), não pelo código de perfil antigo: o administrador gere tudo;
+// quem pode criar clientes (o lead converte-se em cliente) trabalha leads; quem só consulta a auditoria apenas lê.
+const eAdmin = (s) => ['SG', 'AD'].includes(s.perfil) || !!s.cargoInfo?.sistema;
+// Sessões reais trazem sempre as permissões do cargo; sem elas (simulações internas) vale o perfil antigo.
+const PERFIS_ESCRITA = ['SG', 'AD', 'AF', 'CC'];
+const escreve = (s) => eAdmin(s) || (s.permissoes ? tem(s, 'clientes.criar') : PERFIS_ESCRITA.includes(s.perfil));
+const le = (s) => escreve(s) || (s.permissoes ? tem(s, 'auditoria.consultar') : s.perfil === 'AU');
+// Contas ativas que trabalham leads, pelo cargo atual de cada conta (soEditores: sem administradores).
+async function contasCrm(db, soEditores) {
+  const { results } = await db.prepare('SELECT id,nome,perfil,cargo FROM utilizadores WHERE ativo=1 ORDER BY nome').all();
+  const out = [];
+  for (const u of results) { const a = await carregarAcesso(db, u); const s = { ...a, perfil: u.perfil }; if (escreve(s) && (!soEditores || !eAdmin(s))) out.push(u); }
+  return out;
+}
+
 // Formulário público: limites por hora (por IP e no total) e tamanho do pedido.
 export const LIMITE_IP = 5, LIMITE_TOTAL = 100, MAXIMO_PUBLICO = 8192;
 const HORA = 3600000;
 const SITE = ['https://razaodinamica.pt', 'https://www.razaodinamica.pt'];
 
-export const verLead = (s, l) => LEITURA.includes(s.perfil) && (['SG','AD'].includes(s.perfil) || l.atribuido_a === s.id || (!l.atribuido_a && !l.dono_origem && l.estado === 'Novo'));
-export const autorizado = async (db,s) => ['SG','AD'].includes(s.perfil) || !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads;
-const editarLead = async (db,s,l) => ['SG','AD'].includes(s.perfil) || (l.atribuido_a === s.id && !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads);
+export const verLead = (s, l) => le(s) && (eAdmin(s) || l.atribuido_a === s.id || (!l.atribuido_a && !l.dono_origem && l.estado === 'Novo'));
+export const autorizado = async (db,s) => eAdmin(s) || (escreve(s) && !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads);
+const editarLead = async (db,s,l) => eAdmin(s) || (escreve(s) && l.atribuido_a === s.id && !!(await db.prepare('SELECT pode_editar_leads FROM crm_permissoes WHERE utilizador = ?').bind(s.id).first())?.pode_editar_leads);
 const paraFront = (l, notas = []) => ({
   id: l.id, nome: l.nome, apelido: l.apelido, email: l.email, empresa: l.empresa, ddi: l.ddi, telefone: l.telefone,
   servico: l.servico, mensagem: l.mensagem, consentimento: !!l.consentimento, origem: l.origem, dispositivo: l.dispositivo,
@@ -50,7 +64,7 @@ async function inserir(db, l, extra) {
 }
 
 export async function listar(db, sessao) {
-  if (!LEITURA.includes(sessao.perfil)) return [];
+  if (!le(sessao)) return [];
   const { results } = await db.prepare('SELECT * FROM leads ORDER BY criado_em DESC, id').all();
   const { results: notas } = await db.prepare('SELECT n.id, n.lead, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor ORDER BY n.criado_em, n.id').all();
   const por = new Map();
@@ -72,16 +86,18 @@ const versaoOk = (atual, v) => { if (!Number.isSafeInteger(v) || v !== atual.ver
 const mudou = (r) => (r.meta?.changes ?? r.changes) === 1;
 
 export async function operar(db, sessao, p) {
-  if (!ESCRITA.includes(sessao.perfil)) throw new Falha(403, 'Sem permissão para alterar leads.');
+  if (!escreve(sessao)) throw new Falha(403, 'Sem permissão para alterar leads.');
   if (!p || !['criar', 'estado', 'nota', 'conversa', 'atribuir', 'permissao', 'configuracao', 'converter'].includes(p.acao)) throw new Falha(400, 'Ação inválida.');
   if (p.acao === 'configuracao') {
-    if (!['SG','AD'].includes(sessao.perfil)) throw new Falha(403,'Acesso reservado a administradores.');
-    const {results} = await db.prepare("SELECT u.id,u.nome,u.perfil,COALESCE(p.pode_editar_leads,0) permitir FROM utilizadores u LEFT JOIN crm_permissoes p ON p.utilizador=u.id WHERE u.ativo=1 AND u.perfil IN ('AF','CC') ORDER BY u.nome").all();
-    return {utilizadores:results};
+    if (!eAdmin(sessao)) throw new Falha(403,'Acesso reservado a administradores.');
+    const lista = await contasCrm(db, true);
+    const { results: perm } = await db.prepare('SELECT utilizador, pode_editar_leads FROM crm_permissoes').all();
+    const mapa = new Map(perm.map((r) => [r.utilizador, r.pode_editar_leads]));
+    return {utilizadores: lista.map((u) => ({ id: u.id, nome: u.nome, perfil: u.perfil, permitir: mapa.get(u.id) || 0 }))};
   }
   if (p.acao === 'permissao') {
-    if (!['SG','AD'].includes(sessao.perfil) || typeof p.permitir !== 'boolean') throw new Falha(403,'Apenas administradores configuram edição.');
-    const u = await db.prepare("SELECT id FROM utilizadores WHERE ativo=1 AND perfil IN ('AF','CC') AND id=?").bind(p.utilizador || '').first();
+    if (!eAdmin(sessao) || typeof p.permitir !== 'boolean') throw new Falha(403,'Apenas administradores configuram edição.');
+    const u = (await contasCrm(db, true)).find((x) => x.id === p.utilizador);
     if (!u) throw new Falha(422,'Utilizador indisponível.');
     await db.prepare('INSERT INTO crm_permissoes VALUES (?,?) ON CONFLICT(utilizador) DO UPDATE SET pode_editar_leads=excluded.pode_editar_leads').bind(u.id,Number(p.permitir)).run();
     await auditar(db,sessao.id,'lead.permissao','utilizador',u.id,{permitir:p.permitir});
@@ -97,8 +113,8 @@ export async function operar(db, sessao, p) {
   const atual = typeof p.id === 'string' ? await ler(db, p.id) : null;
   if (!atual || !verLead(sessao,atual)) throw new Falha(404, 'Lead indisponível.');
   if (p.acao === 'atribuir') {
-    if (!['SG','AD'].includes(sessao.perfil)) throw new Falha(403,'Apenas administradores atribuem leads.');
-    const u = await db.prepare("SELECT id FROM utilizadores WHERE ativo=1 AND perfil IN ('SG','AD','AF','CC') AND id = ?").bind(p.utilizador || '').first();
+    if (!eAdmin(sessao)) throw new Falha(403,'Apenas administradores atribuem leads.');
+    const u = (await contasCrm(db, false)).find((x) => x.id === p.utilizador);
     if (!u) throw new Falha(422,'Utilizador indisponível.');
     versaoOk(atual,p.versao);
     const r = await db.prepare('UPDATE leads SET atribuido_a=?, atribuido_em=?, dono_origem=NULL, ver=ver+1 WHERE id=? AND ver=?').bind(u.id,Date.now(),atual.id,atual.ver).run();

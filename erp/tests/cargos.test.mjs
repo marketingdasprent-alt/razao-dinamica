@@ -22,7 +22,7 @@ test('migração 0017: cargos iniciais iguais ao código, perfis mapeados e sess
   const ins = s.prepare('INSERT INTO utilizadores (id,email,nome,perfil,sal,hash,iteracoes,criado_em) VALUES (?,?,?,?,?,?,?,?)');
   for (const p of ['SG', 'AD', 'AF', 'CC', 'TC', 'AU']) ins.run('u_' + p, p + '@t.pt', p, p, 'x', 'x', 1, 1);
   s.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em) VALUES (?,?,?,?)').run('h1', 'u_CC', 1, 9e15);
-  for (const f of fs.filter((f) => f >= '0017')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of fs.filter((f) => f >= '0017' && f < '0028')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8')); // 0028 remove os cargos antigos (teste abaixo)
   const por = Object.fromEntries(s.prepare('SELECT perfil, cargo FROM utilizadores').all().map((r) => [r.perfil, r.cargo]));
   assert.deepEqual(por, { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc', AU: 'legado-au' });
   const linhas = s.prepare('SELECT * FROM cargos').all();
@@ -186,4 +186,37 @@ test('menu do front-end segue as permissões do cargo (o servidor continua a dec
   const admin = slugs('AD', TODAS);
   assert.ok(admin.includes('s23-permissoes') && admin.includes('s25-auditoria'));
   assert.equal(UI.permitido('s23-permissoes', 'AF', 'AF', new Set(INICIAIS.administrativo.permissoes)), false);
+});
+
+test('migração 0028: remove os cargos antigos passando as contas para o cargo novo com as mesmas permissões', () => {
+  const s = new DatabaseSync(':memory:'); s.exec('PRAGMA foreign_keys = ON');
+  const fs = readdirSync(new URL('../migrations/', import.meta.url)).sort();
+  const aplica = (f) => s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of fs.filter((f) => f < '0017')) aplica(f);
+  const ins = s.prepare('INSERT INTO utilizadores (id,email,nome,perfil,sal,hash,iteracoes,criado_em) VALUES (?,?,?,?,?,?,?,?)');
+  for (const p of ['SG', 'AF', 'CC', 'TC', 'AU']) ins.run('u_' + p, p + '@t.pt', p, p, 'x', 'x', 1, 1);
+  s.prepare('INSERT INTO sessoes (token_hash,utilizador,criado_em,expira_em) VALUES (?,?,?,?)').run('h1', 'u_CC', 1, 9e15);
+  for (const f of fs.filter((f) => f >= '0017' && f < '0028')) aplica(f);
+  const antes = Object.fromEntries(s.prepare("SELECT id, ambito, permissoes FROM cargos WHERE legado IS NOT NULL").all().map((c) => [c.id, [c.ambito, c.permissoes]]));
+  const f28 = fs.find((f) => f.startsWith('0028_')); aplica(f28);
+  assert.deepEqual(s.prepare("SELECT id FROM cargos WHERE legado IS NOT NULL OR nome LIKE '%(antigo)%'").all(), []);
+  const por = Object.fromEntries(s.prepare('SELECT perfil, cargo FROM utilizadores').all().map((r) => [r.perfil, r.cargo]));
+  assert.deepEqual(por, { SG: 'administrador', AF: 'administrativo', CC: 'contabilista', TC: 'tecnico', AU: 'auditor' });
+  for (const [velho, novo] of [['legado-cc', 'contabilista'], ['legado-tc', 'tecnico'], ['legado-au', 'auditor']]) {
+    const c = s.prepare('SELECT ambito, permissoes, legado FROM cargos WHERE id = ?').get(novo);
+    assert.deepEqual([c.ambito, c.permissoes, c.legado], [...antes[velho], null], novo);
+  }
+  assert.equal(s.prepare('SELECT COUNT(*) AS n FROM sessoes').get().n, 1);
+  assert.equal(s.prepare('SELECT COUNT(*) AS n FROM utilizadores').get().n, 5);
+  aplica(f28); // idempotente
+  assert.equal(s.prepare('SELECT COUNT(*) AS n FROM cargos').get().n, 5);
+});
+
+test('migração 0028: sem cargos antigos (ex.: produção) não altera nada', () => {
+  const s = new DatabaseSync(':memory:'); s.exec('PRAGMA foreign_keys = ON');
+  const fs = readdirSync(new URL('../migrations/', import.meta.url)).sort();
+  for (const f of fs.filter((f) => f < '0017')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+  s.prepare('INSERT INTO utilizadores (id,email,nome,perfil,sal,hash,iteracoes,criado_em) VALUES (?,?,?,?,?,?,?,?)').run('u_SG', 'sg@t.pt', 'SG', 'SG', 'x', 'x', 1, 1);
+  for (const f of fs.filter((f) => f >= '0017')) s.exec(readFileSync(new URL('../migrations/' + f, import.meta.url), 'utf8'));
+  assert.deepEqual(s.prepare('SELECT id FROM cargos ORDER BY id').all().map((c) => c.id), ['administrador', 'administrativo']);
 });

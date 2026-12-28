@@ -5430,7 +5430,7 @@
       { h: 'Cargo', f: etiqueta }, { h: 'Clientes visíveis', f: (c) => ambitoC1(c.ambito) },
       { h: 'Permissões', f: (c) => c.sistema ? 'Todas' : `${c.permissoes.length} de ${totalC1()}`, cls: 'num' },
       { h: 'Contas ativas', f: (c) => String(c.utilizadores), cls: 'num' },
-      { h: '<span class="sr-only">Ações</span>', f: (c) => `<a class="btn btn-sm" href="${esc(url('s23-permissoes', { cargo: c.id }))}" data-c1-cargo-link="${esc(c.id)}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome)}</span></a>` },
+      { h: '<span class="sr-only">Ações</span>', f: (c) => `<a class="btn btn-sm" href="${esc(url('s23-permissoes', { cargo: c.id }))}" data-c1-cargo-link="${esc(c.id)}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome.replace(/\s*\(antigo\)\s*$/i, "") + (c.legado ? " (perfil anterior)" : ""))}</span></a>` },
     ], c1.cargos, { label: 'Cargos', empty: 'Ainda não há cargos.', emptyActions: admin ? '<button type="button" class="btn btn-primary" data-c1="cargo-novo">Adicionar cargo</button>' : '' });
     const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos de perfil anterior mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
     alvo.innerHTML = lista + aviso;

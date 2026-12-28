@@ -948,15 +948,13 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .map-ajuda > summary { width: 44px; height: 44px; }
 }
 
-/* Cabeçalho a 375 px: o título da página não é tapado pela pesquisa; os controlos passam à 2.ª linha. */
+/* Cabeçalho a 375 px: uma só linha (menu, título, pesquisa, tema, sair); o avatar e o nome saem e o título encolhe com reticências. */
 @media (max-width: 480px) {
-  .topbar { flex-wrap: wrap; row-gap: 4px; padding-block: 6px; height: auto; }
-  .topbar .crumbs { order: 1; flex: 1 1 calc(100% - 64px); min-width: 0; }
+  .topbar { flex-wrap: nowrap; padding-block: 0; height: auto; }
+  .topbar .crumbs { flex: 1 1 0; min-width: 0; }
   .topbar .crumbs .cur { max-width: none; min-width: 0; }
-  .topbar .spacer { flex: 1 1 0; }
-  .topbar > :not(.menu-btn):not(.crumbs):not(.desktop-menu) { order: 2; }
-  .topbar .search-global { order: 2; }
-  .topbar .user-chip .u-txt { display: none; }
+  .topbar .spacer { display: none; }
+  .topbar .user-chip { display: none; }
 }
 
 .cv-row button[hidden] { display:none !important; }

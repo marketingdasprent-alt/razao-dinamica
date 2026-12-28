@@ -70,9 +70,9 @@ if (!VAZIO) {
   const hoje = new Date(); const ref = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); const y = ref.getFullYear(), m = ref.getMonth();
   const per = await json('GET', `/api/periodo?y=${y}&m=${m}`, null, ck.administrador);
   const cel = (c, o) => per.linhas.find((l) => l.c === c)?.celulas[o];
-  const passo = async (c, o, st, extra = {}) => {
+  const passo = async (c, o, st, extra = {}, quem = 'administrador') => {
     const x = cel(c, o); if (!x) return;
-    const [e] = (await json('POST', '/api/obrigacoes/alterar', { pedidos: [{ y, m, c, o, st, ver: x.ver, ...extra }] }, ck.administrador)).eventos || [];
+    const [e] = (await json('POST', '/api/obrigacoes/alterar', { pedidos: [{ y, m, c, o, st, ver: x.ver, ...extra }] }, ck[quem])).eventos || [];
     if (e) { x.st = st; x.ver = e.ver; }
   };
   const impedir = (c, o, tipo, motivo) => json('POST', '/api/obrigacoes/impedimento', { acao: 'abrir', pedidos: [{ y, m, c, o, ver: cel(c, o).ver }], tipo, motivo }, ck.administrador);
@@ -82,11 +82,29 @@ if (!VAZIO) {
   await impedir(cli[0].id, 'ssp', 'documentos', 'Falta o mapa de férias (ensaio)');
   await passo(cli[4].id, 'ivad', 'ex'); await passo(cli[4].id, 'ivad', 'rv'); await passo(cli[4].id, 'ivad', 'ps');
   await passo(cli[5].id, 'efat', 'ex'); await passo(cli[5].id, 'efat', 'rv');
+  // Entregas desta semana (submetida e concluída), por duas pessoas, para ver as listas preenchidas.
+  await passo(cli[4].id, 'ivad', 'su', { evid: 'Comprovativo ENS-1' }); await passo(cli[4].id, 'ivad', 'ok');
+  await passo(cli[0].id, 'dmr', 'ex', {}, 'administrativo'); await passo(cli[0].id, 'dmr', 'rv', {}, 'administrativo'); await passo(cli[0].id, 'dmr', 'ps', {}, 'administrativo'); await passo(cli[0].id, 'dmr', 'su', { evid: 'Comprovativo ENS-2' }, 'administrativo');
+  await passo(cli[1].id, 'ret', 'ex', {}, 'administrativo'); await passo(cli[1].id, 'ret', 'rv', {}, 'administrativo'); await passo(cli[1].id, 'ret', 'ps', {}, 'administrativo'); await passo(cli[1].id, 'ret', 'su', { evid: 'Comprovativo ENS-3' }, 'administrativo');
   // Tarefas: atrasada, hoje, esta semana e mais tarde; uma da equipa.
   const tarefas = [[0, 'Pedir extratos bancários de novembro', -3, 'administrativo'], [1, 'Conferir faturas de fornecedores', 0, 'administrativo'],
     [2, 'Atualizar dados de contacto', 2, 'administrativo'], [3, 'Preparar reunião de fecho', 12, 'administrativo'], [4, 'Rever avença anual', 5, 'administrador']];
   for (const [c, title, d, quem] of tarefas) {
     await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[c].id, title, owner: ids[quem], due: emDias(d), priority: 'Normal' }, ck.administrador);
+  }
+  // Tarefas concluídas (com histórico real), uma reaberta e reconcluída, e uma editada depois de concluída.
+  const concluidas = [[0, 'Enviar declaração periódica', 'administrativo', 'administrativo'], [1, 'Validar retenções na fonte', 'administrativo', 'administrador'], [3, 'Arquivar documentos de outubro', 'administrador', 'administrador']];
+  for (const [c, title, owner, quem] of concluidas) {
+    const { tarefa: t } = await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[c].id, title, owner: ids[owner], due: emDias(1), priority: 'Normal' }, ck.administrador);
+    await json('POST', '/api/tarefas', { acao: 'concluir', id: t.id, versao: t.versao }, ck[quem]);
+  }
+  { const { tarefa: t } = await json('POST', '/api/tarefas', { acao: 'criar', id: 'A-' + crypto.randomUUID(), client: cli[2].id, title: 'Reconciliar extrato (reaberta e refechada)', owner: ids.administrativo, due: emDias(2), priority: 'Normal' }, ck.administrador);
+    const { tarefa: t1 } = await json('POST', '/api/tarefas', { acao: 'concluir', id: t.id, versao: t.versao }, ck.administrativo);
+    const { tarefa: t2 } = await json('POST', '/api/tarefas', { acao: 'reabrir', id: t.id, versao: t1.versao }, ck.administrador);
+    await json('POST', '/api/tarefas', { acao: 'concluir', id: t.id, versao: t2.versao }, ck.administrador); }
+  // Documentos recebidos esta semana (registos sintéticos, sem ficheiro real).
+  for (const [i, [c, nome, pasta, quem]] of [[0, 'Extratos bancários novembro.pdf', 'Financeiro', 'administrativo'], [1, 'Faturas fornecedores.pdf', 'Fiscal', 'administrativo'], [4, 'Contrato avença.pdf', 'Contratos', 'administrador']].entries()) {
+    await env.DB.prepare("INSERT INTO documentos (id,cliente,nome,tipo,pasta,mes,trimestre,ano,tamanho,mime,sha256,chave,criado_por,criado_em) VALUES (?,?,?,'PDF',?,NULL,NULL,?,1024,'application/pdf',?,?,?,?)").bind('D-ens' + i, cli[c].id, nome, pasta, new Date().getFullYear(), 'ens' + i, 'ensaio/' + i, ids[quem], Date.now()).run();
   }
   // Leads são semeados só quando o módulo está ativo.
   if (!MODULOS_OCULTOS.has('leads')) {

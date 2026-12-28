@@ -972,7 +972,6 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .cv-f[data-titulo]::before { content:attr(data-titulo); font-weight:600; font-size:12px; width:clamp(90px,30%,165px); }
   .cv-f code { flex:1; }
 }
-=======
 /* Razão Dinâmica ERP, protótipo estático. Tokens espelham DESIGN_SYSTEM.md (secção 2). */
 
 :root {
@@ -5478,3 +5477,40 @@ ul + .pg-auto, ol + .pg-auto { padding-top: 4px; }
 [data-acomp] .panel { margin-top: var(--s-4); } [data-acomp] .grid-2 .panel { margin-top: 0; } [data-acomp] th.num { text-align: right; }
 .sem-intervalo { padding: 0 var(--s-3); }
 .aud-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+
+/* Acompanhamento: cartões legíveis, listas que não cortam e vista compacta no telemóvel (375 px). */
+[data-acomp] > .kpi-row { grid-auto-flow: row; grid-auto-columns: auto; }
+[data-acomp] .kpi-card { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+[data-acomp] .kpi-card .lbl { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+[data-acomp] .kpi-card .note { display: block; font-size: var(--fs-12); color: var(--ink-3); line-height: 1.3; }
+[data-acomp] .kpi-card:focus-visible, [data-acomp] .acomp-sec:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+[data-acomp] .acomp-sec { scroll-margin-top: 72px; } [data-acomp] .acomp-sec .panel { margin-top: 0; height: 100%; }
+[data-acomp] .grid-2 > .acomp-sec { min-width: 0; }
+[data-acomp] .acomp-nota, [data-acomp] .acomp-corte { margin: 0 0 var(--s-3); padding: 0 var(--s-3); font-size: var(--fs-12); }
+[data-acomp] .acomp-sec + .acomp-sec, [data-acomp] > .acomp-sec { margin-top: var(--s-4); } [data-acomp] .grid-2 > .acomp-sec { margin-top: 0; }
+[data-acomp] .table-wrap { overflow-x: auto; } [data-acomp] table.dt { width: 100%; }
+@media (min-width: 701px) and (max-width: 1500px) { [data-acomp] .grid-2 { grid-template-columns: minmax(0, 1fr); } [data-acomp] > .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  [data-acomp] > .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  [data-acomp] .kpi-card { min-height: 0; padding: 8px 10px; gap: 8px; align-items: flex-start; }
+  [data-acomp] .kpi-card .ico { display: none; }
+  [data-acomp] .kpi-card .lbl { font-size: var(--fs-12); } [data-acomp] .kpi-card .val { font-size: 22px; } [data-acomp] .kpi-card .note { font-size: 11px; }
+  [data-acomp] .acomp-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } [data-acomp] .acomp-nav .btn { justify-content: center; padding-inline: 8px; font-size: var(--fs-13); white-space: nowrap; min-width: 0; } [data-acomp] .acomp-nav .sem-intervalo { grid-column: 1 / -1; order: -1; padding: 0; text-align: center; }
+  [data-acomp] table.dt, [data-acomp] table.dt tbody, [data-acomp] table.dt tr, [data-acomp] table.dt td, [data-acomp] table.dt th[scope="row"] { display: block; width: 100%; min-width: 0; }
+  [data-acomp] table.dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  [data-acomp] table.dt tr { padding: 8px var(--s-3); border-bottom: 1px solid var(--line); }
+  [data-acomp] table.dt td, [data-acomp] table.dt th[scope="row"] { padding: 2px 0; border: 0; text-align: left !important; position: static; }
+  [data-acomp] table.dt td, [data-acomp] table.dt th[scope="row"] { white-space: normal; overflow-wrap: anywhere; }
+  [data-acomp] table.dt td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right !important; } [data-acomp] table.dt td[data-label] > * { min-width: 0; }
+  [data-acomp] table.dt td[data-label]::before { content: attr(data-label); flex: none; color: var(--ink-3); font-size: var(--fs-12); }
+  [data-acomp] table.dt tr.linha-vazia { padding: 0; } [data-acomp] table.dt .sticky-col { position: static; }
+}
+/* Cabeçalho a 375 px: pesquisa encolhe e «Terminar sessão» cabe na mesma linha dos controlos. */
+@media (max-width: 480px) {
+  .topbar { height: auto; min-height: 56px; flex-wrap: wrap; align-items: center; }
+  .topbar .search-global { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  .topbar .search-global span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .topbar .search-global kbd { display: none; }
+  .topbar .spacer { display: none; }
+  .topbar > [data-action="sair"] { flex: none; padding-inline: 8px; white-space: nowrap; }
+}

@@ -169,6 +169,8 @@
       return null;
     } finally { fluxo.pendente = false; }
   }
+  // Só quem pode alterar obrigações vê os controlos de escrita do mapa; o servidor continua a recusar o resto.
+  const mapaEscreve = () => !app.real || podeP('obrigacoes.editar');
   function destino(cell) {
     if (!cell.due) return [];
     return (R.TRANSITIONS[cell.st] || []).map(st => st === 'prev' ? cell.prev : st)
@@ -366,9 +368,9 @@
         <nav aria-label="Áreas de trabalho">
           ${nav}
         </nav>
-        <div class="nav-quick"><h2>Acesso rápido</h2>
+        ${atalhosRapidos().length ? `<div class="nav-quick"><h2>Acesso rápido</h2>
           ${atalhosRapidos().map(([tipo, alvo, label]) => tipo === 'link' ? `<a href="${alvo}">${ic('i-plus')}${label}</a>` : `<button type="button" class="nav-quick-btn" data-action="${alvo}">${ic('i-plus')}${label}</button>`).join('')}
-        </div>
+        </div>` : ''}
         ${app.real ? '' : `<details class="nav-reference"><summary>Protótipo</summary><a class="nav-link" href="#/s28-portal-dashboard">${ic('i-building')}Portal do cliente</a><a class="nav-link" href="#/navegacao">${ic('i-map')}Mapa de navegação</a><a class="nav-link" href="#/guia-estilo">${ic('i-grid')}Componentes</a></details>`}
         <div class="sidebar-foot"><span>${app.real ? 'Razão Dinâmica ERP' : 'Protótipo RD-01 · dados sintéticos de 09/12/2026'}</span><a class="legal-link" href="#/s02-legal">Informação legal</a></div>
       </aside>
@@ -1485,7 +1487,7 @@
     if (Object.keys(q).length) lerMapa(q);
     guardarMapaNaUrl();
     const f = app.map;
-    const owners = app.real ? R.users : R.users.filter((u) => ['CC', 'TC'].includes(u.role));
+    const owners = app.real ? R.users.filter((u) => u.resp) : R.users.filter((u) => ['CC', 'TC'].includes(u.role));
     return page('Mapa mensal de obrigações', '',
       `${btn('Colunas', { icon: 'i-cols', action: 'map-cols', attrs: 'aria-haspopup="dialog"' })}${btn(app.density === 'compact' ? 'Densidade normal' : 'Densidade compacta', { action: 'density' })}${app.real ? btn('Exportar CSV', { icon: 'i-download', attrs: 'data-b="mapa-exportar" title="Descarrega as linhas visíveis, com os filtros atuais. Abre no Excel."' }) : btn('Exportar Excel', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada."' })}`,
       `<div class="map-head">
@@ -1546,11 +1548,11 @@
     $('#map-count').textContent = `${rows.length} de ${all.length} clientes`;
     if (!rows.length) { $('#map-table').innerHTML = `<div class="table-wrap vazia">${all.length ? stateBox('empty') : vazio('i-map', 'Ainda não há clientes no mapa', 'As obrigações aparecem aqui depois de existirem clientes na carteira.', podeEditarCliente() ? link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus') : '')}</div>`; renderBulk(); return; }
     const allSel = rows.every((r) => f.sel.has(r.client.id));
-    const head = `<tr><th scope="col" class="sticky-col"><label class="check"><input type="checkbox" data-action="sel-all" ${allSel ? 'checked' : ''} aria-label="Selecionar todos os clientes visíveis"> Cliente</label></th>${cols.map((o) => `<th scope="col" title="${esc(o.name)}">${esc(o.short)}<span class="oc">${o.ref} | ${o.ent}</span></th>`).join('')}</tr>`;
+    const head = `<tr><th scope="col" class="sticky-col">${mapaEscreve() ? `<label class="check"><input type="checkbox" data-action="sel-all" ${allSel ? 'checked' : ''} aria-label="Selecionar todos os clientes visíveis"> Cliente</label>` : 'Cliente'}</th>${cols.map((o) => `<th scope="col" title="${esc(o.name)}">${esc(o.short)}<span class="oc">${o.ref} | ${o.ent}</span></th>`).join('')}</tr>`;
     const body = rows.map((r, ri) => {
       const c = r.client; const sel = f.sel.has(c.id);
       const ap = cols.filter((o) => r.cells[o.id].st !== 'na'); const done = ap.filter((o) => r.cells[o.id].st === 'ok').length;
-      return `<tr aria-selected="${sel}"><th scope="row" class="sticky-col" style="font-weight:400"><div class="cli"><input type="checkbox" data-action="sel-row" data-id="${c.id}" ${sel ? 'checked' : ''} aria-label="Selecionar ${esc(c.name)}"><span style="min-width:0"><a class="nm" href="${esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id }))}" title="${esc(c.name)}">${esc(c.name)}</a><span class="meta">${c.nif} | ${U(c.tc).initials}</span></span><span class="rowprog" title="${done} de ${ap.length} concluídas">${done}/${ap.length}</span></div></th>${cols.map((o, ci) => {
+      return `<tr aria-selected="${sel}"><th scope="row" class="sticky-col" style="font-weight:400"><div class="cli">${mapaEscreve() ? `<input type="checkbox" data-action="sel-row" data-id="${c.id}" ${sel ? 'checked' : ''} aria-label="Selecionar ${esc(c.name)}">` : ''}<span style="min-width:0"><a class="nm" href="${esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id }))}" title="${esc(c.name)}">${esc(c.name)}</a><span class="meta">${c.nif} | ${U(c.tc).initials}</span></span><span class="rowprog" title="${done} de ${ap.length} concluídas">${done}/${ap.length}</span></div></th>${cols.map((o, ci) => {
         const cell = r.cells[o.id]; const s = ST(cell.shown);
         const match = celulaCorresponde(cell);
         // Cantos: sinais extra (atraso, impedimento, prazo por validar), ditos também no rótulo e na dica.
@@ -1583,7 +1585,7 @@
   }
   function renderBulk() {
     const f = app.map; const el = $('#bulk'); if (!el) return;
-    if (!f.sel.size) { el.innerHTML = ''; return; }
+    if (!f.sel.size || !mapaEscreve()) { el.innerHTML = ''; return; }
     const cols = colunasMapa();
     el.innerHTML = `<div class="bulkbar" role="region" aria-label="Ação em lote"><strong>${f.sel.size} ${f.sel.size === 1 ? 'cliente selecionado' : 'clientes selecionados'}</strong>
       <label class="sr-only" for="b-ob">Obrigação</label><select class="select" id="b-ob">${cols.map((o) => `<option value="${o.id}">${esc(o.short)}</option>`).join('')}</select>
@@ -1601,7 +1603,7 @@
     const [cid, oid] = btnEl.dataset.cell.split('|');
     const row = periodo(app.map.y, app.map.m).find((r) => r.client.id === cid);
     const cell = row.cells[oid]; const ob = OB(oid); const c = row.client;
-    const next = fluxo.pronto ? destino(cell) : [];
+    const next = fluxo.pronto && mapaEscreve() ? destino(cell) : [];
     const eventos = eventosDaCelula(app.map.y, app.map.m, cid, oid);
     const pedidoDoc = (app.real ? bPode() : podeOrganizar()) && cell.trava
       ? btn('Pedir documentos', { cls: 'btn-sm', action: 'pedido-da-celula', attrs: 'data-id="' + cid + '" data-ob="' + oid + '"' }) : '';
@@ -1613,7 +1615,7 @@
         <dl class="dl mt-2" style="grid-template-columns:110px 1fr"><dt>Prazo legal</dt><dd>${fmtD(cell.due)}</dd><dt>Prazo interno</dt><dd>${fmtD(cell.internal)}</dd><dt>Responsável</dt><dd>${avatar(cell.owner, true)}</dd><dt>Evidência</dt><dd>${cell.evid ? `${ic('i-paperclip', 'i-sm')} ${esc(cell.evid)}` : '<span class="muted">Sem evidência</span>'}</dd>${cell.note ? `<dt>Nota</dt><dd>${esc(cell.note)}</dd>` : ''}</dl>
         ${(cell.imp || []).length || app.real && cell.decidir ? `<ul class="checklist">${(cell.imp || []).map((i) => `<li>${ic('i-lock', 'i-sm')}<span>${esc(impItem(i))}</span></li>`).join('')}${cell.decidir ? `<li>${ic('i-alert', 'i-sm')}<span>${esc(cell.decidir)}</span></li>` : ''}</ul>` : ''}
         <ul class="phase-list" aria-label="Fases">${cell.phases.map((p) => `<li class="${p.done ? 'on' : ''}"><strong>${p.label}</strong>${p.done ? 'Feita' : 'Por fazer'}</li>`).join('')}</ul>
-        ${next.length ? `<div class="field"><label for="pop-st">Mudar estado para</label><select class="select" id="pop-st"><option value="" selected disabled>Escolher o novo estado…</option>${next.map((s) => `<option value="${s}" ${roleBlocks(s) ? 'disabled' : ''}>${ST(s).label}${roleBlocks(s) ? ' (sem permissão)' : ''}</option>`).join('')}</select></div><div class="field" id="pop-ev-f"><label for="pop-ev">Evidência (obrigatória para Submetida)</label><input class="input" id="pop-ev" maxlength="200" placeholder="ex.: REF-2026-001"></div><div class="field"><label for="pop-motivo">Motivo da alteração</label><input class="input" id="pop-motivo" maxlength="500"></div>` : '<p class="muted">Sem transições disponíveis a partir deste estado.</p>'}`}
+        ${next.length ? `<div class="field"><label for="pop-st">Mudar estado para</label><select class="select" id="pop-st"><option value="" selected disabled>Escolher o novo estado…</option>${next.map((s) => `<option value="${s}" ${roleBlocks(s) ? 'disabled' : ''}>${ST(s).label}${roleBlocks(s) ? ' (sem permissão)' : ''}</option>`).join('')}</select></div><div class="field" id="pop-ev-f"><label for="pop-ev">Evidência (obrigatória para Submetida)</label><input class="input" id="pop-ev" maxlength="200" placeholder="ex.: REF-2026-001"></div><div class="field"><label for="pop-motivo">Motivo da alteração</label><input class="input" id="pop-motivo" maxlength="500"></div>` : `<p class="muted">${mapaEscreve() ? 'Sem transições disponíveis a partir deste estado.' : 'O seu cargo tem acesso só de leitura: consulta sem alterar.'}</p>`}`}
       ${eventos.length ? panel('Histórico recente', timeline(eventos.slice(-3).reverse().map(entradaHistorico))) : ''}
       ${cell.evid ? '<p>Referência de documento: ' + esc(cell.evid) + '</p>' : ''}
       </div><div class="popover-foot">${pedidoDoc}${podeImpedir(cell) ? btn('Impedimento', { cls: 'btn-sm', attrs: `data-imp="novo" ${attrsCel(app.map.y, app.map.m, cid, oid)}` }) : ''}<a class="btn btn-sm" href="${esc(linkObrigacao(cid, oid))}">${ic('i-history', 'i-sm')}Histórico e detalhe</a>${next.length && cell.st !== 'na' ? btn('Aplicar', { cls: 'btn-primary btn-sm', action: 'pop-apply' }) : ''}</div>`;
@@ -1660,8 +1662,8 @@
     const c = row.client;
     const cell = row.cells[oid];
     const hist = eventosDaCelula(y, m, cid, oid);
-    const next = destino(cell);
-    const editar = fluxo.pronto && ALL.includes(app.role);
+    const next = mapaEscreve() ? destino(cell) : [];
+    const editar = fluxo.pronto && ALL.includes(app.role) && mapaEscreve();
     const form = (tipo, fields, label) => '<form data-acao-obrigacao="' + tipo + '" data-c="' + cid + '" data-o="' + oid + '" data-y="' + y + '" data-m="' + m + '">' + fields + '<button class="btn btn-primary" type="submit">' + label + '</button></form>';
     const estados = next.map(st => '<option value="' + st + '">' + esc(ST(st).label) + '</option>').join('');
     const mudar = editar && next.length ? panel('Atualizar obrigação', form('estado',
@@ -2709,57 +2711,86 @@
   function acompHtml(d) {
     const t = d.totais, de = d.semana.de, ate = d.semana.ate;
     const somaDias = (iso, n) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-    const nav = `<div class="toolbar"><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, -7) })}">${ic('i-chevron-left', 'i-sm')} Semana anterior</a><strong class="sem-intervalo">${diaCurto(de)} a ${diaCurto(ate)}</strong><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, 7) })}">Semana seguinte ${ic('i-chevron-right', 'i-sm')}</a>${acomp.semana ? `<a class="btn btn-ghost" href="#/acompanhamento-producao">Esta semana</a>` : ''}</div>`;
-    const k = (cls, icon, label, v, note, href) => `<${href ? 'a' : 'div'} class="kpi-card ${cls}${v === 0 ? ' zero' : ''}" ${href ? `href="${href}"` : ''}><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${v}</span>${note ? `<span class="note">${note}</span>` : ''}</span></${href ? 'a' : 'div'}>`;
+    const nav = `<div class="toolbar acomp-nav"><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, -7) })}">${ic('i-chevron-left', 'i-sm')} Semana anterior</a><strong class="sem-intervalo">${diaCurto(de)} a ${diaCurto(ate)}</strong><a class="btn btn-ghost" href="${url('acompanhamento-producao', { semana: somaDias(de, 7) })}">Semana seguinte ${ic('i-chevron-right', 'i-sm')}</a>${acomp.semana ? `<a class="btn btn-ghost" href="#/acompanhamento-producao">Esta semana</a>` : ''}</div>`;
+    // Seis cartões, todos botões: levam à lista que gerou o número (nesta mesma página), com nome acessível completo.
+    const k = (cls, icon, label, v, note, alvo) => `<button type="button" class="kpi-card ${cls}${v === 0 ? ' zero' : ''}" data-acomp-ir="${alvo}" aria-label="${esc(label + ': ' + v + (note ? '. ' + note : '') + '. Ir para a lista')}"><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val">${v}</span>${note ? `<span class="note">${note}</span>` : ''}</span></button>`;
+    const docsSemana = t.documentosPrazoSemana + t.documentosRecebidosSemana;
     const kpis = `<div class="kpi-row">
-      ${k('danger', 'i-alert', 'Documentos em atraso', t.documentosEmAtraso, 'Pedidos aos clientes por receber', url('s18-pedidos-documentos', { e: 'aberto', at: '1' }))}
-      ${k('doc', 'i-inbox', 'Documentos da semana', t.documentosPrazoSemana + t.documentosRecebidosSemana, t.documentosPrazoSemana + ' com prazo, ' + t.documentosRecebidosSemana + ' recebidos', '')}
-      ${k('danger', 'i-alert', 'Obrigações em atraso', t.obrigacoesAtrasadas, '', url('s08-mapa-mensal', {}))}
-      ${k('', 'i-check-sq', 'Entregas da semana', t.entregasSemana, 'Obrigações submetidas ou concluídas', '')}
-      ${k('danger', 'i-tasks', 'Tarefas em atraso', t.tarefasAtrasadas, t.tarefasConcluidasSemana + ' concluídas na semana', url('s11-tarefas-lista', {}))}
-      ${k('', 'i-clock', 'Horas registadas', String(t.horasSemana).replace('.', ',') + ' h', 'Toda a equipa, esta semana', '')}
-    </div>`;
+      ${k('danger', 'i-alert', 'Documentos em atraso', t.documentosEmAtraso, 'Pedidos por receber, hoje', 'ac-doc-atraso')}
+      ${k('doc', 'i-inbox', 'Documentos da semana', docsSemana, t.documentosPrazoSemana + ' com prazo · ' + t.documentosRecebidosSemana + ' recebidos', 'ac-doc-semana')}
+      ${k('danger', 'i-alert', 'Obrigações em atraso', t.obrigacoesAtrasadas, 'Todos os meses, hoje', 'ac-obr-atraso')}
+      ${k('', 'i-check-sq', 'Entregas da semana', t.entregasSemana, 'Submetidas ou concluídas', 'ac-entregas')}
+      ${k('danger', 'i-tasks', 'Tarefas em atraso', t.tarefasAtrasadas, t.tarefasConcluidasSemana + ' concluídas na semana', 'ac-tk-atraso')}
+      ${k('', 'i-clock', 'Horas registadas', String(t.horasSemana).replace('.', ',') + ' h', 'Toda a equipa, na semana', 'ac-colab')}
+    </div>
+    <p class="muted acomp-nota">«Em atraso» mostra a situação de hoje (${diaCurto(d.hoje)}) e não muda com a semana escolhida. Documentos, entregas, tarefas concluídas e horas são da semana ${diaCurto(de)} a ${diaCurto(ate)}.</p>`;
     const tab = (cols, rows, vazioT, vazio, label) => table(cols, rows, { label, sticky: true, emptyIcon: 'i-check', emptyTitle: vazioT, empty: vazio });
     const lnkCli = (id, nome) => id ? `<a href="${url('s06-ficha-cliente', { id })}">${esc(nome)}</a>` : esc(nome);
+    const nomeOb = (r) => (OB(r.obrigacao)?.name || r.obrigacao) + (r.ano !== undefined ? ' · ' + MONTHS[r.mes].toLowerCase() + ' ' + r.ano : '');
+    const sec = (id, titulo, corpo, extra, total, lista) => `<div class="acomp-sec" id="${id}" tabindex="-1">${panel(titulo, corpo + (total > lista.length ? `<p class="muted acomp-corte">A mostrar ${lista.length} de ${total}.</p>` : ''), extra || '', true)}</div>`;
     const colab = tab([
-      { h: 'Colaborador', f: (c) => `<strong>${esc(c.nome)}</strong><br><span class="muted">${esc(c.cargo)}</span>` },
+      { h: 'Colaborador', f: (c) => `<strong>${esc(c.nome)}</strong><br><span class="muted">${esc(c.cargo)}</span>${c.perfilAnterior ? ' ' + tone('perfil anterior', 'neutral') : ''}` },
       { h: 'Entregas', cls: 'num', f: (c) => c.entregasSemana },
-      { h: 'Tarefas concluídas', cls: 'num', f: (c) => c.tarefasConcluidasSemana },
+      { h: 'Tarefas fechadas', cls: 'num', f: (c) => c.tarefasConcluidasSemana },
       { h: 'Documentos', cls: 'num', f: (c) => c.documentosSemana },
       { h: 'Horas', cls: 'num', f: (c) => String(c.horasSemana).replace('.', ',') + ' h' },
       { h: 'Tarefas abertas', cls: 'num', f: (c) => c.tarefasAbertas },
-      { h: 'Em atraso', cls: 'num', f: (c) => c.tarefasAtrasadas + c.obrigacoesAtrasadas ? tone(c.tarefasAtrasadas + (c.tarefasAtrasadas === 1 ? ' tarefa' : ' tarefas') + ' · ' + c.obrigacoesAtrasadas + (c.obrigacoesAtrasadas === 1 ? ' obrigação' : ' obrigações'), 'danger') : '<span class="muted">Nenhum</span>' },
+      { h: 'Em atraso hoje', f: (c) => c.tarefasAtrasadas + c.obrigacoesAtrasadas ? tone(c.tarefasAtrasadas + (c.tarefasAtrasadas === 1 ? ' tarefa' : ' tarefas') + ' · ' + c.obrigacoesAtrasadas + (c.obrigacoesAtrasadas === 1 ? ' obrigação' : ' obrigações'), 'danger') : '<span class="muted">Nenhum</span>' },
       { h: 'Última atividade', f: (c) => c.ultimaAtividade ? QUANDO(c.ultimaAtividade) : '<span class="muted">Sem atividade</span>' },
     ], d.colaboradores, 'Sem atividade registada', 'Ainda ninguém registou trabalho nesta semana.', 'Atividade por colaborador');
     const atraso = tab([
       { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento pedido', f: (r) => esc(r.titulo) },
       { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
     ], d.docsAtraso, 'Nenhum documento em atraso', 'Todos os pedidos aos clientes estão dentro do prazo.', 'Documentos em atraso');
-    const semanaPrazo = tab([
-      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento pedido', f: (r) => esc(r.titulo) },
-      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Estado', f: (r) => r.estado === 'recebido' ? tone('Recebido, por validar', 'warning') : tone('Aberto', 'neutral') },
-    ], d.docsSemanaPrazo, 'Sem prazos esta semana', 'Nenhum pedido de documentos vence nesta semana.', 'Pedidos com prazo nesta semana');
-    const recebidos = tab([
-      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Documento', f: (r) => esc(r.nome) }, { h: 'Pasta', f: (r) => esc(r.pasta) }, { h: 'Registado por', f: (r) => esc(r.por) },
-    ], d.docsRecebidos, 'Sem documentos novos', 'Nenhum documento foi carregado nesta semana.', 'Documentos recebidos');
+    // Lista única «Documentos da semana»: pedidos com prazo na semana + documentos recebidos na semana (soma igual ao cartão).
+    const linhasDocs = [
+      ...d.docsSemanaPrazo.map((r) => ({ dia: r.prazo, cliente: r.cliente, clienteId: r.clienteId, doc: r.titulo, quando: 'Prazo ' + diaCurto(r.prazo), sit: r.estado === 'recebido' ? tone('Recebido, por validar', 'warning') : tone('Pedido em aberto', 'neutral') })),
+      ...d.docsRecebidos.map((r) => ({ dia: r.dia, cliente: r.cliente, doc: r.nome, quando: 'Recebido ' + diaCurto(r.dia), sit: tone('Recebido' + (r.por ? ' · ' + esc(r.por) : ''), 'success') })),
+    ].sort((x, y) => x.dia.localeCompare(y.dia));
+    const semanaDocs = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento', f: (r) => esc(r.doc) },
+      { h: 'Data', f: (r) => r.quando }, { h: 'Situação', f: (r) => r.sit },
+    ], linhasDocs, 'Sem documentos nesta semana', 'Nenhum pedido vence e nenhum documento foi recebido nesta semana.', 'Documentos da semana');
+    const obrAtraso = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Obrigação', f: (r) => esc(nomeOb(r)) }, { h: 'Responsável', f: (r) => esc(r.responsavel) },
+      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
+    ], d.obrigacoesAtraso || [], 'Nenhuma obrigação em atraso', 'Todas as obrigações estão dentro do prazo.', 'Obrigações em atraso');
     const ent = tab([
-      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Obrigação', f: (r) => esc(r.obrigacao) }, { h: 'Resultado', f: (r) => tone(r.estado, r.estado === 'Concluída' ? 'success' : 'info') }, { h: 'Por', f: (r) => esc(r.por) },
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Obrigação', f: (r) => esc(nomeOb(r)) }, { h: 'Resultado', f: (r) => tone(r.estado, r.estado === 'Concluída' ? 'success' : 'info') }, { h: 'Por', f: (r) => esc(r.por) },
     ], d.entregas, 'Sem entregas', 'Nenhuma obrigação foi submetida ou concluída nesta semana.', 'Entregas da semana');
     const tkAtraso = tab([
       { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Tarefa', f: (r) => esc(r.titulo) }, { h: 'Responsável', f: (r) => esc(r.responsavel) }, { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
     ], d.tarefasAtraso, 'Nenhuma tarefa em atraso', 'Todas as tarefas abertas estão dentro do prazo.', 'Tarefas em atraso');
+    const tkFeitas = tab([
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Tarefa', f: (r) => esc(r.titulo) }, { h: 'Fechada por', f: (r) => esc(r.por) }, { h: 'Responsável', f: (r) => esc(r.responsavel) },
+    ], d.tarefasConcluidas || [], 'Sem tarefas concluídas', 'Nenhuma tarefa foi concluída nesta semana.', 'Tarefas concluídas na semana');
     const recente = d.recente?.length ? `<ol class="aud-lista">${d.recente.map((e) => `<li><span class="muted">${QUANDO(e.em)}</span> ${quemAud(e)} · ${esc(NOMES_ACAO[e.acao] || e.acao)}${e.cliente ? ' · ' + esc(e.cliente) : ''}</li>`).join('')}</ol>` : '<p class="muted">Sem movimentos recentes.</p>';
+    const lim = d.limite || 500;
     return `${nav}${kpis}
-      ${panel('Atividade por colaborador', colab, '', true)}
-      <div class="grid-2">${panel('Documentos em atraso (' + t.documentosEmAtraso + ')', atraso, '', true)}${panel('Pedidos com prazo esta semana (' + t.documentosPrazoSemana + ')', semanaPrazo, '', true)}</div>
-      <div class="grid-2">${panel('Documentos recebidos esta semana (' + t.documentosRecebidosSemana + ')', recebidos, '', true)}${panel('Entregas da semana (' + t.entregasSemana + ')', ent, '', true)}</div>
-      ${panel('Tarefas em atraso (' + t.tarefasAtrasadas + ')', tkAtraso, '', true)}
+      ${sec('ac-colab', 'Atividade por colaborador', colab, '', 0, [])}
+      <div class="grid-2">${sec('ac-doc-atraso', 'Documentos em atraso hoje (' + t.documentosEmAtraso + ')', atraso, link('#/s18-pedidos-documentos', 'Pedidos', 'btn btn-ghost btn-sm'), t.documentosEmAtraso, d.docsAtraso)}${sec('ac-doc-semana', 'Documentos da semana (' + docsSemana + ')', semanaDocs, '', docsSemana, linhasDocs)}</div>
+      ${sec('ac-obr-atraso', 'Obrigações em atraso hoje (' + t.obrigacoesAtrasadas + ')', obrAtraso, link('#/s08-mapa-mensal', 'Mapa mensal', 'btn btn-ghost btn-sm'), t.obrigacoesAtrasadas, d.obrigacoesAtraso || [])}
+      <div class="grid-2">${sec('ac-entregas', 'Entregas da semana (' + t.entregasSemana + ')', ent, '', t.entregasSemana, d.entregas)}${sec('ac-tk-feitas', 'Tarefas concluídas na semana (' + t.tarefasConcluidasSemana + ')', tkFeitas, '', t.tarefasConcluidasSemana, d.tarefasConcluidas || [])}</div>
+      ${sec('ac-tk-atraso', 'Tarefas em atraso hoje (' + t.tarefasAtrasadas + ')', tkAtraso, link('#/s11-tarefas-lista', 'Tarefas', 'btn btn-ghost btn-sm'), t.tarefasAtrasadas, d.tarefasAtraso)}
       ${panel('Movimentos recentes', recente, link('#/s25-auditoria', 'Ver registo completo', 'btn btn-ghost'))}
-      <p class="muted">Atualizado em ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}. Contagens a partir dos registos do ERP; as horas só incluem o que a equipa registou.</p>`;
+      <p class="muted">Atualizado em ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}. Contagens a partir dos registos do ERP; as horas só incluem o que a equipa registou. A conclusão de uma tarefa conta na data em que foi fechada no histórico${d.tarefasSemDataConclusao ? '; ' + d.tarefasSemDataConclusao + (d.tarefasSemDataConclusao === 1 ? ' tarefa concluída sem data no histórico não entra' : ' tarefas concluídas sem data no histórico não entram') + ' na contagem' : ''}. Listas até ${lim} linhas.</p>`;
   }
+  // Em ecrãs estreitos cada linha vira um cartão: cada célula leva o nome da coluna.
+  function rotularTabelasAcomp(alvo) {
+    alvo.querySelectorAll('table.dt').forEach((tb) => {
+      const nomes = [...tb.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+      tb.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((c, i) => { if (nomes[i]) c.setAttribute('data-label', nomes[i]); }));
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acomp-ir]'); if (!b) return;
+    const alvo = document.getElementById(b.dataset.acompIr); if (!alvo) return;
+    alvo.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    alvo.focus({ preventScroll: true });
+  });
   async function carregarAcompanhamento() {
     const alvo = document.querySelector('[data-acomp]'); if (!alvo || !app.real) return;
-    try { acomp.dados = await pedir('acompanhamento' + (acomp.semana ? '?semana=' + acomp.semana : '')); acomp.erro = false; alvo.innerHTML = acompHtml(acomp.dados); }
+    try { acomp.dados = await pedir('acompanhamento' + (acomp.semana ? '?semana=' + acomp.semana : '')); acomp.erro = false; alvo.innerHTML = acompHtml(acomp.dados); rotularTabelasAcomp(alvo); }
     catch (x) { alvo.innerHTML = x.status === 403 ? stateBox('denied', { title: 'Sem permissão', text: 'O seu cargo não inclui o acompanhamento da produção.', actions: '' }) : stateBox('error', { title: 'Acompanhamento indisponível', text: 'O servidor não respondeu. Tente novamente.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-acompanhamento' }) }); }
   }
   document.addEventListener('click', (e) => { if (e.target.closest('[data-action="recarregar-acompanhamento"]')) carregarAcompanhamento(); });
@@ -3309,6 +3340,7 @@
     if (!grupo) return;
     navState.manualmente ||= {};
     navState.manualmente[grupo.dataset.navGroup] = !grupo.open;
+    if (!grupo.open) document.querySelectorAll('.sidebar .nav-group[open]').forEach((o) => { if (o !== grupo && !o.querySelector('[aria-current="page"]')) { o.open = false; navState.manualmente[o.dataset.navGroup] = false; } });
     guardarPreferencia(navStateKey, navState);
   });
   document.addEventListener('change', async (e) => {
@@ -3351,7 +3383,7 @@
       return fins.length ? [b, fins.at(-1)] : null;
     }).forEach((x) => { if (x) x[0].style.maxHeight = Math.ceil(x[1]) + 'px'; });
   }
-  new MutationObserver(() => requestAnimationFrame(fitDash)).observe(document.getElementById('app'), { childList: true });
+  new MutationObserver(() => requestAnimationFrame(fitDash)).observe(document.getElementById('app') || document.body, { childList: true });
   window.__fitDash = fitDash;
   window.addEventListener('resize', () => requestAnimationFrame(fitDash));
   window.addEventListener('load', () => requestAnimationFrame(fitDash));
@@ -3793,7 +3825,8 @@
     'portal.conta.criada': 'Criou conta do portal', 'portal.conta.desativada': 'Desativou conta do portal', 'portal.conta.palavra_reposta': 'Repôs palavra-passe do portal', 'portal.palavra.alterada': 'Alterou a palavra-passe do portal', 'portal.palavra.falhou': 'Falhou a alteração da palavra-passe do portal' };
   const PERFIS_AUD = { SG: 'Administrador', AD: 'Administrador', AF: 'Administrativo', CC: 'Contabilista', TC: 'Técnico', AU: 'Auditor' };
   const ROTULOS_AUD = { desde: 'Desde', retoma: 'Retoma', ultimo_mes: 'Último mês', periodo: 'Período', criadas: 'Obrigações criadas', nao_aplicaveis: 'Passaram a Não aplicável', transferidos: 'Trabalhos transferidos', destino: 'Recebeu o trabalho', clientes: 'Clientes', obrigacoes: 'Obrigações', tarefas: 'Tarefas', impedimentos: 'Impedimentos', de: 'De', para: 'Para', tipo: 'Tipo', plataforma: 'Plataforma', motivo: 'Motivo', dia: 'Dia', total: 'Total', cargo: 'Cargo', cargoNome: 'Cargo', email: 'Email', conta: 'Conta', estado: 'Estado', nome: 'Nome', titulo: 'Título', perfil: 'Perfil', antes: 'Antes', depois: 'Depois', nota: 'Nota', versao: 'Versão', origem: 'Origem', permissoes: 'Permissões', ambito: 'Clientes visíveis', campos: 'Campos', canal: 'Canal', justificacao: 'Justificação', sessoesTerminadas: 'Sessões terminadas', exigir: 'Exigir palavra-passe', limite: 'Limite', revelacoes10min: 'Senhas em 10 min', ip: 'Origem (código)', autor_tecnico: 'Pedido por' };
-  const quemAud = (e) => e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador) ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : esc(e.utilizador)) + ' <span class="muted">(portal)</span>' : esc(e.utilizador) + ((e.cargoNome || e.perfil) ? ` <span class="muted">(${esc(e.cargoNome || PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
+  const cargoLegivel = (n) => /\(antigo\)\s*$/i.test(n || '') ? String(n).replace(/\s*\(antigo\)\s*$/i, '') + ' · perfil anterior' : n;
+  const quemAud = (e) => e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador) ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : esc(e.utilizador)) + ' <span class="muted">(portal)</span>' : esc(e.utilizador) + ((e.cargoNome || e.perfil) ? ` <span class="muted">(${esc(cargoLegivel(e.cargoNome) || PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
   // Identificadores internos viram nomes ou saem do texto; o detalhe completo fica na dica da célula.
   const detalheAud = (x) => Object.entries(x || {}).map(([k, v]) => {
     if (v == null || v === '' || k === 'cliente' || (k === 'cargo' && x.cargoNome)) return '';
@@ -4785,7 +4818,7 @@
     pgObs.disconnect(); pgCaixas = [];
     PG_LISTAS.forEach(([caixa, sel], t) => $$(caixa).filter((b) => !b.parentElement.closest('.cv-registo')).forEach((b, i) => { pgAplicar(b, sel, pgChave(t, i)); if (b._pg) pgCaixas.push([b, sel]); }));
     $$('#conteudo .pg-auto').forEach((n) => { if (!pgCaixas.some(([b]) => b._pg.nav === n)) n.remove(); });
-    pgObs.observe($('#app'), { childList: true, subtree: true });
+    if ($('#app')) pgObs.observe($('#app'), { childList: true, subtree: true });
   }
   // Vai à página onde está o elemento (teclado no mapa, foco depois de repintar).
   function pgMostrar(el) {
@@ -4807,7 +4840,7 @@
   window.addEventListener('resize', () => requestAnimationFrame(paginarListas));
   window.addEventListener('load', paginarListas);
   ECRA_FIXO.addEventListener('change', () => clientsTable());
-  pgObs.observe($('#app'), { childList: true, subtree: true });
+  if ($('#app')) pgObs.observe($('#app'), { childList: true, subtree: true });
 
   // Repinta sem perder a posição nem o foco do botão usado.
   function aRepintar(foco) {
@@ -5392,14 +5425,14 @@
   function desenharCargosC1(foco) {
     const alvo = document.querySelector('[data-c1-cargos]'); if (!alvo) return;
     const admin = geridor();
-    const etiqueta = (c) => esc(c.nome) + (c.sistema ? ' ' + tone('Sistema', 'info') : '') + (c.legado ? ' ' + tone('Cargo antigo', 'neutral') : '');
+    const etiqueta = (c) => esc(c.nome.replace(/\s*\(antigo\)\s*$/i, '')) + (c.sistema ? ' ' + tone('Sistema', 'info') : '') + (c.legado ? ' ' + tone('perfil anterior', 'neutral') : '');
     const lista = table([
       { h: 'Cargo', f: etiqueta }, { h: 'Clientes visíveis', f: (c) => ambitoC1(c.ambito) },
       { h: 'Permissões', f: (c) => c.sistema ? 'Todas' : `${c.permissoes.length} de ${totalC1()}`, cls: 'num' },
       { h: 'Contas ativas', f: (c) => String(c.utilizadores), cls: 'num' },
       { h: '<span class="sr-only">Ações</span>', f: (c) => `<a class="btn btn-sm" href="${esc(url('s23-permissoes', { cargo: c.id }))}" data-c1-cargo-link="${esc(c.id)}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome)}</span></a>` },
     ], c1.cargos, { label: 'Cargos', empty: 'Ainda não há cargos.', emptyActions: admin ? '<button type="button" class="btn btn-primary" data-c1="cargo-novo">Adicionar cargo</button>' : '' });
-    const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos antigos mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
+    const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos de perfil anterior mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
     alvo.innerHTML = lista + aviso;
     // Ao voltar da página do cargo, o foco regressa ao botão de onde se saiu.
     const alvoFoco = foco || c1.voltarFoco; c1.voltarFoco = null;
@@ -5490,7 +5523,7 @@
     }
   });
   function escolherCargoC1(titulo, texto, atual, okLabel, aoEscolher, soNovos) {
-    const opcoes = c1.cargos.filter((c) => !soNovos || !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    const opcoes = c1.cargos.filter((c) => !soNovos || !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${esc(cargoLegivel(c.nome))}</option>`).join('');
     openLayer('modal', titulo, `<form id="c1-escolher" novalidate><p>${esc(texto)}</p><div class="field"><label for="c1-escolher-cargo">Cargo</label><select class="select" id="c1-escolher-cargo" name="cargo">${opcoes}</select></div><p class="err" role="alert" data-c1-erro></p></form>`,
       `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-escolher">${esc(okLabel)}</button>`, (d) => {
         const form = $('#c1-escolher', d);

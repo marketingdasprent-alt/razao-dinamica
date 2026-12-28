@@ -9,7 +9,7 @@ const DIA = /^20\d{2}-\d{2}-\d{2}$/;
 const diaEm = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const somar = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
-const LIMITE = 100;
+const LIMITE = 500; // listas completas até este limite; o ecrã avisa quando o total é maior
 
 // Segunda a domingo da semana que contém `dia`.
 export function semanaDe(dia) {
@@ -29,8 +29,8 @@ export async function consultar(db, sessao, { semana = '' } = {}) {
   const { results: cls } = await db.prepare("SELECT id,nome,cc,tc FROM clientes WHERE estado <> 'Suspenso'").all();
   const visiveis = new Map(cls.filter((c) => podeLer(sessao, c)).map((c) => [c.id, c.nome]));
   const nomeCl = (id) => visiveis.get(id) || '';
-  const { results: us } = await db.prepare('SELECT u.id,u.nome,c.nome AS cargo FROM utilizadores u LEFT JOIN cargos c ON c.id = u.cargo WHERE u.ativo = 1 ORDER BY u.nome').all();
-  const col = new Map(us.map((u) => [u.id, { id: u.id, nome: u.nome, cargo: u.cargo || '', tarefasAbertas: 0, tarefasAtrasadas: 0, tarefasConcluidasSemana: 0, obrigacoesAtrasadas: 0, entregasSemana: 0, documentosSemana: 0, horasSemana: 0, ultimaAtividade: 0 }]));
+  const { results: us } = await db.prepare('SELECT u.id,u.nome,c.nome AS cargo, c.legado AS legado FROM utilizadores u LEFT JOIN cargos c ON c.id = u.cargo WHERE u.ativo = 1 ORDER BY u.nome').all();
+  const col = new Map(us.map((u) => [u.id, { id: u.id, nome: u.nome, cargo: (u.cargo || '').replace(/\s*\(antigo\)\s*$/i, ''), perfilAnterior: !!u.legado, tarefasAbertas: 0, tarefasAtrasadas: 0, tarefasConcluidasSemana: 0, obrigacoesAtrasadas: 0, entregasSemana: 0, documentosSemana: 0, horasSemana: 0, ultimaAtividade: 0 }]));
   const toca = (id, ms) => { const c = col.get(id); if (c && ms > c.ultimaAtividade) c.ultimaAtividade = ms; };
 
   // Documentos pedidos aos clientes: em atraso e com prazo nesta semana.
@@ -54,27 +54,47 @@ export async function consultar(db, sessao, { semana = '' } = {}) {
     const c = col.get(d.criado_por); if (c) c.documentosSemana++; toca(d.criado_por, d.criado_em);
   }
 
-  // Tarefas.
-  const { results: tarefas } = await db.prepare('SELECT id,cliente,titulo,responsavel,prazo,estado,atualizado_em FROM tarefas').all();
-  const tarefasAtraso = [];
+  // Tarefas. A conclusão vem do histórico (último evento "estado → Concluída"): editar uma tarefa já encerrada não muda a semana
+  // da entrega, e reabrir e voltar a concluir conta na data da nova conclusão. Sem evento no histórico não se inventa data.
+  const { results: tarefas } = await db.prepare('SELECT id,cliente,titulo,responsavel,prazo,estado FROM tarefas').all();
+  const { results: concl } = await db.prepare("SELECT e.tarefa,e.em,e.utilizador FROM tarefas_eventos e WHERE e.tipo = 'estado' AND json_extract(e.depois, '$.estado') = 'Concluída' AND e.id = (SELECT MAX(x.id) FROM tarefas_eventos x WHERE x.tarefa = e.tarefa AND x.tipo = 'estado')").all();
+  const conclusao = new Map(concl.map((e) => [e.tarefa, e]));
+  const tarefasAtraso = [], tarefasConcluidas = [];
+  let tarefasSemDataConclusao = 0;
   for (const t of tarefas) {
     if (!visiveis.has(t.cliente)) continue;
-    const c = col.get(t.responsavel); if (!c) continue;
-    if (t.estado === 'Concluída') { if (naSemana(t.atualizado_em)) { c.tarefasConcluidasSemana++; toca(t.responsavel, t.atualizado_em); } continue; }
+    const c = col.get(t.responsavel);
+    if (t.estado === 'Concluída') {
+      const ev = conclusao.get(t.id);
+      if (!ev) { tarefasSemDataConclusao++; continue; }
+      if (naSemana(ev.em)) {
+        const quem = col.get(ev.utilizador);
+        if (quem) { quem.tarefasConcluidasSemana++; toca(ev.utilizador, ev.em); }
+        tarefasConcluidas.push({ id: t.id, cliente: nomeCl(t.cliente), titulo: t.titulo, responsavel: c?.nome || '', por: quem?.nome || '', dia: diaEm(ev.em), em: ev.em });
+      }
+      continue;
+    }
+    if (!c) continue;
     c.tarefasAbertas++;
     if (t.prazo < hoje) { c.tarefasAtrasadas++; tarefasAtraso.push({ id: t.id, cliente: nomeCl(t.cliente), titulo: t.titulo, responsavel: c.nome, prazo: t.prazo, diasAtraso: diasEntre(t.prazo, hoje) }); }
   }
   tarefasAtraso.sort((a, b) => b.diasAtraso - a.diasAtraso);
+  tarefasConcluidas.sort((a, b) => b.em - a.em);
 
   // Obrigações fiscais: atrasadas hoje e entregas (submetida ou concluída) feitas esta semana.
-  const { results: obrAtraso } = await db.prepare("SELECT id,cliente,def,prazo,responsavel FROM obrigacoes WHERE estado NOT IN ('ok','na','su') AND prazo < ?").bind(hoje).all();
-  let obrigacoesAtrasadas = 0;
-  for (const o of obrAtraso) { if (!visiveis.has(o.cliente)) continue; obrigacoesAtrasadas++; const c = col.get(o.responsavel); if (c) c.obrigacoesAtrasadas++; }
-  const { results: ev } = await db.prepare("SELECT e.em,e.utilizador,e.para,o.cliente,o.def FROM obrigacoes_eventos e JOIN obrigacoes o ON o.id = e.obrigacao WHERE e.tipo = 'estado' AND e.de <> e.para AND e.para IN ('su','ok') AND e.em BETWEEN ? AND ? ORDER BY e.em DESC").bind(cutoff, limite).all();
+  const { results: obrAtraso } = await db.prepare("SELECT id,cliente,def,ano,mes,prazo,responsavel FROM obrigacoes WHERE estado NOT IN ('ok','na','su') AND prazo < ? ORDER BY prazo").bind(hoje).all();
+  const obrigacoesAtraso = [];
+  for (const o of obrAtraso) {
+    if (!visiveis.has(o.cliente)) continue;
+    const c = col.get(o.responsavel); if (c) c.obrigacoesAtrasadas++;
+    obrigacoesAtraso.push({ id: o.id, cliente: nomeCl(o.cliente), clienteId: o.cliente, obrigacao: o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, responsavel: c?.nome || '', diasAtraso: diasEntre(o.prazo, hoje) });
+  }
+  const obrigacoesAtrasadas = obrigacoesAtraso.length;
+  const { results: ev } = await db.prepare("SELECT e.em,e.utilizador,e.para,o.cliente,o.def,o.ano,o.mes FROM obrigacoes_eventos e JOIN obrigacoes o ON o.id = e.obrigacao WHERE e.tipo = 'estado' AND e.de <> e.para AND e.para IN ('su','ok') AND e.em BETWEEN ? AND ? ORDER BY e.em DESC").bind(cutoff, limite).all();
   const entregas = [];
   for (const e of ev) {
     if (!visiveis.has(e.cliente) || !naSemana(e.em)) continue;
-    entregas.push({ cliente: nomeCl(e.cliente), obrigacao: e.def, estado: e.para === 'ok' ? 'Concluída' : 'Submetida', dia: diaEm(e.em), por: col.get(e.utilizador)?.nome || '' });
+    entregas.push({ cliente: nomeCl(e.cliente), obrigacao: e.def, ano: e.ano, mes: e.mes, estado: e.para === 'ok' ? 'Concluída' : 'Submetida', dia: diaEm(e.em), por: col.get(e.utilizador)?.nome || '' });
     const c = col.get(e.utilizador); if (c) c.entregasSemana++; toca(e.utilizador, e.em);
   }
 
@@ -83,20 +103,20 @@ export async function consultar(db, sessao, { semana = '' } = {}) {
   for (const h of hs) { const c = col.get(h.utilizador); if (c) { c.horasSemana += h.segundos / 3600; toca(h.utilizador, h.criado_em); } }
 
   const colaboradores = [...col.values()].map((c) => ({ ...c, horasSemana: Math.round(c.horasSemana * 10) / 10 }))
-    .filter((c) => c.tarefasAbertas || c.tarefasConcluidasSemana || c.obrigacoesAtrasadas || c.entregasSemana || c.documentosSemana || c.horasSemana || c.ultimaAtividade);
+    .filter((c) => c.tarefasAbertas || c.tarefasConcluidasSemana || c.obrigacoesAtrasadas || c.entregasSemana || c.documentosSemana || c.horasSemana || c.ultimaAtividade || c.perfilAnterior);
 
   let recente = [];
   try { recente = ((await listarAuditoria(db, sessao, {})).eventos || []).slice(0, 25); } catch { recente = []; }
 
   return {
-    hoje, semana: { de, ate },
+    hoje, semana: { de, ate }, limite: LIMITE,
     totais: {
       documentosEmAtraso: docsAtraso.length, documentosPrazoSemana: docsSemanaPrazo.length, documentosRecebidosSemana: docsRecebidos.length,
       obrigacoesAtrasadas, entregasSemana: entregas.length, tarefasAtrasadas: tarefasAtraso.length,
-      tarefasConcluidasSemana: colaboradores.reduce((n, c) => n + c.tarefasConcluidasSemana, 0),
+      tarefasConcluidasSemana: tarefasConcluidas.length,
       horasSemana: Math.round(colaboradores.reduce((n, c) => n + c.horasSemana, 0) * 10) / 10,
     },
     docsAtraso: docsAtraso.slice(0, LIMITE), docsSemanaPrazo: docsSemanaPrazo.slice(0, LIMITE), docsRecebidos: docsRecebidos.slice(0, LIMITE),
-    tarefasAtraso: tarefasAtraso.slice(0, LIMITE), entregas: entregas.slice(0, LIMITE), colaboradores, recente,
+    tarefasAtraso: tarefasAtraso.slice(0, LIMITE), tarefasConcluidas: tarefasConcluidas.slice(0, LIMITE), obrigacoesAtraso: obrigacoesAtraso.slice(0, LIMITE), tarefasSemDataConclusao, entregas: entregas.slice(0, LIMITE), colaboradores, recente,
   };
 }

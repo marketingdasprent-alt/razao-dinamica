@@ -5515,13 +5515,9 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
   .cv-f code { flex:1; }
 }
 
-/* Entrada: "?" junto ao rótulo (linha própria, sem flutuar) e botão "Entrar" centrado. */
-.auth-card .field:has(> .campo-ajuda) { display: grid; grid-template-columns: max-content max-content 1fr; align-items: center; column-gap: 6px; justify-items: start; text-align: left; }
-.auth-card .field:has(> .campo-ajuda) > label { grid-column: 1; grid-row: 1; margin: 0 0 4px; width: auto; padding: 0; display: inline-block; }
-.auth-card .field > .campo-ajuda { grid-column: 2; grid-row: 1; position: static; margin: 0 0 4px; }
-.auth-card .field:has(> .campo-ajuda) > :not(label):not(.campo-ajuda) { grid-column: 1 / -1; width: auto; justify-self: stretch; min-width: 0; }
+/* Entrada: botão "Entrar" centrado; os «?» ficam no canto direito de cada campo, pequenos (20 px), como em produção. */
 .auth-card form > .btn-block { display: flex; width: auto; min-width: 160px; margin: var(--s-4) auto 0; justify-content: center; }
-@media (max-width: 480px) { .auth-card .field > .campo-ajuda { top: auto; right: auto; margin: -8px -8px -4px; } }
+.auth-card .field > .campo-ajuda { min-width: 20px; min-height: 20px; }
 
 /* Entrada: lema em 4 linhas com "mesmo mapa" a dourado, logótipo maior e centrado, erro sem deslocar o botão. */
 .auth-side { justify-content: flex-start; gap: var(--s-10); }

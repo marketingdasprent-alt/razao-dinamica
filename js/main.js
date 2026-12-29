@@ -2,8 +2,8 @@ import intlTelInput from 'intl-tel-input';
 import pt from 'intl-tel-input/i18n/pt';
 import 'intl-tel-input/styles';
 
-// CRM lead intake (Supabase REST). The anon key is public by design; the
-// `leads` table only grants it INSERT, so this is safe to ship client-side.
+// Contactos do site vão para o ERP: rota pública, só de criação, com
+// consentimento obrigatório e campo anti-robô (`website`).
 var CRM_LEADS_ENDPOINT = 'https://app.razaodinamica.pt/api/publico/lead';
 
 function crmDeviceType(){

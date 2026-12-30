@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, pedido, falha } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 import { auditar } from '../worker/auth.mjs';
 
 // Decisão 2026-12-14: o Administrativo (AF) gere a plataforma, exceto contas e permissões;
@@ -9,18 +9,18 @@ import { auditar } from '../worker/auth.mjs';
 const get = (env, ck, c) => tratar(pedido('GET', c, null, ck), env);
 const post = (env, ck, c, b) => tratar(pedido('POST', c, b, ck), env);
 
-test('Administrativo altera a avença e vê a equipa, mas não cria contas', async () => {
-  const { env, ck, mk } = await ambiente(tratar);
+test('Administrativo não vê nem altera a avença, não vê a equipa e não cria contas', async () => {
+  const { env, ck, mk } = await ambiente();
   const c = await mk({});
   const r = (await (await post(env, ck.af, '/api/clientes', { cliente: { ...c, fee: 320 } })).json()).cliente;
-  assert.equal(r.fee, 320);
-  assert.equal((await get(env, ck.af, '/api/utilizadores')).status, 200);
+  assert.equal(r.fee, undefined);
+  assert.equal(await falha(get(env, ck.af, '/api/utilizadores')), 403);
   assert.equal(await falha(post(env, ck.af, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Novo', cargo: 'administrador', palavra: 'Palavra-Segura-123' })), 403);
   assert.equal(await falha(get(env, ck.tc1, '/api/utilizadores')), 403);
 });
 
 test('registo de ações: Administrador e Auditor consultam; mostra o que o Administrativo fez', async () => {
-  const { env, ids, ck, mk } = await ambiente(tratar);
+  const { env, ids, ck, mk } = await ambiente();
   const c = await mk({});
   await post(env, ck.af, '/api/clientes', { cliente: { ...c, name: 'Alterado pelo AF' } });
   for (const k of ['af', 'tc1', 'cc1']) assert.equal(await falha(get(env, ck[k], '/api/auditoria')), 403, k);
@@ -39,7 +39,7 @@ test('registo de ações: Administrador e Auditor consultam; mostra o que o Admi
 });
 
 test('registo do cofre continua só do Administrador', async () => {
-  const { env, ck } = await ambiente(tratar);
+  const { env, ck } = await ambiente();
   assert.equal(await falha(get(env, ck.af, '/api/cofre/registo')), 403);
   assert.equal((await get(env, ck.sg, '/api/cofre/registo')).status, 200);
 });

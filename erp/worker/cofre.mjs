@@ -1,5 +1,5 @@
 import { Falha } from './util.mjs';
-import { auditar, exigirPalavraCofre } from './auth.mjs';
+import { auditar, registoAuditoria, registoAuditoriaSeAlterou, lote, exigirPalavraCofre } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { urlSegura } from './acessos.mjs';
 import { exigir } from './permissoes.mjs';
@@ -77,14 +77,16 @@ export async function guardar(db, env, sessao, p) {
   for (const k of apagados) valores[CAMPOS[k]] = '';
   const segredo = !!(extras.length || valores.k || valores.u || valores.p || valores.c);
   // A escrita só entra se a credencial ainda for a que foi lida; senão perdia-se a alteração de outra pessoa.
-  const ivAntes = antes?.iv ?? ''; let r;
+  const ivAntes = antes?.iv ?? ''; let escrita;
   if (segredo) {
     const { iv, cifra } = await cifrar(env, a.id, valores);
-    r = await db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em WHERE segredos.iv = ?')
-      .bind(a.id, iv, cifra, Date.now(), ivAntes).run();
-  } else r = await db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes).run();
-  if (!r.meta.changes && (segredo || antes)) throw new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.');
-  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados, adicionadas: adicionar.length, removidas: remover.length });
+    escrita = db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em WHERE segredos.iv = ?')
+      .bind(a.id, iv, cifra, Date.now(), ivAntes);
+  } else escrita = db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes);
+  // Credencial e rasto no mesmo lote. Se a credencial já não é a que foi lida, a auditoria recua tudo e responde 409.
+  const detalhe = { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados, adicionadas: adicionar.length, removidas: remover.length };
+  await lote(db, [escrita, (segredo || antes ? registoAuditoriaSeAlterou : registoAuditoria)(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, detalhe)],
+    () => new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.'));
   return { ok: true, segredo };
 }
 
@@ -115,10 +117,23 @@ export async function revelar(db, env, sessao, p) {
 }
 
 // Utilizadores (nunca senhas nem códigos) dos acessos visíveis, para a lista do cofre. Um registo por consulta.
-export async function utilizadores(db, env, sessao) {
+// Estado da confirmação de palavra-passe (sem segredos): deixa o ecrã decidir se pede a confirmação em vez de provocar um 403.
+export function confirmacao(sessao) {
+  exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
+  const ate = Number(sessao?.sessao_reaut) || 0;
+  return { exigida: sessao?.exigir_palavra_cofre !== 0, confirmada: sessao?.exigir_palavra_cofre === 0 || ate > Date.now() };
+}
+
+// INT-05: com `ids` só decifra os acessos pedidos (os que o ecrã mostra), em vez de todos os que o utilizador pode ler.
+// ids === null: sem parâmetro (compatibilidade). Lista explícita, mesmo vazia ou inválida: nunca amplia, devolve só o que for válido.
+export async function utilizadores(db, env, sessao, ids = null) {
   exigir(sessao, 'cofre.revelar', 'Sem permissão para consultar o cofre.');
   exigirPalavraCofre(sessao);
-  const { results } = await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
+  const explicito = Array.isArray(ids);
+  const lista = !explicito ? [] : [...new Set(ids)].filter((i) => /^[A-Za-z0-9_-]{1,80}$/.test(i)).slice(0, 300);
+  const { results } = explicito && !lista.length ? { results: [] } : lista.length
+    ? await db.prepare(`SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente WHERE s.acesso IN (${lista.map(() => '?').join(',')})`).bind(...lista).all()
+    : await db.prepare('SELECT s.acesso,s.iv,s.cifra,c.id AS cid,c.cc,c.tc FROM segredos s JOIN acessos a ON a.id = s.acesso JOIN clientes c ON c.id = a.cliente').all();
   const saida = {}, campos = {};
   for (const r of results) {
     if (!podeLer(sessao, { id: r.cid, cc: r.cc, tc: r.tc })) continue;

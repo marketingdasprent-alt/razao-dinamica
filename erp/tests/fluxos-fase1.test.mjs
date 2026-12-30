@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { ambiente, pedido, falha } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import worker, { tratar } from '../worker/index.mjs';
 import { rotinaDiaria, gerarPeriodo, mesAtual, refDe } from '../worker/geracao.mjs';
 
 const N = mesAtual(); // mês corrente, em meses seguidos
@@ -13,7 +13,7 @@ const per = (d) => { const n = N + d; return { y: Math.floor(n / 12), m: n % 12 
 const q = (env, sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results);
 const um = async (env, sql, ...a) => (await q(env, sql, ...a))[0];
 async function cena() {
-  const a = await ambiente(tratar);
+  const a = await ambiente();
   const chamar = (c, b, k = 'sg') => tratar(pedido('POST', c, b, a.ck[k]), a.env).then((r) => r.json());
   const estado = (id) => um(a.env, 'SELECT * FROM obrigacoes WHERE id = ?', id);
   const id = (c, d, o) => { const { y, m } = per(d); return `${y}-${m}-${c}-${o}`; };
@@ -92,7 +92,7 @@ test('B05: a rotina cria a janela, repetir não duplica e consultar não grava',
   const total = async () => (await um(env, 'SELECT COUNT(*) n FROM obrigacoes')).n;
   for (const d of [-1, 4]) { const { y, m } = per(d); const r = await api('GET', `/api/periodo?y=${y}&m=${m}`, null, 'sg'); assert.equal(r.naJanela, d === -1); }
   assert.equal(await total(), 0, 'abrir o mês não cria nada');
-  await rotinaDiaria(env.DB); const n = await total(); assert.ok(n > 0);
+  await worker.scheduled({}, env); const n = await total(); assert.ok(n > 0);
   assert.deepEqual((await q(env, 'SELECT DISTINCT ano * 12 + mes AS n FROM obrigacoes ORDER BY 1')).map((x) => x.n - N), [-3, -2, -1, 0, 1]);
   assert.equal((await rotinaDiaria(env.DB)).criadas, 0);
   await Promise.all([rotinaDiaria(env.DB), rotinaDiaria(env.DB)]); assert.equal(await total(), n);

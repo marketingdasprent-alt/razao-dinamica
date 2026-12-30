@@ -1,6 +1,14 @@
 // Armazenamento privado; a autorização por cliente ocorre no Worker antes de cada operação.
 import { Falha } from './util.mjs';
 
+// Uma repetição única quando o Supabase está a acordar ou limita (429, 5xx, 544); só para pedidos repetíveis.
+async function fetchComRepeticao(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  if (!(r.status === 429 || r.status >= 500)) return r;
+  await new Promise((f) => setTimeout(f, 800));
+  return fetch(url, opcoes);
+}
+
 export function armazenamento(env) {
   if (env.ARMAZENAMENTO === 'supabase') {
     if (!env.SUPABASE_URL || !env.SUPABASE_STORAGE_KEY || !env.SUPABASE_BUCKET) throw new Falha(503, 'Armazenamento de documentos indisponível.');
@@ -13,7 +21,7 @@ export function armazenamento(env) {
     const pedir = async (url, opcoes) => {
       let r;
       try {
-        r = await fetch(url, { ...opcoes, redirect: 'manual' });
+        r = await fetchComRepeticao(url, { ...opcoes, redirect: 'manual' });
         if ([307, 308].includes(r.status)) {
           const alvo = new URL(r.headers.get('location') || '', url);
           const ref = base.hostname.slice(0, -'.supabase.co'.length);
@@ -50,7 +58,8 @@ export function armazenamento(env) {
       },
       async delete(chave) {
         const r = await pedir(origem + bucket, { method: 'DELETE', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [chave] }) });
-        if (!r.ok) { console.error('Armazenamento recusou operação:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
+        // Objeto já inexistente: o resultado pretendido (não existir) está cumprido (404 também vem como 400 com statusCode 404, ver pedir).
+        if (!r.ok && r.status !== 404) { console.error('Armazenamento recusou operação:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
       },
     };
   }

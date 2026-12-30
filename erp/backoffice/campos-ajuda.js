@@ -2,17 +2,13 @@
 (function (root) {
   const normalizar = (s) => s.replace(/\([^)]*\)/g, '').replace(/[?*:]/g, '').trim().toLocaleLowerCase('pt-PT');
   const textos = {
-    'empresa principal': 'Selecione a empresa de referência da tarefa. Pode associar outras empresas à mesma tarefa.',
-    'pasta de destino': 'Escolha onde guardar o documento na ficha deste cliente.',
-    'criar pasta': 'Indique o nome da nova pasta deste cliente.',
-    'nome da obrigação': 'Identifique a obrigação manual a acompanhar neste período.',
-    'ficheiros': 'Selecione os documentos a enviar e confira o cliente antes de guardar.',
-    'tipo de documento': 'Indique a categoria que descreve o conteúdo do ficheiro.',
-    'mês': 'Escolha o mês de referência do registo.',
-    'ano': 'Escolha o ano de referência do registo.',
-    'senha do cliente': 'Introduza a senha do próprio cliente nesta plataforma.',
-    'senha da contabilidade': 'Introduza a senha usada pelo gabinete nesta plataforma.',
+    'permitir editar os seus leads': 'Ao marcar e guardar, esta pessoa pode editar os leads que lhe foram atribuídos. Desmarque e guarde para retirar a autorização; os outros leads continuam inacessíveis.',
+    'responsável do lead': 'Escolha o utilizador que pode consultar este lead. Atribuir não concede automaticamente permissão para editar.',
+    'resumo da conversa': 'Registe o contexto da conversa no histórico do lead. Este registo é simulado: não envia mensagens ao contacto.',
+    'só em atraso': 'Ao marcar, mostra apenas tarefas cujo prazo passou e que ainda estão por concluir. Desmarque para voltar a mostrar as restantes tarefas.',
     'cliente': 'Escolha a empresa ou pessoa a que este trabalho pertence. Confira o nome antes de guardar.',
+    'e-mail': 'Escreva o e-mail da sua conta. Se a conta existir, enviamos uma ligação para escolher nova palavra-passe; a resposta é a mesma exista ou não, por segurança.',
+    'motivo do pedido': 'Opcional. Registe porque foi pedido o tratamento de privacidade deste cliente (até 300 caracteres). Não escreva dados pessoais do titular.',
     'atividade': 'Indique o tipo de trabalho realizado, por exemplo IVA ou salários. No cronómetro, mudar a atividade pausa a anterior e retoma a escolhida.',
     'tarefa': 'Escolha uma das suas tarefas gravadas e ainda abertas. No cronómetro, as opções dependem do cliente escolhido; Sem tarefa regista apenas o cliente e a atividade.',
     'obrigação': 'Associe este trabalho à obrigação fiscal correspondente. Quando a associação for opcional, pode deixá-la vazia.',
@@ -35,6 +31,7 @@
     'motivo da alteração': 'Explique por que precisa de mudar este estado ou dado. O texto permite compreender a alteração no histórico.',
     'motivo para reabrir': 'Explique o que ficou por tratar e por que este pedido precisa de voltar a estar aberto.',
     'motivo da suspensão': 'Explique por que o trabalho ou acesso deve ficar suspenso.',
+    'motivo da inativação': 'Explique por que o cliente fica inativo. Fica arquivado para consulta e nunca é eliminado.',
     'tipo': 'Escolha a categoria que melhor descreve o registo. No impedimento, identifica a natureza do que está em falta.',
     'nota': 'Acrescente contexto útil a este registo. Evite palavras-passe e outros segredos.',
     'nova nota': 'Escreva a informação que quer acrescentar ao registo. Evite credenciais e palavras-passe.',
@@ -107,6 +104,19 @@
     'referência do recibo no software certificado': 'Identificador do recibo emitido no software de faturação certificado. Este campo não emite um recibo.'
   };
   Object.assign(textos, {
+    'empresa principal': 'Empresa a que a tarefa pertence e cuja equipa é responsável por ela. Pode juntar outras empresas da sua carteira.',
+    'pasta de destino': 'Pasta onde o documento fica guardado. Escolha uma existente ou crie uma nova com o campo seguinte.',
+    'criar pasta': 'Nome de uma pasta nova para este cliente. Se o preencher, o documento é guardado nela.',
+    'nome da obrigação': 'Nome da obrigação manual, como aparece no calendário do cliente. Use um nome curto e reconhecível.',
+    'ficheiros': 'Escolha um ou mais ficheiros a anexar. Só são aceites os tipos permitidos e até ao tamanho máximo indicado.',
+    'tipo de documento': 'Classifique o documento para o encontrar mais tarde, por exemplo fatura, declaração ou contrato.',
+    'mês': 'Mês a que o documento ou a obrigação se refere. Ao consultar, limita a lista a esse mês; escolha «Todos os meses» para ver o ano inteiro.',
+    'ano': 'Define o ano que está a consultar. Muda as obrigações, os ficheiros e os prazos apresentados: os documentos aparecem pelo ano do período a que se referem, não pela data em que foram carregados. Ao registar um documento, indica o ano a que ele pertence.',
+    'senha do cliente': 'Palavra-passe de acesso do cliente ao serviço. É guardada cifrada no Cofre e nunca aparece nas listas.',
+    'senha da contabilidade': 'Palavra-passe usada pela contabilidade neste serviço. É guardada cifrada no Cofre e nunca aparece nas listas.',
+    'tipo de registo': 'Nota é uma anotação interna, sem canal. Conversa é o resumo de um contacto, com canal. Solicitação é um pedido que fica em aberto até ser tratado. Notas e conversas ficam resolvidas ao guardar. Todos ficam no histórico da empresa escolhida, com autor e data.',
+    'canal da conversa': 'Escolha como aconteceu a conversa. Numa nota este campo não se aplica e fica desativado.',
+    'texto': 'Detalhe do registo, opcional, até 4000 caracteres. Não inclua senhas. Fica visível à equipa com acesso à empresa.',
     'cae': textos['cae principal'],
     'titular': 'Pessoa ou entidade em cujo nome este acesso está registado.',
     'validade': 'Data até à qual esta credencial ou autorização pode ser utilizada.',
@@ -135,6 +145,7 @@
     return textos[nome] || (nome.startsWith('estado de ') ? textos.estado : '') ||
       (type === 'checkbox' ? 'Marque para incluir ou ativar esta opção; deixe desmarcada para não a selecionar.' : '');
   }
+  let contador = 0;
   function montar(doc) {
     doc.querySelectorAll('label').forEach((label) => {
       if (label.dataset.ajudaCampo) return;
@@ -144,19 +155,25 @@
       const nome = copia.textContent.trim(), ajuda = explicar(nome, field.type);
       if (!ajuda) return;
       label.dataset.ajudaCampo = '1';
-      const b = doc.createElement('button'); b.type = 'button'; b.className = 'campo-ajuda';
-      b.textContent = '?'; b.dataset.action = 'campo-ajuda'; b.dataset.explicacao = ajuda;
+      // RD-UX-04: um só componente; o ícone vive na própria linha do rótulo (sem posição absoluta).
+      const b = doc.createElement('button'); b.type = 'button'; b.className = 'campo-ajuda rd-field-help';
+      const marca = doc.createElement('span'); marca.className = 'rd-help-mark'; marca.setAttribute('aria-hidden', 'true'); marca.textContent = '?'; b.append(marca);
+      const descId = 'rd-ajuda-campo-' + (++contador);
+      const desc = doc.createElement('span'); desc.className = 'sr-only'; desc.id = descId; desc.textContent = ajuda;
+      b.dataset.action = 'campo-ajuda'; b.dataset.explicacao = ajuda; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-describedby', descId);
       b.dataset.campo = nome; b.setAttribute('aria-label', 'Ajuda: ' + nome); b.title = ajuda;
+      const linha = () => { const l = doc.createElement('span'); l.className = 'rd-label-row'; return l; };
       if (label.matches('.field,.check')) {
-        const wrapper = doc.createElement('div'); wrapper.className = label.className;
+        const wrapper = doc.createElement('div'); wrapper.className = label.className + (label.matches('.check') ? ' campo-check' : '');
         label.replaceWith(wrapper); label.className = 'campo-rotulo';
         if (label.contains(field) && !['checkbox', 'radio'].includes(field.type)) {
           // ícone junto ao texto: texto + "?" numa linha, controlo por baixo
           const titulo = doc.createElement('span'); titulo.className = 'campo-titulo';
           [...label.childNodes].forEach((n) => { if (n.nodeType === 3 || (n.nodeType === 1 && !n.matches('input,select,textarea,.sub,.err,button,.campo-ajuda'))) titulo.append(n); });
-          titulo.append(b); label.prepend(titulo); if (!field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby')) field.setAttribute('aria-label', nome); wrapper.append(label); b.classList.add('campo-ajuda-junto');
-        } else wrapper.append(label, b);
-      } else label.insertAdjacentElement('afterend', b);
+          titulo.classList.add('rd-label-row'); titulo.append(b, desc); label.prepend(titulo); if (!field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby')) field.setAttribute('aria-label', nome); wrapper.append(label); b.classList.add('campo-ajuda-junto');
+        } else { const l = linha(); l.append(label, b, desc); wrapper.append(l); }
+      } else if (label.classList.contains('sr-only') && field.parentElement === label.parentElement) { const l = linha(); l.classList.add('rd-label-compact'); field.insertAdjacentElement('afterend', l); l.append(b, desc); }
+      else { const l = linha(); label.replaceWith(l); l.append(label, b, desc); }
     });
   }
   const api = { explicar, montar, textos, normalizar };

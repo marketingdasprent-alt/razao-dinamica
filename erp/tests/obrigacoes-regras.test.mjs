@@ -52,7 +52,7 @@ test('regras sem fonte confirmada não geram e não podem ser validadas', async 
   await gerarPeriodo(env.DB, 2026, 4);
   const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM obrigacoes WHERE def IN ('mod22','mod3','rcbe')").first()).n;
   assert.equal(n, 0);
-  await assert.rejects(validarRegra(env.DB, S(ids.af, 'AF'), 'mod22'), { status: 422 });
+  await assert.rejects(validarRegra(env.DB, S(ids.sg, 'SG'), 'mod22'), { status: 422 });
 });
 
 test('nada aparece validado sem aprovação registada; só SG e AF aprovam; alterar a regra invalida', async () => {
@@ -60,8 +60,9 @@ test('nada aparece validado sem aprovação registada; só SG e AF aprovam; alte
   assert.ok((await estadoRegras(env.DB)).every((x) => x.estado === 'por validar'));
   await assert.rejects(validarRegra(env.DB, S(ids.tc1, 'TC'), 'dmr'), { status: 403 });
   await assert.rejects(validarRegra(env.DB, S(ids.au, 'AU'), 'dmr'), { status: 403 });
-  const v = await validarRegra(env.DB, S(ids.af, 'AF'), 'dmr');
-  assert.equal(v.estado, 'validada'); assert.equal(v.validadoPor, 'Pessoa af');
+  await assert.rejects(validarRegra(env.DB, S(ids.af, 'AF'), 'dmr'), { status: 403 }); // Administrativo já não valida
+  const v = await validarRegra(env.DB, S(ids.sg, 'SG'), 'dmr');
+  assert.equal(v.estado, 'validada'); assert.equal(v.validadoPor, 'Pessoa sg');
   assert.equal((await validarRegra(env.DB, S(ids.sg, 'SG'), 'ret')).estado, 'validada');
   const estado = await estadoRegras(env.DB);
   assert.equal(estado.filter((x) => x.estado === 'validada').length, 2);
@@ -77,7 +78,7 @@ test('API do período expõe o estado das regras e das células', async () => {
   let p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   assert.ok(p.regras.length === OBRIGACOES.length && p.regras.every((x) => x.estado === 'por validar'));
   assert.equal(p.linhas[0].celulas.dmr.regra, 'por validar');
-  await validarRegra(env.DB, S(ids.af, 'AF'), 'dmr');
+  await validarRegra(env.DB, S(ids.sg, 'SG'), 'dmr');
   p = await api('GET', '/api/periodo?y=2026&m=10', null, 'sg');
   assert.equal(p.linhas[0].celulas.dmr.regra, 'validada'); assert.equal(p.linhas[0].celulas.ret.regra, 'por validar');
   assert.ok(ck.sg);
@@ -140,7 +141,8 @@ test('rotas HTTP de validar regra e confirmar regime respeitam o perfil', async 
   const { env, ck, mk } = await ambiente();
   const post = (c, b, k) => tratar(pedido('POST', c, b, ck[k]), env);
   assert.equal(await falha(post('/api/obrigacoes/regras/validar', { id: 'dmr' }, 'tc1')), 403);
-  assert.equal((await (await post('/api/obrigacoes/regras/validar', { id: 'dmr', nota: 'ok' }, 'af')).json()).estado, 'validada');
+  assert.equal(await falha(post('/api/obrigacoes/regras/validar', { id: 'dmr', nota: 'ok' }, 'af')), 403, 'Administrativo já não valida regras');
+  assert.equal((await (await post('/api/obrigacoes/regras/validar', { id: 'dmr', nota: 'ok' }, 'sg')).json()).estado, 'validada');
   const c = await mk({});
   await env.DB.prepare('UPDATE clientes SET regime_por_definir = 1 WHERE id = ?').bind(c.id).run();
   assert.equal(await falha(post('/api/obrigacoes/regime/confirmar', { cliente: c.id }, 'tc1')), 403);

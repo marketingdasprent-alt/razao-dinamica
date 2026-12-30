@@ -1,0 +1,422 @@
+{
+  "res": [
+    {
+      "perfil": "1920",
+      "tela": "meu-trabalho",
+      "url": "#/meu-trabalho",
+      "captura": "depois__meu-trabalho__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "TAREFA",
+      "url": "#/s13-detalhe-tarefa?id=A-b8951f8b-a836-4843-a547-4d28ab967ff7",
+      "captura": "depois__TAREFA__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s12-tarefas-kanban",
+      "url": "#/s12-tarefas-kanban",
+      "captura": "depois__tarefas-kanban__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s11-tarefas-lista",
+      "url": "#/s11-tarefas-lista",
+      "captura": "depois__tarefas-lista__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s08-mapa-mensal",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=",
+      "captura": "depois__mapa-mensal__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "MAPA1",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=efat&due=",
+      "captura": "depois__MAPA1__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s19-registo-horas",
+      "url": "#/s19-registo-horas",
+      "captura": "depois__registo-horas__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s04-clientes",
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico=",
+      "captura": "depois__clientes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s18-pedidos-documentos",
+      "url": "#/s18-pedidos-documentos",
+      "captura": "depois__pedidos-documentos__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s17-documentos",
+      "url": "#/s17-documentos",
+      "captura": "depois__documentos__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s07-cofre-acessos",
+      "url": "#/s07-cofre-acessos",
+      "captura": "depois__cofre-acessos__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s25-auditoria",
+      "url": "#/s25-auditoria",
+      "captura": "depois__auditoria__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s03-dashboard",
+      "url": "#/s03-dashboard",
+      "captura": "depois__dashboard__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "regras-fiscais",
+      "url": "#/regras-fiscais",
+      "captura": "depois__regras-fiscais__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1920",
+      "tela": "s23-permissoes",
+      "url": "#/s23-permissoes",
+      "captura": "depois__permissoes__1920.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "meu-trabalho",
+      "url": "#/meu-trabalho",
+      "captura": "depois__meu-trabalho__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "TAREFA",
+      "url": "#/s13-detalhe-tarefa?id=A-b8951f8b-a836-4843-a547-4d28ab967ff7",
+      "captura": "depois__TAREFA__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s12-tarefas-kanban",
+      "url": "#/s12-tarefas-kanban",
+      "captura": "depois__tarefas-kanban__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s11-tarefas-lista",
+      "url": "#/s11-tarefas-lista",
+      "captura": "depois__tarefas-lista__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s08-mapa-mensal",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=",
+      "captura": "depois__mapa-mensal__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "MAPA1",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=efat&due=",
+      "captura": "depois__MAPA1__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s19-registo-horas",
+      "url": "#/s19-registo-horas",
+      "captura": "depois__registo-horas__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s04-clientes",
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico=",
+      "captura": "depois__clientes__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s18-pedidos-documentos",
+      "url": "#/s18-pedidos-documentos",
+      "captura": "depois__pedidos-documentos__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s17-documentos",
+      "url": "#/s17-documentos",
+      "captura": "depois__documentos__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s07-cofre-acessos",
+      "url": "#/s07-cofre-acessos",
+      "captura": "depois__cofre-acessos__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s25-auditoria",
+      "url": "#/s25-auditoria",
+      "captura": "depois__auditoria__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "s03-dashboard",
+      "url": "#/s03-dashboard",
+      "captura": "depois__dashboard__1440.png",
+      "rolagem": 2,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1440",
+      "tela": "regras-fiscais",
+      "url": "#/regras-fiscais",
+      "captura": "depois__regras-fiscais__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": [
+        {
+          "el": "sup  Por validar (8)",
+          "altura": 644,
+          "vazio": 50
+        }
+      ]
+    },
+    {
+      "perfil": "1440",
+      "tela": "s23-permissoes",
+      "url": "#/s23-permissoes",
+      "captura": "depois__permissoes__1440.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "meu-trabalho",
+      "url": "#/meu-trabalho",
+      "captura": "depois__meu-trabalho__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "TAREFA",
+      "url": "#/s13-detalhe-tarefa?id=A-b8951f8b-a836-4843-a547-4d28ab967ff7",
+      "captura": "depois__TAREFA__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s12-tarefas-kanban",
+      "url": "#/s12-tarefas-kanban",
+      "captura": "depois__tarefas-kanban__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": [
+        {
+          "el": "k-col A fazer5",
+          "altura": 456,
+          "vazio": 111
+        }
+      ]
+    },
+    {
+      "perfil": "1280",
+      "tela": "s11-tarefas-lista",
+      "url": "#/s11-tarefas-lista",
+      "captura": "depois__tarefas-lista__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s08-mapa-mensal",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=",
+      "captura": "depois__mapa-mensal__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "MAPA1",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=efat&due=",
+      "captura": "depois__MAPA1__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s19-registo-horas",
+      "url": "#/s19-registo-horas",
+      "captura": "depois__registo-horas__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s04-clientes",
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico=",
+      "captura": "depois__clientes__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s18-pedidos-documentos",
+      "url": "#/s18-pedidos-documentos",
+      "captura": "depois__pedidos-documentos__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s17-documentos",
+      "url": "#/s17-documentos",
+      "captura": "depois__documentos__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s07-cofre-acessos",
+      "url": "#/s07-cofre-acessos",
+      "captura": "depois__cofre-acessos__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s25-auditoria",
+      "url": "#/s25-auditoria",
+      "captura": "depois__auditoria__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s03-dashboard",
+      "url": "#/s03-dashboard",
+      "captura": "depois__dashboard__1280.png",
+      "rolagem": 161,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "regras-fiscais",
+      "url": "#/regras-fiscais",
+      "captura": "depois__regras-fiscais__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "1280",
+      "tela": "s23-permissoes",
+      "url": "#/s23-permissoes",
+      "captura": "depois__permissoes__1280.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    }
+  ],
+  "erros": []
+}

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" preserveAspectRatio="xMinYMax slice" role="presentation" aria-hidden="true">
+<!-- RD-UI-LOGIN-001: cenário estático do login (vetorial, sem imagens raster). O símbolo reutiliza os caminhos oficiais do logótipo, sem alterar a forma. -->
+<defs>
+  <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062321"/><stop offset=".5" stop-color="#051A1A"/><stop offset="1" stop-color="#041314"/></linearGradient>
+  <radialGradient id="luzTopo" cx=".62" cy="0" r=".55"><stop offset="0" stop-color="#32C9B5" stop-opacity=".2"/><stop offset="1" stop-color="#32C9B5" stop-opacity="0"/></radialGradient>
+  <radialGradient id="luzSimbolo" cx=".26" cy=".62" r=".34"><stop offset="0" stop-color="#168F83" stop-opacity=".34"/><stop offset="1" stop-color="#168F83" stop-opacity="0"/></radialGradient>
+  <radialGradient id="luzCartao" cx=".72" cy=".52" r=".34"><stop offset="0" stop-color="#104544" stop-opacity=".55"/><stop offset="1" stop-color="#104544" stop-opacity="0"/></radialGradient>
+  <linearGradient id="arco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B3E3B" stop-opacity=".95"/><stop offset=".6" stop-color="#072B2A" stop-opacity=".85"/><stop offset="1" stop-color="#061F1F" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="plano" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14625C" stop-opacity=".55"/><stop offset="1" stop-color="#082829" stop-opacity=".05"/></linearGradient>
+  <linearGradient id="planoEscuro" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C3836" stop-opacity=".7"/><stop offset="1" stop-color="#041314" stop-opacity=".2"/></linearGradient>
+  <linearGradient id="ouro" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#A67C38" stop-opacity=".35"/><stop offset=".35" stop-color="#D9B873"/><stop offset=".7" stop-color="#F5D88B"/><stop offset="1" stop-color="#D9B873" stop-opacity=".15"/></linearGradient>
+  <linearGradient id="ouroH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A67C38" stop-opacity="0"/><stop offset=".4" stop-color="#F5D88B"/><stop offset="1" stop-color="#D9B873" stop-opacity="0"/></linearGradient>
+  <linearGradient id="turq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#32C9B5" stop-opacity="0"/><stop offset=".5" stop-color="#32C9B5" stop-opacity=".85"/><stop offset="1" stop-color="#168F83" stop-opacity="0"/></linearGradient>
+  <linearGradient id="cetim1" gradientUnits="userSpaceOnUse" x1="330" y1="700" x2="790" y2="200"><stop offset="0" stop-color="#082524"/><stop offset=".45" stop-color="#0E4A46"/><stop offset=".75" stop-color="#157066"/><stop offset="1" stop-color="#1E8C7D"/></linearGradient>
+  <linearGradient id="cetim2" gradientUnits="userSpaceOnUse" x1="550" y1="170" x2="800" y2="560"><stop offset="0" stop-color="#0B3C39"/><stop offset="1" stop-color="#061F1F"/></linearGradient>
+  <linearGradient id="cetim3" gradientUnits="userSpaceOnUse" x1="360" y1="440" x2="670" y2="700"><stop offset="0" stop-color="#6E5424"/><stop offset=".5" stop-color="#9A7634"/><stop offset="1" stop-color="#3C3A24"/></linearGradient>
+  <linearGradient id="barra" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#168F83" stop-opacity=".85"/><stop offset="1" stop-color="#168F83" stop-opacity=".15"/></linearGradient>
+  <linearGradient id="chao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#072725"/><stop offset=".3" stop-color="#061D1D"/><stop offset="1" stop-color="#041314"/></linearGradient>
+  <radialGradient id="reflexoOuro" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F5D88B" stop-opacity=".75"/><stop offset=".45" stop-color="#D9B873" stop-opacity=".25"/><stop offset="1" stop-color="#D9B873" stop-opacity="0"/></radialGradient>
+  <radialGradient id="reflexoTurq" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#32C9B5" stop-opacity=".5"/><stop offset="1" stop-color="#32C9B5" stop-opacity="0"/></radialGradient>
+  <linearGradient id="desvanece" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <mask id="mCanto"><rect width="1672" height="941" fill="url(#desvanece)"/></mask>
+  <pattern id="pontos" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.4" cy="1.4" r=".75" fill="#9FE3D6" fill-opacity=".38"/></pattern>
+  <filter id="brilho" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+  <filter id="brilhoFino" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  <filter id="sombra" x="-30%" y="-30%" width="170%" height="170%"><feGaussianBlur stdDeviation="16"/></filter>
+  <filter id="relevo" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="5" specularConstant=".95" specularExponent="26" lighting-color="#BFF5EA" result="s"><feDistantLight azimuth="235" elevation="42"/></feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/>
+    <feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3=".5" k4="0"/>
+  </filter>
+  <filter id="relevoOuro" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2.4" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="4" specularConstant=".8" specularExponent="22" lighting-color="#F5D88B" result="s"><feDistantLight azimuth="235" elevation="42"/></feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/>
+    <feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3=".6" k4="0"/>
+  </filter>
+  <g id="rdBranco"><path d="M428 246C450 248.5 467 254 484 263.5L549 225V173.5ZM673 205.3L715 241.2L466.5 497L338 312.3H435C459 318.5 476 341 476 367.5C476 393 460.500 414.500 436.800 423L465 464.500C501 449 524 412 524 368.500C524 317 490 274 441 262.500H295V543.500L342.700 572V396L466.500 564L748 270.500L789 306L806 182.500Z"/></g>
+  <g id="rdTeal"><path d="M549 173.5V225L586.5 246.8L672 248.5ZM553.7 262.5V387.5L601 339V312.3H626L670.5 265.5L664 262.5ZM705.5 336C736 361 754.500 398 754.500 440C754.500 502 714 552 656 563.800H601V447L553.700 497V613.800H663C743 600 803 527 803 440C803 385 779 335 740 301Z"/></g>
+  <g id="rdOuro"><path d="M358.5 442.5V582L548 699.3L665 629H582.5L549 649L401 558L399.5 500Z"/></g>
+</defs>
+
+<rect width="1672" height="941" fill="url(#fundo)"/>
+<rect width="1672" height="941" fill="url(#luzTopo)"/>
+<rect width="1672" height="941" fill="url(#luzSimbolo)"/>
+<rect width="1672" height="941" fill="url(#luzCartao)"/>
+<!-- pontos de textura nos cantos -->
+<rect x="1180" y="0" width="492" height="300" fill="url(#pontos)" mask="url(#mCanto)" opacity=".55"/>
+<rect x="0" y="0" width="300" height="230" fill="url(#pontos)" mask="url(#mCanto)" opacity=".4"/>
+
+<!-- arco grande (curva orgânica superior) -->
+<path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392V0Z" fill="url(#arco)"/>
+<path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392" fill="none" stroke="#32C9B5" stroke-opacity=".55" stroke-width="2" filter="url(#brilhoFino)"/>
+<path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392" fill="none" stroke="#7FE9D9" stroke-opacity=".5" stroke-width=".9"/>
+
+<!-- planos diagonais -->
+<polygon points="0,205 120,66 300,0 0,0" fill="url(#planoEscuro)"/>
+<polygon points="150,86 300,0 215,0 100,86" fill="#14625C" fill-opacity=".45"/>
+<polygon points="888,238 556,806 1010,806 1130,420" fill="url(#plano)"/>
+<polygon points="1130,420 1672,150 1672,470 1300,560" fill="#0A3836" fill-opacity=".35"/>
+<polygon points="1672,520 1532,596 1672,715" fill="#0F4A47" fill-opacity=".55"/>
+<polygon points="700,626 1040,618 560,806" fill="#0B3C3A" fill-opacity=".55"/>
+<polygon points="1000,0 1672,0 1672,90 1150,0" fill="#0E403E" fill-opacity=".25"/>
+
+<!-- linhas douradas (com halo) -->
+<g fill="none" stroke-linecap="round">
+  <g filter="url(#brilho)" stroke="#D9B873" stroke-opacity=".9" stroke-width="7">
+    <path d="M888 238L556 806"/><path d="M0 205L300 0"/><path d="M1672 482L1535 590"/><path d="M700 626L1040 618"/>
+  </g>
+  <g stroke="url(#ouro)" stroke-width="2.8">
+    <path d="M888 238L556 806"/><path d="M0 205L300 0"/><path d="M1672 482L1535 590"/>
+  </g>
+  <path d="M700 626L1040 618" stroke="url(#ouroH)" stroke-width="2"/>
+  <path d="M1130 0L985 138" stroke="#32C9B5" stroke-opacity=".35" stroke-width="1.2"/>
+  <path d="M1672 90L1550 150" stroke="#32C9B5" stroke-opacity=".3" stroke-width="1"/>
+</g>
+
+<!-- gráfico financeiro abstrato (barras + curva) -->
+<g>
+  <g fill="url(#barra)">
+    <rect x="10" y="640" width="36" height="160" rx="2"/><rect x="54" y="588" width="36" height="212" rx="2" fill-opacity=".85"/>
+    <rect x="102" y="704" width="32" height="96" rx="2"/><rect x="148" y="736" width="30" height="64" rx="2" fill-opacity=".8"/>
+    <rect x="188" y="676" width="30" height="124" rx="2" fill-opacity=".75"/><rect x="226" y="716" width="28" height="84" rx="2" fill-opacity=".6"/>
+    <rect x="262" y="738" width="26" height="62" rx="2" fill-opacity=".45"/>
+  </g>
+  <g fill="#F5D88B" fill-opacity=".55"><rect x="54" y="588" width="36" height="2"/><rect x="188" y="676" width="30" height="2"/></g>
+</g>
+<path d="M0 540C120 540 250 650 400 770C470 800 560 800 600 790" fill="none" stroke="#32C9B5" stroke-opacity=".3" stroke-width="1.3"/>
+
+<!-- chão -->
+<rect x="0" y="790" width="1672" height="151" fill="url(#chao)"/>
+<g stroke="#32C9B5" stroke-opacity=".07" stroke-width="1" fill="none">
+  <path d="M0 850H1672M0 900H1672"/><path d="M836 790L420 941M836 790L836 941M836 790L1250 941M836 790L0 880M836 790L1672 880M836 790L1672 941"/>
+</g>
+<path d="M0 836C300 760 640 790 862 941" fill="none" stroke="#32C9B5" stroke-opacity=".5" stroke-width="2" filter="url(#brilhoFino)"/>
+<path d="M0 836C300 760 640 790 862 941" fill="none" stroke="#9AF0E2" stroke-opacity=".5" stroke-width=".9"/>
+<path d="M255 792C430 778 640 748 705 630" fill="none" stroke="#D9B873" stroke-opacity=".8" stroke-width="5" filter="url(#brilho)"/>
+<path d="M255 792C430 778 640 748 705 630" fill="none" stroke="url(#ouro)" stroke-width="2"/>
+<!-- reflexos sob o cartão -->
+<ellipse cx="1230" cy="806" rx="330" ry="24" fill="url(#reflexoOuro)"/>
+<ellipse cx="1000" cy="812" rx="200" ry="20" fill="url(#reflexoTurq)" opacity=".8"/>
+<ellipse cx="1500" cy="822" rx="170" ry="18" fill="url(#reflexoTurq)" opacity=".7"/>
+<rect x="990" y="800" width="480" height="3" fill="url(#ouroH)" opacity=".8"/>
+
+</svg>

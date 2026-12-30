@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, falha, origem, pedido } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 import { periodosPortal } from '../worker/portal.mjs';
 import { OBRIGACOES, versaoRegra } from '../worker/obrigacoes.mjs';
 
@@ -29,7 +29,7 @@ async function criarPedido(env, cliente, autor, estado = 'aberto', titulo = 'Ext
 
 // Dois clientes (A na carteira de cc1, B na de cc2), uma conta do portal ativa em cada um.
 async function cenario() {
-  const amb = await ambiente(tratar); const { env, ids, ck, mk } = amb; env.DOCS = r2();
+  const amb = await ambiente(); const { env, ids, ck, mk } = amb; env.DOCS = r2();
   const A = await mk({ name: 'Alfa Sintética, Lda', nif: '501442600' });
   const B = await mk({ name: 'Beta Sintética, Lda', nif: '502000007', cc: ids.cc2, tc: ids.tc2 });
   const conta = async (cliente, email) => {
@@ -46,7 +46,7 @@ async function cenario() {
 const resumo = async (env, ck, extra = '') => tratar(pedido('GET', '/api/portal/resumo' + extra, null, ck), env);
 
 test('contas do portal: só SG, AD, AF e o CC da carteira criam; palavra devolvida uma vez; auditado', async () => {
-  const { env, ck, ids, mk } = await ambiente(tratar);
+  const { env, ck, ids, mk } = await ambiente();
   const A = await mk({ name: 'Alfa Sintética, Lda' });
   const criar = (k, email) => tratar(pedido('POST', '/api/portal-contas', { cliente: A.id, email, nome: 'Contacto' }, ck[k]), env);
   assert.equal(await falha(criar('tc1', 't@cliente.test')), 403);
@@ -65,7 +65,7 @@ test('contas do portal: só SG, AD, AF e o CC da carteira criam; palavra devolvi
 });
 
 test('palavra temporária obriga a mudar antes de ver dados', async () => {
-  const { env, ck, mk } = await ambiente(tratar);
+  const { env, ck, mk } = await ambiente();
   const A = await mk({ name: 'Alfa Sintética, Lda' });
   const { palavra } = await (await tratar(pedido('POST', '/api/portal-contas', { cliente: A.id, email: 'a@cliente.test', nome: 'Ana' }, ck.sg), env)).json();
   const e = await entrarPortal(env, 'a@cliente.test', palavra);
@@ -187,7 +187,7 @@ test('obrigações: só estado resumido, sem notas, comentários, responsáveis 
 
 
 test('reposição da palavra do portal restringe carteira, revoga sessões e obriga mudança', async () => {
-  const { env, ck, mk, ids } = await ambiente(tratar);
+  const { env, ck, mk, ids } = await ambiente();
   const c = await mk({ name: 'Cliente Ensaio, Lda' });
   const criacao = await tratar(pedido('POST', '/api/portal-contas', { cliente: c.id, email: 'repor@cliente.test', nome: 'Ana Ensaio' }, ck.sg), env);
   assert.match(criacao.headers.get('cache-control'), /no-store/);

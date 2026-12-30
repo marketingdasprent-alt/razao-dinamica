@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, falha, origem } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 import { receberDocumento } from '../worker/pedidos.mjs';
 
 const r2 = () => { const m = new Map(); return { m, put: async (k, v) => { m.set(k, v); }, get: async (k) => (m.has(k) ? { body: m.get(k) } : null), delete: async (k) => { m.delete(k); } }; };
@@ -13,7 +13,7 @@ const enviar = (env, ck, nome, bytes, pedido) => tratar(new Request(origem + '/a
 const prazo = '2026-12-20';
 
 async function preparar() {
-  const a = await ambiente(tratar); a.env.DOCS = r2();
+  const a = await ambiente(); a.env.DOCS = r2();
   const op = async (k, b) => { const r = await tratar(new Request(origem + '/api/pedidos', { method: 'POST', headers: { origin: origem, 'content-type': 'application/json', cookie: a.ck[k] }, body: JSON.stringify(b) }), a.env); return r; };
   const okOp = async (k, b) => (await (await op(k, b)).json()).pedido;
   const cA = await a.mk({ name: 'Razão Dinâmica, Lda' });

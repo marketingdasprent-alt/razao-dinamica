@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, falha, pedido } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 
 async function preparar() {
-  const a = await ambiente(tratar);
+  const a = await ambiente();
   const op = (k, rota, b) => tratar(pedido('POST', rota, b, a.ck[k]), a.env);
   const cA = await a.mk({ name: 'Cliente A' });
   const cB = await a.mk({ name: 'Cliente B', nif: '503504564', cc: a.ids.cc2, tc: a.ids.tc2 });

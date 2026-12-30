@@ -18,5 +18,6 @@ test('RD-UX-10: janela flutuante abre pequena', () => {
 
 test('RD-UX-10: Resumo da Ficha mostra "Prazo por validar" como o Mapa', () => {
   assert.match(app, /const resumoBadge = \(c\) => .*Prazo por validar/);
-  assert.match(app, /fc-st">\$\{resumoBadge\(rows\.cells\[o\.id\]\)\}/);
+  assert.match(app, /const resumoSub = \(c\) => .*Prazo por validar/);
+  assert.match(app, /fc-st">\$\{resumoPrincipal\(rows\.cells\[o\.id\]\)\}/);
 });

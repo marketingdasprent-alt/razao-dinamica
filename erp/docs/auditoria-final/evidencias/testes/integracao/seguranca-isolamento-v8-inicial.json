@@ -1,0 +1,1494 @@
+{
+  "gerado": "2026-12-20T18:49:56.629Z",
+  "ambiente": {
+    "node": "v26.13.1",
+    "base": "SQLite em memória (node:sqlite), migrações 0001..0024 + 0025..0026 aplicadas por cima de dados antigos",
+    "instancia": "isolada, sem ligação ao 8820/8802/8804/produção",
+    "dados": "sintéticos"
+  },
+  "total": 173,
+  "ok": 173,
+  "falhas": 0,
+  "resultados": [
+    {
+      "id": "A01",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "todas as 37 rotas da equipa respondem 401 sem sessão",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A02",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "rotas do portal respondem 401 sem sessão",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A03",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "rota inexistente /api/xyz com sessão responde 404 (não 500)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A04",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "fora de /api não é tratado pelo Worker (devolve null)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A05",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "CSRF: POST autenticado com Origin de outro site → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A06",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "CSRF: POST autenticado sem Origin → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A07",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "CSRF: login com Origin de outro site → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A08",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "GET com Origin de outro site continua a funcionar (só POST é verificado; GET não altera estado)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A09",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "corpo não-JSON → 400 (sem 500)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A10",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "Content-Type errado → 415",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A11",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "corpo acima de 64 KB → 413",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A12",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "corpos JSON null/array/string/número não dão 5xx",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A13",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "cabeçalhos de segurança presentes (nosniff, X-Frame-Options DENY, Referrer-Policy, HSTS, CSP, Permissions-Policy)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A14",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "respostas da API com Cache-Control: no-store",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A15",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "CSP sem unsafe-eval; script-src restrito",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "A15n",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "NOTA: CSP mantém style-src 'unsafe-inline' (risco residual baixo, ver 11-SEGURANCA)",
+      "ok": true,
+      "det": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-2zUKuuNVl7emdei5JuCftho2B4k5QDFJu55AwUfHwtw='; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      "informativo": true
+    },
+    {
+      "id": "A16",
+      "grupo": "A. Autenticação e CSRF",
+      "desc": "rota /api/auth/eu devolve só o utilizador público (sem hash/sal)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B01",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "e-mail inexistente e palavra errada dão a mesma resposta (sem enumeração de contas)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B02",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "tempo de resposta de conta inexistente vs. existente semelhante (anti-enumeração por tempo, tolerância 40%)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B03",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "após 5 falhas a conta fica bloqueada, mesmo com a palavra certa (429)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B04",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "passados os 15 min (simulado no relógio da base) a conta volta a entrar",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B05",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "limite por IP: 429 ao fim de 21 tentativas (config 20 falhas/15 min)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B06",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "o IP bloqueado não consegue entrar nem com conta/palavra certas",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B07",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "outro IP não é afetado",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B08",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "cookie de sessão: HttpOnly, SameSite=Strict, Secure em https, Path=/",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B09",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "cookie em http (ensaio local) sem Secure mas com HttpOnly+Strict",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B10",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "tentativa de injeção SQL no login → 401/400 (nunca 200/500)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B11",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "sessão nova funciona",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B12",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "inatividade > 30 min → 401",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B13",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "sessão acima de 8 h (expira_em ultrapassado) → 401",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B14",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "duração absoluta configurada = 8 h",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B15",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "após sair, o cookie antigo deixa de funcionar (revogação no servidor)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B16",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "duas sessões da mesma conta coexistem",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B17",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "política de palavra-passe recusa: menos de 12",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B17",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "política de palavra-passe recusa: sem números",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B17",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "política de palavra-passe recusa: sem letras",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B17",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "política de palavra-passe recusa: mais de 128",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B18",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "mudar palavra com a atual errada → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B19",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "mudar palavra com a atual certa → 200",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B20",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "mudar a palavra termina as outras sessões da conta",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B21",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "palavra antiga já não entra; a nova entra",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B22",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "Administrador cria conta e recebe a palavra temporária uma só vez",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B23",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "a lista de utilizadores nunca repete a palavra temporária",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B24",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "conta nova entra com a temporária e fica obrigada a mudar (deve_mudar_pw)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B25",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "com palavra temporária só se pode mudar a palavra (resto → 403)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B26",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "repor palavra devolve nova temporária",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B27",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "repor termina as sessões da conta",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B28",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "desativar conta sem trabalho em aberto → 200",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B29",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "conta desativada: a sessão ativa deixa de funcionar",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B30",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "conta desativada não consegue entrar",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B31",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "não se pode desativar a própria conta",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B32",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "auto-desativação do último/único Administrador é recusada",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B33",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "Administrador cria cargo",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B34",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "retirar permissões a um cargo tem efeito imediato na sessão ativa (permissões lidas em cada pedido)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B35",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "cargo de sistema não pode ser eliminado",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "B36",
+      "grupo": "B. Login, bloqueio, sessões, palavra-passe",
+      "desc": "cargo novo não pode receber permissões só-de-administrador (equipa.gerir)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "C01",
+      "grupo": "C. Matriz de permissões (7 perfis × rotas)",
+      "desc": "matriz: 36 rotas × 7 perfis = 252 verificações; 403 exatamente quando falta a permissão do cargo; nenhum 401/5xx",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "C02",
+      "grupo": "C. Matriz de permissões (7 perfis × rotas)",
+      "desc": "só Administrador (SG/AD) cria contas e cargos: AF/AF2/CC/TC/AU → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "C03",
+      "grupo": "C. Matriz de permissões (7 perfis × rotas)",
+      "desc": "escalada de privilégio: CC atribuir-se o cargo Administrador → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "C04",
+      "grupo": "C. Matriz de permissões (7 perfis × rotas)",
+      "desc": "escalada de privilégio: AF atribuir-se o cargo Administrador → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "C05",
+      "grupo": "C. Matriz de permissões (7 perfis × rotas)",
+      "desc": "mass-assignment: campo id enviado pelo cliente não força o identificador",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D-00a",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "Administrador cria cargo de âmbito carteira com cofre",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D00",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "preparação: 3 acessos com credencial (um por cliente) criados e cifrados",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D01",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC (só carteira Beta) revela Beta → 200 com a senha",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D02",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC revela Gama (fora da carteira) → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D03",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC revela Alfa (fora da carteira) → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D04",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "CC (Alfa+Beta) revela Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D05",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "CC revela Alfa → 200",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D06",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AU (auditor, sem cofre.revelar) revela qualquer → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D07",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AF2 (âmbito todos) revela Gama → 200",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D08",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC guardar credencial em acesso de Gama → 403/404 (sem alteração)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D09",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "busca do cofre do TC só devolve a sua carteira e nunca utilizador/senha",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D10",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "lista de utilizadores do cofre do TC só tem acessos da sua carteira e nenhuma senha (nomes de utilizador são devolvidos por desenho)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D11",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "arranque do TC não contém clientes, acessos, tarefas ou documentos fora da carteira",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D12",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "arranque do CC contém Alfa e Beta e não Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D13",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "e-mails da equipa só aparecem a quem tem equipa.consultar (TC e CC não os recebem)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D14",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "SG carrega documento de Gama (convenção cliente_tipo_mês_ano)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D15",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC tenta carregar documento para Gama → recusado (cliente não encontrado na carteira)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D16",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC descarrega documento de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D17",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "CC descarrega documento de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D18",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AF2 descarrega o documento: anexo, nosniff, sem cache",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D19",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "documentos de Gama não aparecem na lista do TC nem do CC",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D20",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "descarga de ficheiro com id arbitrário/injeção → 404 (sem 500)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D21",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: HTML disfarçado de .pdf (assinatura errada) → 415",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D22",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: extensão .exe → 415",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D23",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: ficheiro vazio → 422",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D24",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: ficheiro repetido para o mesmo cliente → 409 (deduplicação por SHA-256)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D25",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: nome com ../ é saneado (sem path traversal) e fica na pasta do cliente",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D26",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload CSV é aceite e descarregado como anexo (a fórmula não executa no navegador)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D27",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "upload: declarado >15 MB → 413",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D28",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AU (só consulta) não carrega documentos → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D29",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "SG cria pedido de documentos para Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D30",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC altera pedido de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D31",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC cria pedido para Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D32",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "pedido de Gama não aparece no arranque do TC",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D33",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "transição inválida aberto→validado → 422",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D34",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC cria tarefa em cliente de outra carteira → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D35",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "SG cria tarefa em Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D36",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC edita/conclui tarefa de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D37",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC lê eventos da tarefa de Gama → sem dados (404/lista vazia)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D37",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC lê o histórico da tarefa de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D38",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC regista horas em cliente de outra carteira → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D39",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "SG regista horas em Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D40",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "CC (consultar_equipa, carteira) não vê horas de Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D41",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC (sem horas.consultar_equipa) não vê horas alheias",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D42",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC pede totais de horas de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D43",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC altera obrigação de Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D44",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "período do TC só tem a sua carteira (Beta)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D45",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "período do CC tem Alfa e Beta e não Gama",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D46",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AU (só consulta) altera obrigação → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D47",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC edita cliente de Gama → 403/404 (sem alteração)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D48",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AU edita cliente → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D49",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "nome de Gama continua intacto",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D50",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "TC cria contacto de comunicação em Gama → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D51",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "notas rápidas são privadas: CC só vê a sua",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D52",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "AF/AF2/CC/TC → 403 em /api/auditoria",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D53",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "SG/AD/AU leem a auditoria",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D54",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "registo do cofre: só quem tem cofre.registo (SG/AD); AU e AF → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "D55",
+      "grupo": "D. Isolamento entre carteiras e objetos",
+      "desc": "não existem rotas de apagar cliente/utilizador/auditoria (direito ao apagamento só por processo manual)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E01",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "revelar sem reautenticação recente → 403 com pedido de reautenticar",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E02",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "reautenticar com palavra errada → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E03",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "reautenticar com a palavra certa → 200",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E04",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "depois de reautenticar a revelação funciona",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E05",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "reautenticação expirada (15 min) volta a ser exigida",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E06",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "marcar acesso como revogado",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E07",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "acesso revogado: revelação bloqueada (403) mesmo para SG",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E08",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "a credencial de acesso revogado continua guardada (reativar restaura)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E09",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "teto de revelações por hora (configurado a 3 no ensaio): 3×200 depois 429",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E10",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "alerta de anomalia auditado (cofre.anomalia) uma vez por janela",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E11",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "bloqueio por limite fica auditado (acesso.revelacao_bloqueada)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E12",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "segredos em repouso: AES-GCM com IV único por registo e nenhum texto em claro",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E13",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "segredo copiado para outro acesso não decifra (id como dado autenticado AAD)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E14",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "chave de cifra errada não decifra (500 sem revelar nada)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E15",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "sem CHAVE_COFRE configurada, o cofre falha fechado (sem 200)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E16",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "referência com \"senha:\" é recusada (a senha não pode ir no campo de referência)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E17",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "link do acesso só aceita https (javascript: recusado)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "E18",
+      "grupo": "E. Cofre: reautenticação, limite, anomalia, revogação, cifra",
+      "desc": "link com utilizador:senha embutidos é recusado",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F01",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "equipa cria contas do portal (palavra temporária devolvida uma vez)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F02",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "TC não cria conta de portal para cliente fora da carteira (Alfa) → 403/404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F03",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "AU (sem portal.criar) → 403",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F04",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "a lista de contas do portal não contém hash nem palavra",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F05",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "cliente do portal entra com a palavra temporária",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F06",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "com palavra temporária o portal só permite mudar a palavra (resumo → 403)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F07",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "cliente do portal define a sua palavra-passe",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F08",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "resumo do portal só tem o cliente da sessão (Alfa)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F09",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "resumo do portal não expõe campos internos (cc/tc/responsável/notas/NIF/credenciais)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F10",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "portal Alfa entrega ficheiro no pedido de Beta → 404",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F11",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "portal Alfa entrega ficheiro no seu pedido → 200 e o pedido passa a \"recebido\"",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F12",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "o documento entregue pelo portal fica ligado a Alfa e não a outro cliente",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F13",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "cookie do portal não serve na API da equipa (/api/arranque, /api/documentos/ficheiro)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F14",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "cookie da equipa não serve no portal (resumo → 401)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F15",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "o cliente do portal Alfa não consegue mudar a palavra de outra conta (só a própria sessão)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F16",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "portal: 5 falhas bloqueiam a conta (429)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F17",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "repor palavra do portal termina as sessões do cliente",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F18",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "desativar a conta do portal termina a sessão e impede novo login",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F19",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "sessão do portal expira (8 h absolutas)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "F20",
+      "grupo": "F. Portal do cliente: isolamento e sessão",
+      "desc": "sessão do portal não tem coluna de inatividade (apenas expiração absoluta) — risco residual P3",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G01",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "nenhuma resposta da API (114 respostas registadas) contém hash ou sal de palavra-passe",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G02",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "nenhuma resposta (exceto revelar, por desenho) contém segredos do cofre",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G03",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "nenhuma palavra-passe aparece em respostas fora de criar/repor conta",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G04",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "registo de auditoria (120 eventos) sem segredos nem palavras-passe",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G05",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "auditoria de revelações guarda quem/o quê/como e não o valor",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G06",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "API de auditoria filtra chaves sensíveis mesmo que alguém as grave por engano",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G06",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "API de auditoria remove chaves senha/token/cifra de eventos antigos ou errados",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G07",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "filtro de auditoria com % e _ não permite curingas (LIKE escapado)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G08",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "tokens de sessão não estão em claro na base (só SHA-256)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G09",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "o hash de palavra-passe usa sal único por utilizador e pepper externo à base",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G10",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "iterações PBKDF2 registadas por conta = 100000 (limite do Workers, OWASP recomenda ≥ 600000: risco residual documentado)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G11",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "logs do Worker durante o ensaio (0 linhas) sem palavras-passe, cookies, segredos ou tokens",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G12",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "nenhuma exceção não tratada (5xx / EXC) durante todo o ensaio",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G13",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "informação (nota)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G14",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "busca do cofre devolve só cliente, serviço e link (sem utilizador, senha ou NIF)",
+      "ok": true,
+      "det": ""
+    },
+    {
+      "id": "G15",
+      "grupo": "G. Privacidade e minimização",
+      "desc": "a pesquisa no cofre é auditada sem o termo (só total)",
+      "ok": true,
+      "det": ""
+    }
+  ],
+  "matrizPermissoes": {
+    "sg": {
+      "GET /api/utilizadores": 200,
+      "POST /api/utilizadores": 422,
+      "POST /api/utilizadores/cargo": 404,
+      "POST /api/utilizadores/desativar": 404,
+      "POST /api/utilizadores/reativar": 404,
+      "POST /api/utilizadores/repor": 404,
+      "POST /api/utilizadores/cofre": 422,
+      "POST /api/utilizadores/sessoes/terminar": 404,
+      "GET /api/cargos": 200,
+      "POST /api/cargos": 422,
+      "POST /api/cargos/editar": 404,
+      "POST /api/cargos/eliminar": 404,
+      "POST /api/clientes/importar": 422,
+      "POST /api/clientes/prever": 422,
+      "POST /api/obrigacoes/regras/validar": 404,
+      "POST /api/obrigacoes/regime/confirmar": 404,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 200,
+      "POST /api/geracao": 400,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 422,
+      "POST /api/cofre/guardar": 404,
+      "POST /api/cofre/revelar": 404,
+      "POST /api/cofre/procurar": 200,
+      "GET /api/cofre/utilizadores": 200,
+      "GET /api/cofre/registo": 200,
+      "GET /api/auditoria": 200,
+      "POST /api/acessos/pedido": 404,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 200,
+      "POST /api/portal-contas": 404,
+      "POST /api/portal-contas/repor": 404,
+      "POST /api/portal-contas/desativar": 404,
+      "POST /api/documentos/carregar": 422
+    },
+    "ad": {
+      "GET /api/utilizadores": 200,
+      "POST /api/utilizadores": 422,
+      "POST /api/utilizadores/cargo": 404,
+      "POST /api/utilizadores/desativar": 404,
+      "POST /api/utilizadores/reativar": 404,
+      "POST /api/utilizadores/repor": 404,
+      "POST /api/utilizadores/cofre": 422,
+      "POST /api/utilizadores/sessoes/terminar": 404,
+      "GET /api/cargos": 200,
+      "POST /api/cargos": 422,
+      "POST /api/cargos/editar": 404,
+      "POST /api/cargos/eliminar": 404,
+      "POST /api/clientes/importar": 422,
+      "POST /api/clientes/prever": 422,
+      "POST /api/obrigacoes/regras/validar": 404,
+      "POST /api/obrigacoes/regime/confirmar": 404,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 200,
+      "POST /api/geracao": 400,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 422,
+      "POST /api/cofre/guardar": 404,
+      "POST /api/cofre/revelar": 404,
+      "POST /api/cofre/procurar": 200,
+      "GET /api/cofre/utilizadores": 200,
+      "GET /api/cofre/registo": 200,
+      "GET /api/auditoria": 200,
+      "POST /api/acessos/pedido": 404,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 200,
+      "POST /api/portal-contas": 404,
+      "POST /api/portal-contas/repor": 404,
+      "POST /api/portal-contas/desativar": 404,
+      "POST /api/documentos/carregar": 422
+    },
+    "af": {
+      "GET /api/utilizadores": 200,
+      "POST /api/utilizadores": 403,
+      "POST /api/utilizadores/cargo": 403,
+      "POST /api/utilizadores/desativar": 403,
+      "POST /api/utilizadores/reativar": 403,
+      "POST /api/utilizadores/repor": 403,
+      "POST /api/utilizadores/cofre": 403,
+      "POST /api/utilizadores/sessoes/terminar": 403,
+      "GET /api/cargos": 200,
+      "POST /api/cargos": 403,
+      "POST /api/cargos/editar": 403,
+      "POST /api/cargos/eliminar": 403,
+      "POST /api/clientes/importar": 422,
+      "POST /api/clientes/prever": 422,
+      "POST /api/obrigacoes/regras/validar": 404,
+      "POST /api/obrigacoes/regime/confirmar": 404,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 403,
+      "POST /api/geracao": 403,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 422,
+      "POST /api/cofre/guardar": 404,
+      "POST /api/cofre/revelar": 404,
+      "POST /api/cofre/procurar": 200,
+      "GET /api/cofre/utilizadores": 200,
+      "GET /api/cofre/registo": 403,
+      "GET /api/auditoria": 403,
+      "POST /api/acessos/pedido": 404,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 200,
+      "POST /api/portal-contas": 404,
+      "POST /api/portal-contas/repor": 404,
+      "POST /api/portal-contas/desativar": 404,
+      "POST /api/documentos/carregar": 422
+    },
+    "af2": {
+      "GET /api/utilizadores": 200,
+      "POST /api/utilizadores": 403,
+      "POST /api/utilizadores/cargo": 403,
+      "POST /api/utilizadores/desativar": 403,
+      "POST /api/utilizadores/reativar": 403,
+      "POST /api/utilizadores/repor": 403,
+      "POST /api/utilizadores/cofre": 403,
+      "POST /api/utilizadores/sessoes/terminar": 403,
+      "GET /api/cargos": 200,
+      "POST /api/cargos": 403,
+      "POST /api/cargos/editar": 403,
+      "POST /api/cargos/eliminar": 403,
+      "POST /api/clientes/importar": 422,
+      "POST /api/clientes/prever": 422,
+      "POST /api/obrigacoes/regras/validar": 404,
+      "POST /api/obrigacoes/regime/confirmar": 404,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 403,
+      "POST /api/geracao": 403,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 422,
+      "POST /api/cofre/guardar": 404,
+      "POST /api/cofre/revelar": 404,
+      "POST /api/cofre/procurar": 200,
+      "GET /api/cofre/utilizadores": 200,
+      "GET /api/cofre/registo": 403,
+      "GET /api/auditoria": 403,
+      "POST /api/acessos/pedido": 404,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 200,
+      "POST /api/portal-contas": 404,
+      "POST /api/portal-contas/repor": 404,
+      "POST /api/portal-contas/desativar": 404,
+      "POST /api/documentos/carregar": 422
+    },
+    "cc": {
+      "GET /api/utilizadores": 403,
+      "POST /api/utilizadores": 403,
+      "POST /api/utilizadores/cargo": 403,
+      "POST /api/utilizadores/desativar": 403,
+      "POST /api/utilizadores/reativar": 403,
+      "POST /api/utilizadores/repor": 403,
+      "POST /api/utilizadores/cofre": 403,
+      "POST /api/utilizadores/sessoes/terminar": 403,
+      "GET /api/cargos": 403,
+      "POST /api/cargos": 403,
+      "POST /api/cargos/editar": 403,
+      "POST /api/cargos/eliminar": 403,
+      "POST /api/clientes/importar": 422,
+      "POST /api/clientes/prever": 422,
+      "POST /api/obrigacoes/regras/validar": 403,
+      "POST /api/obrigacoes/regime/confirmar": 403,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 403,
+      "POST /api/geracao": 403,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 403,
+      "POST /api/cofre/guardar": 403,
+      "POST /api/cofre/revelar": 403,
+      "POST /api/cofre/procurar": 403,
+      "GET /api/cofre/utilizadores": 403,
+      "GET /api/cofre/registo": 403,
+      "GET /api/auditoria": 403,
+      "POST /api/acessos/pedido": 403,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 200,
+      "POST /api/portal-contas": 404,
+      "POST /api/portal-contas/repor": 404,
+      "POST /api/portal-contas/desativar": 404,
+      "POST /api/documentos/carregar": 422
+    },
+    "tc": {
+      "GET /api/utilizadores": 403,
+      "POST /api/utilizadores": 403,
+      "POST /api/utilizadores/cargo": 403,
+      "POST /api/utilizadores/desativar": 403,
+      "POST /api/utilizadores/reativar": 403,
+      "POST /api/utilizadores/repor": 403,
+      "POST /api/utilizadores/cofre": 403,
+      "POST /api/utilizadores/sessoes/terminar": 403,
+      "GET /api/cargos": 403,
+      "POST /api/cargos": 403,
+      "POST /api/cargos/editar": 403,
+      "POST /api/cargos/eliminar": 403,
+      "POST /api/clientes/importar": 403,
+      "POST /api/clientes/prever": 403,
+      "POST /api/obrigacoes/regras/validar": 403,
+      "POST /api/obrigacoes/regime/confirmar": 403,
+      "POST /api/obrigacoes/alterar": 400,
+      "GET /api/geracao": 403,
+      "POST /api/geracao": 403,
+      "POST /api/tarefas": 400,
+      "POST /api/horas": 400,
+      "POST /api/acessos": 403,
+      "POST /api/cofre/guardar": 403,
+      "POST /api/cofre/revelar": 403,
+      "POST /api/cofre/procurar": 403,
+      "GET /api/cofre/utilizadores": 403,
+      "GET /api/cofre/registo": 403,
+      "GET /api/auditoria": 403,
+      "POST /api/acessos/pedido": 403,
+      "POST /api/pedidos": 404,
+      "POST /api/contactos": 404,
+      "GET /api/portal-contas": 403,
+      "POST /api/portal-contas": 403,
+      "POST /api/portal-contas/repor": 403,
+      "POST /api/portal-contas/desativar": 403,
+      "POST /api/documentos/carregar": 422
+    },
+    "au": {
+      "GET /api/utilizadores": 403,
+      "POST /api/utilizadores": 403,
+      "POST /api/utilizadores/cargo": 403,
+      "POST /api/utilizadores/desativar": 403,
+      "POST /api/utilizadores/reativar": 403,
+      "POST /api/utilizadores/repor": 403,
+      "POST /api/utilizadores/cofre": 403,
+      "POST /api/utilizadores/sessoes/terminar": 403,
+      "GET /api/cargos": 403,
+      "POST /api/cargos": 403,
+      "POST /api/cargos/editar": 403,
+      "POST /api/cargos/eliminar": 403,
+      "POST /api/clientes/importar": 403,
+      "POST /api/clientes/prever": 403,
+      "POST /api/obrigacoes/regras/validar": 403,
+      "POST /api/obrigacoes/regime/confirmar": 403,
+      "POST /api/obrigacoes/alterar": 403,
+      "GET /api/geracao": 403,
+      "POST /api/geracao": 403,
+      "POST /api/tarefas": 403,
+      "POST /api/horas": 403,
+      "POST /api/acessos": 403,
+      "POST /api/cofre/guardar": 403,
+      "POST /api/cofre/revelar": 403,
+      "POST /api/cofre/procurar": 403,
+      "GET /api/cofre/utilizadores": 403,
+      "GET /api/cofre/registo": 403,
+      "GET /api/auditoria": 200,
+      "POST /api/acessos/pedido": 403,
+      "POST /api/pedidos": 403,
+      "POST /api/contactos": 403,
+      "GET /api/portal-contas": 403,
+      "POST /api/portal-contas": 403,
+      "POST /api/portal-contas/repor": 403,
+      "POST /api/portal-contas/desativar": 403,
+      "POST /api/documentos/carregar": 403
+    }
+  }
+}

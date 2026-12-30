@@ -1,0 +1,332 @@
+{
+  "res": [
+    {
+      "perfil": "1440",
+      "tela": "ficha › Resumo",
+      "captura": "1440__ficha-resumo.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Dados",
+      "captura": "1440__ficha-dados.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ficha do cliente"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Obrigações",
+      "captura": "1440__ficha-obrigac-o-es.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Obrigações",
+        "Período",
+        "Segurança Social: pagamento de contribuições",
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Tarefas e horas",
+      "captura": "1440__ficha-tarefas-e-horas.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Tarefas e horas"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Documentos e pedidos",
+      "captura": "1440__ficha-documentos-e-pedidos.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Documentos e pedidos",
+        "Pesquisar documentos",
+        "Tipo"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Acessos",
+      "captura": "1440__ficha-acessos.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Comunicação",
+      "captura": "1440__ficha-comunicac-a-o.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Comunicação"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": ""
+    },
+    {
+      "perfil": "1440",
+      "tela": "ficha › Histórico",
+      "captura": "1440__ficha-histo-rico.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 808,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Resumo",
+      "captura": "1280__ficha-resumo.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [
+        {
+          "el": "ul.fc-ob «fc-ob»",
+          "vertical": 286,
+          "horizontal": 0,
+          "altura": 142
+        },
+        {
+          "el": "dl.fc-dl «fc-dl»",
+          "vertical": 32,
+          "horizontal": 0,
+          "altura": 108
+        },
+        {
+          "el": "ul.fc-tl «fc-tl rola»",
+          "vertical": 44,
+          "horizontal": 0,
+          "altura": 88
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Novembro 2026",
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Dados",
+      "captura": "1280__ficha-dados.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 143,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 771,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Ficha do cliente"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Obrigações",
+      "captura": "1280__ficha-obrigac-o-es.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [
+        {
+          "el": "ul.fc-cal-l «fc-cal-l rola»",
+          "vertical": 52,
+          "horizontal": 0,
+          "altura": 104
+        },
+        {
+          "el": "ul.fc-tl «fc-tl rola»",
+          "vertical": 44,
+          "horizontal": 0,
+          "altura": 88
+        }
+      ],
+      "fora": [],
+      "cortado": [
+        "Obrigações",
+        "Período",
+        "Entrega das retenções na fonte IRS/IRC",
+        "Segurança Social: pagamento de contribuições",
+        "IVA decl.: Em revisão → Pronta para submissão"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Tarefas e horas",
+      "captura": "1280__ficha-tarefas-e-horas.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Tarefas e horas"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Documentos e pedidos",
+      "captura": "1280__ficha-documentos-e-pedidos.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Documentos e pedidos",
+        "Pesquisar documentos",
+        "Tipo"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Acessos",
+      "captura": "1280__ficha-acessos.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Comunicação",
+      "captura": "1280__ficha-comunicac-a-o.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [],
+      "fora": [],
+      "cortado": [
+        "Comunicação"
+      ],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": ""
+    },
+    {
+      "perfil": "1280",
+      "tela": "ficha › Histórico",
+      "captura": "1280__ficha-histo-rico.png",
+      "titulo": "Café Demonstração, Lda",
+      "rolagemPagina": 0,
+      "rolagemHorizontalPagina": 0,
+      "alturaConteudo": 628,
+      "internos": [],
+      "fora": [],
+      "cortado": [],
+      "vazios": [],
+      "semConteudo": [],
+      "erro": false
+    }
+  ],
+  "extra": {
+    "painel": "Bom dia, Helena 👋\n\nNovembro de 2026\n\nNovo cliente\nNova tarefa\nPedir documentos\nRegistar documento\nObrigações em atraso\n6\n5 com prazo por validar\nCom impedimento\n1\n1 por documentos\nProntas para submissão\n1\nEm revisão\n2\na aprovar\nPedidos de documentos\n0\nMapa de obrigações\n0% entregues\nVer tudo →\n16\nPor iniciar\n1\nEm curso\n0\nConcluídas\nCliente\tObrigação\tEstado\tPrazo\n\nCafé Demonstração, Lda\n\tDMR, SS decl.\t\nEm atraso\t10/12\n\nClínica Fictícia, Lda\n\tDMR, SS decl.\t\nEm atraso\t10/12\n\nPadaria Ensaio, Lda\n\tDMR, SS decl.\t\nEm atraso\t10/12\n\nGráfica Ensaio, Unip. Lda\n\te-fatura\t\nEm revisão \nPrazo por validar\t07/12\n\nOficina Teste, Lda\n\tIVA decl.\t\nEm revisão\t20/01\nAgenda fiscal\nVer tudo →\n21 dez\nRetenções\n3 clientes\n21 dez\nSS contrib.\n3 clientes\nTarefas\nVer tudo →\nMinhas\n1\nEquipa\n5\nRever avença anual\nCafé Demonstração, Lda\n22 dez\nAcessos a expirar\nPróximos 30 dias\nVer tudo →\nNenhum acesso a expirar\n\nNão há acessos com fim de validade nos próximos 30 dias.\n\nPor responsável\nResponsável\tEm atraso\tCom impedimento\tEm revisão\tProntas\n\nBE\nBeatriz Ensaio\t4\t0\t1\t0\n\nHE\nHelena Ensaio\t2\t0\t1\t1",
+    "tarefas": {
+      "filtros": [
+        " = ",
+        " = ",
+        " = ",
+        "Só em atraso = false"
+      ],
+      "texto": "Tarefas\nQuadro\nLista\nNova tarefa\nEstado\nEstado: todos\nA fazer\nEm curso\nConcluída\nResponsável\nResponsável: todos\nBeatriz Ensaio\nHelena Ensaio\nCliente\nCliente: todos\nCafé Demonstração, Lda\nClínica Fictícia, Lda\nOficina Teste, Lda\nPadaria Ensaio, Lda\nTêxteis Exemplo, SA\nSó em atraso\n5 de 5 tarefas\nTarefa\tCliente\tResponsável\tPrazo\tEstado\tTempo\t\nCronómetro\n\n\nPedir extratos bancários de novembro\n\tPadaria Ensaio, Lda\t\nBE\nBeatriz Ensaio\t14/12/2026 \nAtrasada\tA fazer\t\t\nCronometrar\n\nConferir faturas de fornecedores\n\tOficina Teste, Lda\t\nBE\nBeatriz Ensaio\t17/12/2026\tA fazer\t\t\nCronometrar\n\nAtualizar dados de contacto\n\tClínica Fictícia, Lda\t\nBE\nBeatriz Ensaio\t19/12/2026\tA fazer\t\t\nCronometrar\n\nRever avença anual\n\tCafé Demonstração, Lda\t\nHE\nHelena Ensaio\t22/12/2026\tA fazer\t\t\nCronometrar\n\nPreparar reunião de fecho\n\tTêxteis Exemplo, SA\t\nBE\nBeatriz Ensaio\t29/12/2026\tA fazer\t\t\nCronometrar\n5 registos"
+    },
+    "meuTrabalho": [
+      "Prioridades 3 urgentes Ver tudo → DMR Café Demonstração, Lda Em atraso, 10 dez SS decl. Café Demonstração, Lda Em atraso, 10 dez Confirmar regime de IVA Têxteis Exemplo, SA Confirmar e-fatura Café Demonstração, Lda Por v",
+      "Credenciais Ver tudo → Pesquisar cliente ou serviço Sem acessos na sua carteira Os acessos registados no cofre aparecem aqui. Consultas registadas",
+      "A aguardar resposta Nenhum pedido à espera Os pedidos dos seus clientes aparecem aqui até haver resposta.",
+      "Tempo de hoje Ver registos → Ainda não registou tempo hoje Inicie o cronómetro na barra do topo ou registe o tempo no Registo de horas.",
+      "Próximos prazos Ver tudo → 21 dez Retenções Café Demonstração, Lda 21 dez SS contrib. Café Demonstração, Lda 5 jan e-fatura 2 clientes 11 jan DMR Café Demonstração, Lda 11 jan SS decl. Café Demonstração, Lda 20 jan IVA d",
+      "Tarefas Ver tudo → Rever avença anual Café Demonstração, Lda 22 dez"
+    ]
+  }
+}

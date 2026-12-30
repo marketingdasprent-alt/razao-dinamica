@@ -1,0 +1,146 @@
+{
+  "res": [
+    {
+      "perfil": "390",
+      "tela": "meu-trabalho",
+      "url": "#/meu-trabalho",
+      "captura": "movel__meu-trabalho__390.png",
+      "rolagem": 1325,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "TAREFA",
+      "url": "#/s13-detalhe-tarefa?id=A-b8951f8b-a836-4843-a547-4d28ab967ff7",
+      "captura": "movel__TAREFA__390.png",
+      "rolagem": 1194,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s12-tarefas-kanban",
+      "url": "#/s12-tarefas-kanban",
+      "captura": "movel__tarefas-kanban__390.png",
+      "rolagem": 672,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s11-tarefas-lista",
+      "url": "#/s11-tarefas-lista",
+      "captura": "movel__tarefas-lista__390.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s08-mapa-mensal",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=&due=",
+      "captura": "movel__mapa-mensal__390.png",
+      "rolagem": 168,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "MAPA1",
+      "url": "#/s08-mapa-mensal?y=2026&m=10&q=&owner=&regime=&st=&risk=0&soon=0&cols=m30&obligation=efat&due=",
+      "captura": "movel__MAPA1__390.png",
+      "rolagem": 172,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s19-registo-horas",
+      "url": "#/s19-registo-horas",
+      "captura": "movel__registo-horas__390.png",
+      "rolagem": 331,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s04-clientes",
+      "url": "#/s04-clientes?q=&status=&owner=&tc=&regime=&type=&servico=",
+      "captura": "movel__clientes__390.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s18-pedidos-documentos",
+      "url": "#/s18-pedidos-documentos",
+      "captura": "movel__pedidos-documentos__390.png",
+      "rolagem": 29,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s17-documentos",
+      "url": "#/s17-documentos",
+      "captura": "movel__documentos__390.png",
+      "rolagem": 65,
+      "horizontal": 0,
+      "vazios": [
+        {
+          "el": "panel Enviar documentos",
+          "altura": 250,
+          "vazio": 51
+        }
+      ]
+    },
+    {
+      "perfil": "390",
+      "tela": "s07-cofre-acessos",
+      "url": "#/s07-cofre-acessos",
+      "captura": "movel__cofre-acessos__390.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s25-auditoria",
+      "url": "#/s25-auditoria",
+      "captura": "movel__auditoria__390.png",
+      "rolagem": 2934,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s03-dashboard",
+      "url": "#/s03-dashboard",
+      "captura": "movel__dashboard__390.png",
+      "rolagem": 970,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "regras-fiscais",
+      "url": "#/regras-fiscais",
+      "captura": "movel__regras-fiscais__390.png",
+      "rolagem": 2890,
+      "horizontal": 0,
+      "vazios": []
+    },
+    {
+      "perfil": "390",
+      "tela": "s23-permissoes",
+      "url": "#/s23-permissoes",
+      "captura": "movel__permissoes__390.png",
+      "rolagem": 0,
+      "horizontal": 0,
+      "vazios": []
+    }
+  ],
+  "erros": []
+}

@@ -1,5 +1,5 @@
 import { Falha, aleatorio } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { registoAuditoria, registoAuditoriaSeAlterou, lote, SEM_EFEITO } from './auth.mjs';
 import { tem, exigir, podeLer, rotuloAutor, carregarAcesso } from './permissoes.mjs';
 import { OBRIGACOES, versaoRegra, idObr, periodoOk } from './obrigacoes-regras.mjs';
 import { janela, gerarCliente } from './geracao.mjs';
@@ -32,13 +32,15 @@ export const regrasValidadas = async (db) => new Set((await estadoRegras(db)).fi
 
 // Só SG ou AF (a Beatriz, administrativa, é a validadora designada) aprovam, e só regras com fonte confirmada; a aprovação fica ligada à versão da regra e é auditada.
 export async function validarRegra(db, sessao, id, nota = '') {
-  exigir(sessao, 'obrigacoes.regras', 'Sem permissão para validar regras.');
+  exigir(sessao, 'obrigacoes.validar_regras', 'Só o Administrador valida regras fiscais.');
   const r = OBRIGACOES.find((x) => x.id === id);
   if (!r) throw new Falha(404, 'Regra desconhecida.');
   if (!r.confirmado) throw new Falha(422, 'Esta regra não tem fonte confirmada e não pode ser validada.');
   if (typeof nota !== 'string' || nota.length > 300) throw new Falha(400, 'Verifique o comprimento dos campos.');
-  await db.prepare('INSERT OR IGNORE INTO obrigacoes_regras_validacao (regra,versao,validado_por,validado_em,nota) VALUES (?,?,?,?,?)').bind(r.id, versaoRegra(r), sessao.id, Date.now(), nota.trim()).run();
-  await auditar(db, sessao.id, 'obrigacoes.regra_validada', 'regra', r.id, {});
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO obrigacoes_regras_validacao (regra,versao,validado_por,validado_em,nota) VALUES (?,?,?,?,?)').bind(r.id, versaoRegra(r), sessao.id, Date.now(), nota.trim()),
+    registoAuditoria(db, sessao.id, 'obrigacoes.regra_validada', 'regra', r.id, {}),
+  ]);
   return (await estadoRegras(db)).find((x) => x.id === id);
 }
 
@@ -51,9 +53,14 @@ export async function pendencias(db, sessao) {
 // Confirma o regime atual de um cliente (mesmo valor) e liberta a geração de IVA.
 export async function confirmarRegime(db, sessao, clienteId) {
   exigir(sessao, 'obrigacoes.regras', 'Sem permissão para confirmar o regime de IVA.');
-  const r = await db.prepare('UPDATE clientes SET regime_por_definir = 0 WHERE id = ? AND regime_por_definir = 1').bind(clienteId).run();
-  if (!r.meta.changes) throw new Falha(404, 'Cliente sem pendência de regime.');
-  await auditar(db, sessao.id, 'obrigacoes.regime_confirmado', 'cliente', clienteId, {});
+  // M1: só clientes da carteira da sessão (o 404 é igual ao de um cliente sem pendência).
+  const cli = await db.prepare('SELECT id,cc,tc FROM clientes WHERE id = ?').bind(String(clienteId || '')).first();
+  if (!cli || !podeLer(sessao, cli)) throw new Falha(404, 'Cliente sem pendência de regime.');
+  // Confirmação e auditoria no mesmo lote; sem pendência (nada alterado) o lote recua e responde 404.
+  await lote(db, [
+    db.prepare('UPDATE clientes SET regime_por_definir = 0 WHERE id = ? AND regime_por_definir = 1').bind(clienteId),
+    registoAuditoriaSeAlterou(db, sessao.id, 'obrigacoes.regime_confirmado', 'cliente', clienteId, {}),
+  ], () => new Falha(404, 'Cliente sem pendência de regime.'));
   const { criadas } = await gerarCliente(db, clienteId); // o IVA em falta desde o primeiro mês a tratar
   return { ok: true, criadas };
 }
@@ -126,8 +133,8 @@ export async function impedir(db, sessao, b) {
         db.prepare('UPDATE obrigacoes SET ver = ver + 1 WHERE id = ? AND ver = ?').bind(o.id, o.ver),
         db.prepare('INSERT INTO impedimentos (id,obrigacao,tipo,motivo,resolve,aberto_em,aberto_por) VALUES (?,?,?,?,?,?,?)').bind('i_' + aleatorio(8), o.id, b.tipo, motivo, u.id, agora, sessao.id));
     }
+    stmts.push(registoAuditoria(db, sessao.id, 'impedimento.aberto', 'obrigacao', b.pedidos.length === 1 ? idObr(b.pedidos[0].y, b.pedidos[0].m, b.pedidos[0].c, b.pedidos[0].o) : null, { tipo: TIPOS_IMPEDIMENTO[b.tipo], total: b.pedidos.length }));
     await emLote(db, stmts);
-    await auditar(db, sessao.id, 'impedimento.aberto', 'obrigacao', b.pedidos.length === 1 ? idObr(b.pedidos[0].y, b.pedidos[0].m, b.pedidos[0].c, b.pedidos[0].o) : null, { tipo: TIPOS_IMPEDIMENTO[b.tipo], total: b.pedidos.length });
     return { ok: true };
   }
   if (b?.acao !== 'fechar') throw new Falha(400, 'Ação inválida.');
@@ -140,8 +147,8 @@ export async function impedir(db, sessao, b) {
   const nota = texto(b.nota, 500); if (!nota) throw new Falha(422, 'Indique o que foi feito.');
   await emLote(db, [...eventoMesmaEtapa(db, sessao, o, 'desimpedimento', `${TIPOS_IMPEDIMENTO[i.tipo]}: ${frase(i.motivo)} Resolvido: ${frase(nota)}`, agora),
     db.prepare('UPDATE obrigacoes SET ver = ver + 1 WHERE id = ? AND ver = ?').bind(o.id, o.ver),
-    db.prepare('UPDATE impedimentos SET fechado_em = ?, fechado_por = ?, nota_fecho = ? WHERE id = ? AND fechado_em IS NULL').bind(agora, sessao.id, nota, i.id)]);
-  await auditar(db, sessao.id, 'impedimento.resolvido', 'obrigacao', o.id, { tipo: TIPOS_IMPEDIMENTO[i.tipo] });
+    db.prepare('UPDATE impedimentos SET fechado_em = ?, fechado_por = ?, nota_fecho = ? WHERE id = ? AND fechado_em IS NULL').bind(agora, sessao.id, nota, i.id),
+    registoAuditoria(db, sessao.id, 'impedimento.resolvido', 'obrigacao', o.id, { tipo: TIPOS_IMPEDIMENTO[i.tipo] })]);
   return { ok: true };
 }
 
@@ -149,7 +156,8 @@ export async function impedir(db, sessao, b) {
 // abrir: pedido criado ou reaberto (só se a obrigação ainda pode ter impedimentos); fechar: pedido validado ou cancelado.
 // Cliente, Acesso e Outro continuam só manuais, em impedir().
 export const idImpedimentoPedido = (pedido) => 'i_' + pedido;
-export async function impedimentoDoPedido(db, sessao, p, abrir) {
+// `junto`: instruções do pedido (alteração + auditoria) que têm de entrar no mesmo lote; devolve false se não houve lote (o chamador executa-as).
+export async function impedimentoDoPedido(db, sessao, p, abrir, junto = []) {
   if (!p?.obrigacao) return false;
   const id = idImpedimentoPedido(p.id);
   for (let tentativa = 0; tentativa < 3; tentativa++) {
@@ -172,8 +180,12 @@ export async function impedimentoDoPedido(db, sessao, p, abrir) {
         db.prepare('UPDATE impedimentos SET fechado_em = ?, fechado_por = ?, nota_fecho = ? WHERE id = ? AND fechado_em IS NULL').bind(agora, sessao.id, nota, id)];
     }
     // Se a obrigação mudou entre a leitura e a escrita, o lote desfaz-se e volta a ler.
-    try { await db.batch(stmts); } catch (e) { if (/NOT NULL/i.test(String(e.message))) continue; throw e; }
-    await auditar(db, sessao.id, abrir ? 'impedimento.aberto' : 'impedimento.resolvido', 'obrigacao', o.id, { tipo: TIPOS_IMPEDIMENTO.documentos, pedido: p.id, automatico: true });
+    stmts = [...junto, ...stmts, registoAuditoria(db, sessao.id, abrir ? 'impedimento.aberto' : 'impedimento.resolvido', 'obrigacao', o.id, { tipo: TIPOS_IMPEDIMENTO.documentos, pedido: p.id, automatico: true })];
+    try { await db.batch(stmts); } catch (e) {
+      if (SEM_EFEITO.test(String(e.message))) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
+      if (/NOT NULL/i.test(String(e.message))) continue;
+      throw e;
+    }
     return true;
   }
   throw new Falha(409, MUDOU);
@@ -187,8 +199,8 @@ export async function manter(db, sessao, p) {
   if (p.ver !== o.ver) throw new Falha(409, MUDOU);
   if (!o.decidir) throw new Falha(422, 'Esta obrigação não tem decisão pendente.');
   await emLote(db, [...eventoMesmaEtapa(db, sessao, o, 'enquadramento', 'Mantém-se apesar da alteração de enquadramento.', Date.now()),
-    db.prepare("UPDATE obrigacoes SET decidir = '', ver = ver + 1 WHERE id = ? AND ver = ?").bind(o.id, o.ver)]);
-  await auditar(db, sessao.id, 'obrigacao.mantida', 'obrigacao', o.id);
+    db.prepare("UPDATE obrigacoes SET decidir = '', ver = ver + 1 WHERE id = ? AND ver = ?").bind(o.id, o.ver),
+    registoAuditoria(db, sessao.id, 'obrigacao.mantida', 'obrigacao', o.id)]);
   return { ok: true };
 }
 
@@ -236,11 +248,11 @@ export async function alterar(db, sessao, pedidos) {
     saida.push({ y: p.y, m: p.m, c: p.c, o: p.o, from: o.estado, st, prev, evid, motivo, comentario, tipo, role: rotuloAutor(sessao), evidAnterior: o.evid || '', prevAnterior: o.prev,
       actor: sessao.nome, at: new Date(agora).toISOString(), ver });
   }
+  stmts.push(registoAuditoria(db, sessao.id, 'obrigacoes.alteradas', 'obrigacao', null, { total: saida.length, clientes: [...new Set(saida.map((x) => x.c))].slice(0, 50) }));
   try { await db.batch(stmts); } catch (e) {
     if (/NOT NULL/i.test(String(e.message))) throw new Falha(409, 'A obrigação foi alterada. Reveja o estado e tente novamente.');
     throw e;
   }
-  await auditar(db, sessao.id, 'obrigacoes.alteradas', 'obrigacao', null, { total: saida.length });
   return saida;
 }
 
@@ -256,8 +268,10 @@ export async function registarManual(db, sessao, b) {
   const responsavel = b.responsavel || sessao.id;
   if (!(await db.prepare('SELECT id FROM utilizadores WHERE id = ?').bind(responsavel).first())) throw new Falha(400, 'Responsável desconhecido.');
   const id = 'om_' + aleatorio(12);
-  await db.prepare('INSERT INTO obrigacoes_manuais (id,cliente,ano,mes,nome,prazo,responsavel,nota,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, c.id, b.y, b.m, nome, b.prazo, responsavel, nota, sessao.id, Date.now()).run();
-  await auditar(db, sessao.id, 'obrigacao.manual_criada', 'cliente', c.id, {});
+  await db.batch([
+    db.prepare('INSERT INTO obrigacoes_manuais (id,cliente,ano,mes,nome,prazo,responsavel,nota,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .bind(id, c.id, b.y, b.m, nome, b.prazo, responsavel, nota, sessao.id, Date.now()),
+    registoAuditoria(db, sessao.id, 'obrigacao.manual_criada', 'cliente', c.id, {}),
+  ]);
   return { ok: true, id };
 }

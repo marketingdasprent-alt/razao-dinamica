@@ -1,0 +1,57 @@
+{
+  "ambiente": {
+    "node": "v26.13.1",
+    "motor": "node:sqlite em memória, perfil SG",
+    "amostras": 15
+  },
+  "resultados": [
+    {
+      "clientes": 10,
+      "rota": "arranque",
+      "p50_ms": 2.1,
+      "p95_ms": 4.2,
+      "KiB": 7,
+      "KiB_gzip": 1
+    },
+    {
+      "clientes": 10,
+      "rota": "periodo",
+      "p50_ms": 1.8,
+      "p95_ms": 2.6,
+      "KiB": 14,
+      "KiB_gzip": 2
+    },
+    {
+      "clientes": 100,
+      "rota": "arranque",
+      "p50_ms": 3.6,
+      "p95_ms": 4.7,
+      "KiB": 45,
+      "KiB_gzip": 3
+    },
+    {
+      "clientes": 100,
+      "rota": "periodo",
+      "p50_ms": 4.5,
+      "p95_ms": 6.8,
+      "KiB": 79,
+      "KiB_gzip": 3
+    },
+    {
+      "clientes": 300,
+      "rota": "arranque",
+      "p50_ms": 7.6,
+      "p95_ms": 9.4,
+      "KiB": 130,
+      "KiB_gzip": 7
+    },
+    {
+      "clientes": 300,
+      "rota": "periodo",
+      "p50_ms": 10,
+      "p95_ms": 19.4,
+      "KiB": 223,
+      "KiB_gzip": 6
+    }
+  ]
+}

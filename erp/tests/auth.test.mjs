@@ -11,12 +11,16 @@ function d1() {
   s.exec(readFileSync(new URL('../migrations/0001_base.sql', import.meta.url), 'utf8'));
   s.exec(readFileSync(new URL('../migrations/0015_seguranca.sql', import.meta.url), 'utf8')); // sessões (C1)
   s.exec(readFileSync(new URL('../migrations/0017_cargos.sql', import.meta.url), 'utf8')); // cargos
+  s.exec(readFileSync(new URL('../migrations/0036_recuperacao_palavra.sql', import.meta.url), 'utf8')); // ligações de recuperação (invalidadas ao mudar a palavra-passe)
   const ops = (sql, a) => ({
     first: async () => s.prepare(sql).get(...a) ?? null,
     all: async () => ({ results: s.prepare(sql).all(...a) }),
     run: async () => s.prepare(sql).run(...a),
+    _sql: sql, _a: a,
   });
-  return { prepare: (sql) => ({ ...ops(sql, []), bind: (...a) => ops(sql, a) }) };
+  // Como a D1: o lote é transacional (tudo ou nada).
+  const batch = async (l) => { s.exec('BEGIN'); try { for (const x of l) s.prepare(x._sql).run(...x._a); s.exec('COMMIT'); } catch (e) { s.exec('ROLLBACK'); throw e; } };
+  return { prepare: (sql) => ({ ...ops(sql, []), bind: (...a) => ops(sql, a) }), batch };
 }
 const PEPPER = 'pepper-de-teste';
 const origem = 'http://x.test';
@@ -53,7 +57,8 @@ test('palavra errada e e-mail inexistente dão a mesma resposta', async () => {
 test('bloqueia a conta após 5 falhas, mesmo com a palavra certa', async () => {
   const env = await ambiente();
   for (let i = 0; i < 5; i++) await falha(entrar(env, 'tc@teste.pt', 'errada-errada-1'));
-  assert.equal(await falha(entrar(env, 'tc@teste.pt', 'Palavra-Segura-456')), 429);
+  // A4: conta bloqueada responde igual a conta inexistente (401), sem revelar que existe.
+  assert.equal(await falha(entrar(env, 'tc@teste.pt', 'Palavra-Segura-456')), 401);
 });
 
 test('sem sessão ou de outra origem é recusado', async () => {

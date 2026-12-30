@@ -1,0 +1,11 @@
+{
+  "ambiente": "http://127.0.0.1:8803",
+  "pausasExcluidas": true,
+  "tresClientesSeparados": true,
+  "novaSessaoPreservada": true,
+  "segundosA": 1.369,
+  "segundosB": 1.11,
+  "segundosC": 1.111,
+  "estadoFinal": "pausado",
+  "observacao": "Sem registar horas: intervalos curtos. Sem dados de produção."
+}

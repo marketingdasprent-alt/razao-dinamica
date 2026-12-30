@@ -1,0 +1,981 @@
+{
+  "gerado": "2026-12-20T18:57:15.292Z",
+  "ambiente": {
+    "node": "v26.13.1",
+    "so": "Windows_NT 10.0.26300",
+    "cpu": "Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz",
+    "nucleos": 8,
+    "memoriaGB": 15.8,
+    "base": "SQLite em memória (node:sqlite) — NÃO é a D1 da Cloudflare",
+    "rede": "nenhuma (chamada em processo ao Worker)",
+    "amostragem": "3 aquecimentos + 30 amostras por operação (10 para login); percentis p50/p95/p99 por ordenação simples",
+    "ressalva": "Medidas só do servidor, sem rede, navegador, D1 real nem Workers real. Não substituem LCP/INP/CLS nem a navegação no browser (N/V)."
+  },
+  "cenarios": [
+    {
+      "id": "S1",
+      "titulo": "Início de dia do Contabilista Certificado",
+      "perfil": "cc",
+      "esperado": "Entrar, ver a sua carteira, o mês, horas e cofre sem ver a carteira dos outros.",
+      "passos": [
+        {
+          "passo": "entrar",
+          "esperado": "200 + cookie",
+          "obtido": "200",
+          "ok": true,
+          "ms": 57
+        },
+        {
+          "passo": "GET /api/auth/eu",
+          "esperado": "200 com cargo",
+          "obtido": "200",
+          "ok": true,
+          "ms": 0.6
+        },
+        {
+          "passo": "GET /api/arranque: vê Alfa e Beta, não Gama",
+          "esperado": "200 e só a carteira",
+          "obtido": "200 3867 B",
+          "ok": true,
+          "ms": 2.6
+        },
+        {
+          "passo": "GET /api/periodo (obrigações do mês)",
+          "esperado": "200, só Alfa+Beta",
+          "obtido": "200 linhas=2",
+          "ok": true,
+          "ms": 1.9
+        },
+        {
+          "passo": "GET /api/cronometro, /api/notas, /api/horas (hoje)",
+          "esperado": "200",
+          "obtido": "[200,200,200]",
+          "ok": true,
+          "ms": 1.9
+        },
+        {
+          "passo": "pesquisa rápida no cofre \"alfa\" (carteira do CC)",
+          "esperado": "200 ou 403 consoante o cargo (CC legado não tem cofre)",
+          "obtido": "403 (CC legado: 403 por desenho, não tem cofre.revelar)",
+          "ok": true,
+          "ms": 1
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 8,
+      "msApi": 64.3,
+      "passosOk": 6,
+      "passosTotal": 6,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V",
+      "tempoTotalMs": 65.2,
+      "nota": "Tempo humano até à primeira ação útil: N/V (teste com utilizadores)."
+    },
+    {
+      "id": "S2",
+      "titulo": "Novo cliente de ponta a ponta",
+      "perfil": "sg",
+      "esperado": "Criar cliente com NIF válido, recusar duplicado/NIF inválido, aparecer no período, acesso+credencial, documento, pedido e contacto.",
+      "passos": [
+        {
+          "passo": "criar cliente (NIF válido)",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 2.9
+        },
+        {
+          "passo": "NIF duplicado é recusado",
+          "esperado": "409/422 com mensagem em português",
+          "obtido": "409 Já existe um cliente com este NIF.",
+          "ok": true,
+          "ms": 1
+        },
+        {
+          "passo": "NIF com dígito de controlo errado é recusado",
+          "esperado": "422",
+          "obtido": "422 NIF inválido. Verifique os nove algarismos.",
+          "ok": true,
+          "ms": 0.7
+        },
+        {
+          "passo": "o cliente aparece no período com obrigações",
+          "esperado": "200 e linha do cliente",
+          "obtido": "obrigações=7",
+          "ok": true,
+          "ms": 1.8
+        },
+        {
+          "passo": "criar acesso e guardar credencial no cofre",
+          "esperado": "200/200",
+          "obtido": "[200,200]",
+          "ok": true,
+          "ms": 3.5
+        },
+        {
+          "passo": "carregar documento com a convenção NIF_tipo_mês_ano",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 2.1
+        },
+        {
+          "passo": "o mesmo ficheiro outra vez é recusado como duplicado",
+          "esperado": "409",
+          "obtido": "409 Este ficheiro já foi carregado para o cliente.",
+          "ok": true,
+          "ms": 2
+        },
+        {
+          "passo": "abrir pedido ao cliente e registar contacto",
+          "esperado": "200",
+          "obtido": "[200,200]",
+          "ok": true,
+          "ms": 2.4
+        },
+        {
+          "passo": "o CC responsável passa a ver o cliente; Gama continua oculto",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 2.2
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 12,
+      "msApi": 17.4,
+      "passosOk": 9,
+      "passosTotal": 9,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V"
+    },
+    {
+      "id": "S3",
+      "titulo": "Processo contabilístico: obrigação, tarefa, cronómetro e horas",
+      "perfil": "cc",
+      "esperado": "Percorrer pe→ex→rv→ps→su→ok com comprovativo, ligar tarefa, medir tempo e fechar com trilho de auditoria.",
+      "passos": [
+        {
+          "passo": "obrigação efat começa em \"pe\"",
+          "esperado": "pe",
+          "obtido": "pe",
+          "ok": true,
+          "ms": 0
+        },
+        {
+          "passo": "estado → ex",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.6
+        },
+        {
+          "passo": "estado → rv",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 0.8
+        },
+        {
+          "passo": "estado → ps",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.3
+        },
+        {
+          "passo": "estado → su",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.1
+        },
+        {
+          "passo": "estado → ok",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1
+        },
+        {
+          "passo": "saltar estados (ok→pe) é recusado",
+          "esperado": "422",
+          "obtido": "422 Esta alteração não é permitida no estado atual.",
+          "ok": true,
+          "ms": 1.1
+        },
+        {
+          "passo": "estado \"su\" sem comprovativo é recusado",
+          "esperado": "422",
+          "obtido": "422 Indique a referência do comprovativo.",
+          "ok": true,
+          "ms": 5.1
+        },
+        {
+          "passo": "criar tarefa ligada à obrigação",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 2.2
+        },
+        {
+          "passo": "cronómetro: iniciar, pausar, retomar, finalizar",
+          "esperado": "200",
+          "obtido": "{\"iniciar\":200,\"segundoInicio\":\"409 (esperado 409)\",\"pausar\":200,\"retomar\":200,\"finalizar\":\"200 \"}",
+          "ok": true,
+          "ms": 7.3
+        },
+        {
+          "passo": "registar horas manualmente (1 h, Lançamentos)",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.5
+        },
+        {
+          "passo": "horas fora da janela (futuro) e tempo > 12 h recusados",
+          "esperado": "422 / 422",
+          "obtido": "[422,422]",
+          "ok": true,
+          "ms": 1.7
+        },
+        {
+          "passo": "concluir a tarefa",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.3
+        },
+        {
+          "passo": "total de horas do cliente reflete o registo",
+          "esperado": "200 e total ≥ 3600 s",
+          "obtido": "200",
+          "ok": true,
+          "ms": 0.9
+        },
+        {
+          "passo": "trilho de auditoria regista alterações, tarefa, cronómetro e horas",
+          "esperado": "≥ 4 tipos de evento",
+          "obtido": "[\"tarefa.concluida\",\"horas.registadas\",\"cronometro.iniciado\",\"tarefa.criada\",\"obrigacoes.alteradas\"]",
+          "ok": true,
+          "ms": 1.4
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 24,
+      "msApi": 28.3,
+      "passosOk": 15,
+      "passosTotal": 15,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V"
+    },
+    {
+      "id": "S4",
+      "titulo": "Ausência de um colega: desativar e transferir trabalho",
+      "perfil": "sg",
+      "esperado": "Sem destino recusa; com destino transfere carteira e tarefas, termina sessões, impede novo acesso, mantém horas.",
+      "passos": [
+        {
+          "passo": "CC tem trabalho aberto (clientes, tarefas)",
+          "esperado": "sim",
+          "obtido": "{\"tarefasAbertas\":1,\"clientesCC\":3}",
+          "ok": true,
+          "ms": 1.2
+        },
+        {
+          "passo": "desativar sem indicar destino",
+          "esperado": "4xx com mensagem clara",
+          "obtido": "422 Esta conta tem trabalho aberto. Escolha quem o recebe.",
+          "ok": true,
+          "ms": 1.4
+        },
+        {
+          "passo": "desativar com destino (AF)",
+          "esperado": "200 + transferido",
+          "obtido": "200 {\"ok\":true,\"transferido\":{\"clientes\":3,\"obrigacoes\":0,\"tarefas\":1,\"impedimentos\":0}}",
+          "ok": true,
+          "ms": 1.3
+        },
+        {
+          "passo": "a carteira passou para o destino",
+          "esperado": "0 clientes/tarefas abertas com o CC",
+          "obtido": "{\"clientesComCC\":0,\"tarefasAbertas\":0}",
+          "ok": true,
+          "ms": 0.1
+        },
+        {
+          "passo": "sessão antiga deixa de funcionar e novo login é recusado",
+          "esperado": "401 / 401",
+          "obtido": "[401,401]",
+          "ok": true,
+          "ms": 52.1
+        },
+        {
+          "passo": "as horas do colega não mudam de pessoa",
+          "esperado": "mesma contagem",
+          "obtido": "{\"antes\":2,\"depois\":2}",
+          "ok": true,
+          "ms": 0.1
+        },
+        {
+          "passo": "evento \"utilizador.desativado\" auditado",
+          "esperado": "1 evento com destino",
+          "obtido": "1",
+          "ok": true,
+          "ms": 0.1
+        },
+        {
+          "passo": "cronómetro ativo de um utilizador desativado (informativo)",
+          "esperado": "regista o estado",
+          "obtido": "cronómetros pendentes do utilizador desativado: 0",
+          "ok": true,
+          "ms": 0.1
+        },
+        {
+          "passo": "reativar o colega: login volta a funcionar, a carteira transferida NÃO volta sozinha",
+          "esperado": "200 + login 200",
+          "obtido": "{\"reativar\":200,\"login\":200,\"clientesComCC\":0}",
+          "ok": true,
+          "ms": 51.6
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 8,
+      "msApi": 159.4,
+      "passosOk": 9,
+      "passosTotal": 9,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V",
+      "nota": "A rota /api/utilizadores/reativar existe; reativar não devolve a carteira (é preciso reatribuir à mão)."
+    },
+    {
+      "id": "S5",
+      "titulo": "Cliente pouco digital no portal: entrar, mudar palavra, ver pedidos e entregar documentos",
+      "perfil": "portal",
+      "esperado": "Fluxo guiado com mensagens simples; a equipa valida; o cliente vê o resultado.",
+      "passos": [
+        {
+          "passo": "equipa cria conta do portal (palavra temporária mostrada uma vez)",
+          "esperado": "201",
+          "obtido": "201",
+          "ok": true,
+          "ms": 49.3
+        },
+        {
+          "passo": "cliente entra com a palavra temporária",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 52.5
+        },
+        {
+          "passo": "antes de mudar a palavra, o resto está bloqueado com mensagem clara",
+          "esperado": "403",
+          "obtido": "403 Altere a palavra-passe temporária antes de continuar.",
+          "ok": true,
+          "ms": 0.6
+        },
+        {
+          "passo": "palavra fraca é recusada com explicação simples",
+          "esperado": "400/422 em português",
+          "obtido": "400 A palavra-passe deve ter entre 12 e 128 caracteres.",
+          "ok": true,
+          "ms": 51.9
+        },
+        {
+          "passo": "palavra válida aceite",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 97.2
+        },
+        {
+          "passo": "resumo: só dados do próprio cliente e pedido pendente visível",
+          "esperado": "200",
+          "obtido": "200 236 B",
+          "ok": true,
+          "ms": 1.8
+        },
+        {
+          "passo": "entregar um ficheiro executável é recusado com mensagem",
+          "esperado": "4xx em português",
+          "obtido": "415 Formato não aceite. Use PDF, imagem, Excel, Word, CSV ou XML.",
+          "ok": true,
+          "ms": 1
+        },
+        {
+          "passo": "entregar um PDF de teste",
+          "esperado": "200 e pedido \"recebido\"",
+          "obtido": "200 recebido",
+          "ok": true,
+          "ms": 1.3
+        },
+        {
+          "passo": "a equipa valida o pedido",
+          "esperado": "200 \"validado\"",
+          "obtido": "200 validado",
+          "ok": true,
+          "ms": 3.1
+        },
+        {
+          "passo": "o cliente vê o pedido como concluído",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 1.3
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 12,
+      "msApi": 259.9,
+      "passosOk": 10,
+      "passosTotal": 10,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V",
+      "nota": "Compreensão das mensagens e facilidade para clientes sem experiência digital: N/V (precisa de utilizadores reais). Aqui só se verifica que as mensagens são em português e sem detalhes técnicos."
+    },
+    {
+      "id": "S6",
+      "titulo": "Administração: cargos, utilizadores, auditoria",
+      "perfil": "sg",
+      "esperado": "Criar cargo, criar utilizador com palavra temporária, mudar cargo, repor palavra, consultar auditoria, desativar.",
+      "passos": [
+        {
+          "passo": "criar cargo personalizado",
+          "esperado": "201",
+          "obtido": "201",
+          "ok": true,
+          "ms": 1.1
+        },
+        {
+          "passo": "criar utilizador com esse cargo",
+          "esperado": "200/201 e palavra temporária uma vez",
+          "obtido": "201",
+          "ok": true,
+          "ms": 52.2
+        },
+        {
+          "passo": "primeiro acesso exige mudar a palavra",
+          "esperado": "login ok e restrito",
+          "obtido": "[200,403]",
+          "ok": true,
+          "ms": 63.3
+        },
+        {
+          "passo": "listar utilizadores/cargos",
+          "esperado": "200",
+          "obtido": "[200,200,\"2263 B\"]",
+          "ok": true,
+          "ms": 1.4
+        },
+        {
+          "passo": "mudar de cargo",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 0.8
+        },
+        {
+          "passo": "repor a palavra",
+          "esperado": "200",
+          "obtido": "200",
+          "ok": true,
+          "ms": 49.5
+        },
+        {
+          "passo": "auditoria: filtrar por ação",
+          "esperado": "200 e só essa ação",
+          "obtido": "200 1183 B",
+          "ok": true,
+          "ms": 1.6
+        },
+        {
+          "passo": "AF (administrativo) não vê a auditoria nem gere cargos",
+          "esperado": "403 / 403",
+          "obtido": "[403,403]",
+          "ok": true,
+          "ms": 2
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 11,
+      "msApi": 170.2,
+      "passosOk": 8,
+      "passosTotal": 8,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V"
+    },
+    {
+      "id": "S7",
+      "titulo": "Erros e recuperação",
+      "perfil": "vários",
+      "esperado": "Erros claros em português, sem 5xx nem detalhes técnicos; recuperação por reabrir sessão, atualizar versão ou repor.",
+      "passos": [
+        {
+          "passo": "versão obsoleta (nota rápida) → 409 e recuperar relendo",
+          "esperado": "409 + 200",
+          "obtido": "[200,\"409 A nota mudou noutra janela. Copie o seu texto antes de voltar a abrir.\",200]",
+          "ok": true,
+          "ms": 5.1
+        },
+        {
+          "passo": "edição concorrente de cliente: versão antiga → 409",
+          "esperado": "409",
+          "obtido": "[200,\"409 O cliente foi alterado. Volte à ficha e tente novamente.\"]",
+          "ok": true,
+          "ms": 8.5
+        },
+        {
+          "passo": "sessão expirada → 401, entrar de novo recupera",
+          "esperado": "401 + 200",
+          "obtido": "[401,200,200]",
+          "ok": true,
+          "ms": 149.5
+        },
+        {
+          "passo": "acesso revogado: revelar → 403 e fica auditado",
+          "esperado": "403",
+          "obtido": "403 Este acesso está revogado. Para ver a senha, é preciso reativá-lo.",
+          "ok": true,
+          "ms": 66.4
+        },
+        {
+          "passo": "corpo inválido / JSON partido / tipos errados → 4xx, nunca 5xx nem stack",
+          "esperado": "4xx",
+          "obtido": "[\"400:Pedido inválido.\",\"400:Ação inválida.\",\"400:Identificador inválido.\",\"400:Indique um período válido.\",\"400:Indique as obrigações a alterar.\"]",
+          "ok": true,
+          "ms": 2.8
+        },
+        {
+          "passo": "permissão em falta → 403 com mensagem humana",
+          "esperado": "403",
+          "obtido": "403 Sem permissão para consultar o registo de ações.",
+          "ok": true,
+          "ms": 0.5
+        }
+      ],
+      "resultado": "PASSOU (automático)",
+      "chamadasApi": 22,
+      "msApi": 231.2,
+      "passosOk": 6,
+      "passosTotal": 6,
+      "cliques": "N/V (precisa de utilizador humano)",
+      "ecras": "N/V",
+      "dificuldades": "N/V"
+    }
+  ],
+  "passosTotal": 63,
+  "passosOk": 63,
+  "desempenho": [
+    {
+      "clientes": 10,
+      "linhasAuditoria": 539,
+      "obrigacoes": 688,
+      "acessosComSegredo": 4,
+      "tamanhoBdKB": 644,
+      "criarClienteP50ms": 4.71,
+      "preparacaoMs": 47,
+      "medidas": [
+        {
+          "operacao": "GET /api/arranque (Administrador, tudo)",
+          "amostras": 30,
+          "p50": 1.94,
+          "p95": 2.69,
+          "p99": 4.34,
+          "max": 4.34,
+          "bytes": 10241
+        },
+        {
+          "operacao": "GET /api/arranque (CC, carteira)",
+          "amostras": 30,
+          "p50": 1.79,
+          "p95": 2.3,
+          "p99": 4.24,
+          "max": 4.24,
+          "bytes": 6603
+        },
+        {
+          "operacao": "GET /api/periodo (mês, Administrador)",
+          "amostras": 30,
+          "p50": 1.62,
+          "p95": 2.41,
+          "p99": 2.55,
+          "max": 2.55,
+          "bytes": 15648
+        },
+        {
+          "operacao": "GET /api/periodo (CC, carteira)",
+          "amostras": 30,
+          "p50": 1.43,
+          "p95": 3.13,
+          "p99": 3.85,
+          "max": 3.85,
+          "bytes": 11651
+        },
+        {
+          "operacao": "POST /api/cofre/procurar \"cliente\" (pesquisa)",
+          "amostras": 30,
+          "p50": 0.7,
+          "p95": 1.07,
+          "p99": 2.51,
+          "max": 2.51,
+          "bytes": 27
+        },
+        {
+          "operacao": "GET /api/auditoria (500 mais recentes)",
+          "amostras": 30,
+          "p50": 2.07,
+          "p95": 3.51,
+          "p99": 4.38,
+          "max": 4.38,
+          "bytes": 89515
+        },
+        {
+          "operacao": "POST /api/clientes (editar um cliente)",
+          "amostras": 30,
+          "p50": 2.57,
+          "p95": 4.45,
+          "p99": 5.54,
+          "max": 5.54,
+          "bytes": 464
+        },
+        {
+          "operacao": "POST /api/obrigacoes/alterar (1 célula)",
+          "amostras": 30,
+          "p50": 0.75,
+          "p95": 1.05,
+          "p99": 1.06,
+          "max": 1.06,
+          "bytes": 269
+        },
+        {
+          "operacao": "POST /api/tarefas (criar)",
+          "amostras": 30,
+          "p50": 0.88,
+          "p95": 1.38,
+          "p99": 2.95,
+          "max": 2.95,
+          "bytes": 296
+        },
+        {
+          "operacao": "POST /api/auth/entrar (PBKDF2 100 000, CPU do Node)",
+          "amostras": 10,
+          "p50": 50.93,
+          "p95": 59.27,
+          "p99": 59.27,
+          "max": 59.27,
+          "bytes": 430
+        }
+      ]
+    },
+    {
+      "clientes": 100,
+      "linhasAuditoria": 4289,
+      "obrigacoes": 8022,
+      "acessosComSegredo": 34,
+      "tamanhoBdKB": 2696,
+      "criarClienteP50ms": 4.38,
+      "preparacaoMs": 511,
+      "medidas": [
+        {
+          "operacao": "GET /api/arranque (Administrador, tudo)",
+          "amostras": 30,
+          "p50": 3.65,
+          "p95": 7.26,
+          "p99": 8.7,
+          "max": 8.7,
+          "bytes": 60341
+        },
+        {
+          "operacao": "GET /api/arranque (CC, carteira)",
+          "amostras": 30,
+          "p50": 3.36,
+          "p95": 5.85,
+          "p99": 6.11,
+          "max": 6.11,
+          "bytes": 31653
+        },
+        {
+          "operacao": "GET /api/periodo (mês, Administrador)",
+          "amostras": 30,
+          "p50": 4.61,
+          "p95": 6.96,
+          "p99": 7.78,
+          "max": 7.78,
+          "bytes": 109577
+        },
+        {
+          "operacao": "GET /api/periodo (CC, carteira)",
+          "amostras": 30,
+          "p50": 4.02,
+          "p95": 5.04,
+          "p99": 5.24,
+          "max": 5.24,
+          "bytes": 58964
+        },
+        {
+          "operacao": "POST /api/cofre/procurar \"cliente\" (pesquisa)",
+          "amostras": 30,
+          "p50": 1.31,
+          "p95": 1.49,
+          "p99": 1.91,
+          "max": 1.91,
+          "bytes": 1292
+        },
+        {
+          "operacao": "GET /api/auditoria (500 mais recentes)",
+          "amostras": 30,
+          "p50": 3.3,
+          "p95": 5.37,
+          "p99": 8.03,
+          "max": 8.03,
+          "bytes": 106557
+        },
+        {
+          "operacao": "POST /api/clientes (editar um cliente)",
+          "amostras": 30,
+          "p50": 2.32,
+          "p95": 3.23,
+          "p99": 3.92,
+          "max": 3.92,
+          "bytes": 464
+        },
+        {
+          "operacao": "POST /api/obrigacoes/alterar (1 célula)",
+          "amostras": 30,
+          "p50": 0.72,
+          "p95": 0.86,
+          "p99": 0.96,
+          "max": 0.96,
+          "bytes": 270
+        },
+        {
+          "operacao": "POST /api/tarefas (criar)",
+          "amostras": 30,
+          "p50": 1,
+          "p95": 1.31,
+          "p99": 5.9,
+          "max": 5.9,
+          "bytes": 296
+        },
+        {
+          "operacao": "POST /api/auth/entrar (PBKDF2 100 000, CPU do Node)",
+          "amostras": 10,
+          "p50": 51.42,
+          "p95": 58.37,
+          "p99": 58.37,
+          "max": 58.37,
+          "bytes": 430
+        }
+      ]
+    },
+    {
+      "clientes": 500,
+      "linhasAuditoria": 20955,
+      "obrigacoes": 40664,
+      "acessosComSegredo": 167,
+      "tamanhoBdKB": 11852,
+      "criarClienteP50ms": 4.37,
+      "preparacaoMs": 2572,
+      "medidas": [
+        {
+          "operacao": "GET /api/arranque (Administrador, tudo)",
+          "amostras": 30,
+          "p50": 14.05,
+          "p95": 20.65,
+          "p99": 24.93,
+          "max": 24.93,
+          "bytes": 283304
+        },
+        {
+          "operacao": "GET /api/arranque (CC, carteira)",
+          "amostras": 30,
+          "p50": 10.16,
+          "p95": 11.91,
+          "p99": 13.19,
+          "max": 13.19,
+          "bytes": 142979
+        },
+        {
+          "operacao": "GET /api/periodo (mês, Administrador)",
+          "amostras": 30,
+          "p50": 21.28,
+          "p95": 27.27,
+          "p99": 29.27,
+          "max": 29.27,
+          "bytes": 527698
+        },
+        {
+          "operacao": "GET /api/periodo (CC, carteira)",
+          "amostras": 30,
+          "p50": 16.27,
+          "p95": 22.76,
+          "p99": 25.05,
+          "max": 25.05,
+          "bytes": 267851
+        },
+        {
+          "operacao": "POST /api/cofre/procurar \"cliente\" (pesquisa)",
+          "amostras": 30,
+          "p50": 5.2,
+          "p95": 6.87,
+          "p99": 7.32,
+          "max": 7.32,
+          "bytes": 1722
+        },
+        {
+          "operacao": "GET /api/auditoria (500 mais recentes)",
+          "amostras": 30,
+          "p50": 3.28,
+          "p95": 5.42,
+          "p99": 5.8,
+          "max": 5.8,
+          "bytes": 107602
+        },
+        {
+          "operacao": "POST /api/clientes (editar um cliente)",
+          "amostras": 30,
+          "p50": 2.26,
+          "p95": 3.3,
+          "p99": 3.49,
+          "max": 3.49,
+          "bytes": 464
+        },
+        {
+          "operacao": "POST /api/obrigacoes/alterar (1 célula)",
+          "amostras": 30,
+          "p50": 0.62,
+          "p95": 0.94,
+          "p99": 1.08,
+          "max": 1.08,
+          "bytes": 270
+        },
+        {
+          "operacao": "POST /api/tarefas (criar)",
+          "amostras": 30,
+          "p50": 1.27,
+          "p95": 1.59,
+          "p99": 6.17,
+          "max": 6.17,
+          "bytes": 296
+        },
+        {
+          "operacao": "POST /api/auth/entrar (PBKDF2 100 000, CPU do Node)",
+          "amostras": 10,
+          "p50": 52.03,
+          "p95": 65.19,
+          "p99": 65.19,
+          "max": 65.19,
+          "bytes": 430
+        }
+      ]
+    },
+    {
+      "clientes": 1000,
+      "linhasAuditoria": 41789,
+      "obrigacoes": 81466,
+      "acessosComSegredo": 334,
+      "tamanhoBdKB": 23516,
+      "criarClienteP50ms": 4.38,
+      "preparacaoMs": 5670,
+      "medidas": [
+        {
+          "operacao": "GET /api/arranque (Administrador, tudo)",
+          "amostras": 30,
+          "p50": 27.78,
+          "p95": 52.49,
+          "p99": 60.54,
+          "max": 60.54,
+          "bytes": 562241
+        },
+        {
+          "operacao": "GET /api/arranque (CC, carteira)",
+          "amostras": 30,
+          "p50": 21.07,
+          "p95": 27.97,
+          "p99": 31.99,
+          "max": 31.99,
+          "bytes": 282603
+        },
+        {
+          "operacao": "GET /api/periodo (mês, Administrador)",
+          "amostras": 30,
+          "p50": 38.17,
+          "p95": 51.87,
+          "p99": 55.95,
+          "max": 55.95,
+          "bytes": 1050261
+        },
+        {
+          "operacao": "GET /api/periodo (CC, carteira)",
+          "amostras": 30,
+          "p50": 29.58,
+          "p95": 34.83,
+          "p99": 39.79,
+          "max": 39.79,
+          "bytes": 529306
+        },
+        {
+          "operacao": "POST /api/cofre/procurar \"cliente\" (pesquisa)",
+          "amostras": 30,
+          "p50": 7.21,
+          "p95": 8.84,
+          "p99": 9.54,
+          "max": 9.54,
+          "bytes": 1722
+        },
+        {
+          "operacao": "GET /api/auditoria (500 mais recentes)",
+          "amostras": 30,
+          "p50": 3.66,
+          "p95": 4.46,
+          "p99": 4.72,
+          "max": 4.72,
+          "bytes": 107715
+        },
+        {
+          "operacao": "POST /api/clientes (editar um cliente)",
+          "amostras": 30,
+          "p50": 2.26,
+          "p95": 3.8,
+          "p99": 3.86,
+          "max": 3.86,
+          "bytes": 464
+        },
+        {
+          "operacao": "POST /api/obrigacoes/alterar (1 célula)",
+          "amostras": 30,
+          "p50": 0.71,
+          "p95": 0.81,
+          "p99": 1.02,
+          "max": 1.02,
+          "bytes": 270
+        },
+        {
+          "operacao": "POST /api/tarefas (criar)",
+          "amostras": 30,
+          "p50": 2.1,
+          "p95": 2.85,
+          "p99": 6.38,
+          "max": 6.38,
+          "bytes": 296
+        },
+        {
+          "operacao": "POST /api/auth/entrar (PBKDF2 100 000, CPU do Node)",
+          "amostras": 10,
+          "p50": 50.53,
+          "p95": 61.74,
+          "p99": 61.74,
+          "max": 61.74,
+          "bytes": 430
+        }
+      ]
+    }
+  ]
+}

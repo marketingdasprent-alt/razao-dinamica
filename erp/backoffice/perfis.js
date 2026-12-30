@@ -11,6 +11,7 @@
 
   // slug: [rótulo, ícone, perfis, ecrãs filhos]
   const ECRAS = {
+    'acompanhamento-producao': ['Acompanhamento', 'i-chart', ['AD', 'PR']],
     's03-dashboard': ['Painel', 'i-grid', ALL],
     'meu-trabalho': ['O meu trabalho', 'i-user', ALL],
     's11-tarefas-lista': ['Tarefas', 'i-tasks', ALL, ['s12-tarefas-kanban', 's13-detalhe-tarefa']],
@@ -20,15 +21,14 @@
     's18-pedidos-documentos': ['Pedidos de documentos', 'i-inbox', ALL],
     's17-documentos': ['Gestão documental', 'i-file', ALL],
     's07-cofre-acessos': ['Cofre de acessos', 'i-key', ALL],
-    's28-portal-dashboard': ['Portal do cliente', 'i-building', ALL, ['s29-portal-documentos','s30-portal-obrigacoes','s31-portal-honorarios','s32-portal-comunicacoes']],
-    's21-leads': ['CRM · Leads', 'i-funnel', ALL],
+    's21-leads': ['Leads', 'i-funnel', ALL],
     's08-mapa-mensal': ['Mapa mensal', 'i-map', ALL, ['s09-detalhe-obrigacao']],
     's14-fecho-mensal': ['Fecho mensal', 'i-check-sq', ALL],
     's15-contratos': ['Contratos e avenças', 'i-contract', GESTAO],
     's16-honorarios': ['Honorários e cobranças', 'i-euro', FINANCAS],
     's20-rentabilidade': ['Rentabilidade', 'i-chart', FINANCAS],
     's22-equipa': ['Equipa', 'i-users', GESTAO],
-    's23-permissoes': ['Colaboradores', 'i-users', ADMIN],
+    's23-permissoes': ['Utilizadores e permissões', 'i-shield', ADMIN],
     's24-relatorios': ['Relatórios', 'i-report', ALL],
     's25-auditoria': ['Auditoria', 'i-audit', ADMIN],
     's26-integracoes': ['Integrações', 'i-plug', GESTAO],
@@ -40,20 +40,22 @@
   // Fora do âmbito do MVP (D03): em modo real saem do menu e o endereço direto volta ao início.
   // O código dos ecrãs fica intacto; para reverter basta retirar o slug desta lista.
   const OCULTOS_MVP = ['s15-contratos', 's16-honorarios', 's20-rentabilidade', 's22-equipa', 's24-relatorios', 's26-integracoes',
-    'navegacao', 'guia-estilo', 'estados', 'index', 'motor'];
+    'navegacao', 'guia-estilo', 'estados', 'index', 'motor', 'regras-fiscais'];
 
   const GRUPOS = {
-    // Administrativo: trabalho primeiro; gestão só com o que o perfil pode abrir.
+    // Proprietário (só leitura): apenas o Acompanhamento da produção.
+    PR: [
+      { g: 'Painel', flat: true, items: ['acompanhamento-producao'] }
+    ],
+    // Administrativo: só o trabalho do dia (painel geral, o meu trabalho, tarefas, agenda, horas), clientes e mapa mensal (obrigações).
     AF: [
-      { g: 'Trabalho', flat: true, items: ['meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal', 's19-registo-horas'] },
+      { g: 'Trabalho', flat: true, items: ['s03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal', 's19-registo-horas'] },
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
-      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
-      { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's20-rentabilidade'] },
-      { g: 'Gestão do gabinete', icon: 'i-gear', items: ['s22-equipa', 'regras-fiscais', 's23-permissoes', 's24-relatorios', 's25-auditoria', 's26-integracoes', 's27-configuracoes'] }
+      { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] }
     ],
     // Administrador: painel de risco como entrada, operação e gestão.
     AD: [
-      { g: 'Painel', flat: true, items: ['s03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
+      { g: 'Painel', flat: true, items: ['acompanhamento-producao', 's03-dashboard', 'meu-trabalho', 's11-tarefas-lista', 's10-calendario-fiscal'] },
       { g: 'Clientes', icon: 'i-users', items: ['s04-clientes', 's18-pedidos-documentos', 's17-documentos', 's07-cofre-acessos', 's21-leads'] },
       { g: 'Operação fiscal', icon: 'i-map', items: ['s08-mapa-mensal'] },
       { g: 'Financeiro', icon: 'i-contract', items: ['s15-contratos', 's16-honorarios', 's19-registo-horas', 's20-rentabilidade'] },
@@ -68,9 +70,10 @@
   const VEDADOS = { CC: SO_GESTAO, TC: SO_GESTAO, AU: SO_GESTAO };
   const papelDe = (perfil) => MENU_DE[perfil] || 'AF';
   // Cargos (2026-12-15): o cargo de sistema usa o menu do Administrador; os outros, o do Administrativo filtrado pelas permissões.
-  const papelDoCargo = (cargo) => (cargo?.sistema ? 'AD' : 'AF');
+  // O Proprietário (só leitura) usa o menu da gestão, com Painel como entrada; as permissões do cargo escondem tudo o que não pode abrir.
+  const papelDoCargo = (cargo) => (cargo?.sistema ? 'AD' : cargo?.id === 'proprietario' ? 'PR' : 'AF');
   // Ecrãs cuja abertura depende de permissões (basta uma). Os restantes seguem o papel do menu.
-  const REQUER_PERM = { 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'] };
+  const REQUER_PERM = { 's21-leads': ['leads.gerir'], 's07-cofre-acessos': ['cofre.revelar', 'acessos.criar', 'acessos.editar'], 's23-permissoes': ['equipa.gerir', 'cargos.gerir'], 's25-auditoria': ['auditoria.consultar'], 'acompanhamento-producao': ['acompanhamento.consultar'] };
 
   const ecraPai = (slug) => {
     if (ECRAS[slug]) return slug;
@@ -87,7 +90,9 @@
     if (perm) return noMenu(p, papel) && (REQUER_PERM[p] ? REQUER_PERM[p].some((k) => perm.has(k)) : ECRAS[p][2].includes(papel));
     return ECRAS[p][2].includes(papel) && !(VEDADOS[perfil] || []).includes(p);
   };
-  const ocultoMvp = (slug, real) => !!real && !['s01-login','s02-legal','s02-alterar-palavra','s04-clientes','s05-novo-cliente','s06-ficha-cliente','s07-cofre-acessos','s17-documentos','s21-leads','s23-permissoes','s11-tarefas-lista','s12-tarefas-kanban','s13-detalhe-tarefa'].includes(slug);
+  // UX-006: ecrã que não consta do menu de nenhum cargo (ex.: Fecho mensal) não faz parte desta versão; não é falta de permissão.
+  const foraDoMenu = (slug) => { const p = ecraPai(slug); return !!p && !Object.values(GRUPOS).some((gs) => gs.some((g) => g.items.includes(p))); };
+  const ocultoMvp = (slug, real) => !!real && OCULTOS_MVP.includes(ecraPai(slug) || slug);
   const disponivel = (slug, real) => !real || (!SEM_DADOS_REAIS.includes(ecraPai(slug)) && !ocultoMvp(slug, real));
   // A pré-visualização só apresenta o nome do módulo. Não concede acesso às suas funções.
   const emConstrucao = (slug, real) => !!real && Object.hasOwn(ECRAS, ecraPai(slug)) && ocultoMvp(slug, true);
@@ -96,17 +101,11 @@
   // Grupos com um só item viram ligação direta; grupos vazios desaparecem.
   function navegacao(papel, real, perfil, perm) {
     return (GRUPOS[papel] || GRUPOS.AF).map((g) => {
-      const rotas = [...g.items];
-      if (real && g.g === 'Trabalho') rotas.unshift('s03-dashboard');
-      if (real && g.g === 'Clientes') rotas.push('s28-portal-dashboard');
-      if (real && g.g === 'Operação fiscal') rotas.push('s14-fecho-mensal');
-      // Módulos pendentes aparecem só como prévia (nome), respeitando o cargo; nunca abrem funções.
-      const items = rotas.filter(s => (visivelNoMenu(s, papel, real, perfil, perm) || (permitido(s, papel, perfil, perm) && emConstrucao(s, real))))
-        .map(s => ({ slug:s, label:ECRAS[s][0], icon:ECRAS[s][1], construcao:emConstrucao(s, real) }));
+      const items = g.items.filter((s) => visivelNoMenu(s, papel, real, perfil, perm) ).map((s) => ({ slug: s, label: ECRAS[s][0], icon: ECRAS[s][1], construcao: emConstrucao(s, real) }));
       return { g: g.g, icon: g.icon, flat: g.flat || items.length === 1, items };
     }).filter((g) => g.items.length);
   }
-  const inicio = (papel) => 's04-clientes';
+  const inicio = (papel) => (papel === 'AD' ? 's03-dashboard' : papel === 'PR' ? 'acompanhamento-producao' : 'meu-trabalho');
 
   // Próxima ação descrita a partir das transições existentes; nunca executa nada sozinha.
   const PROXIMA_OBRIGACAO = {
@@ -177,7 +176,21 @@
   const periodosComPrazos = (hoje) => [3, 2, 1, 0].map((n) => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - n, 1); return [d.getFullYear(), d.getMonth()]; });
 
   // Mesma permissão que worker/obrigacoes.mjs exige; sem ela só se consulta.
-  const validaRegras = (perm) => !!perm?.has('obrigacoes.regras');
+  // Exportação da carteira: mesmas colunas do modelo de importação, incluindo primeiro_mes (AAAA-MM; vazio se não definido).
+  const CABECALHO_CARTEIRA = ['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico', 'cae', 'email', 'telefone', 'servicos', 'primeiro_mes'];
+  const linhasCarteira = (lista, users, real = true) => {
+    const quem = (id) => { const u = (users || []).find((x) => x.id === id); return u ? (u.email || u.name) : ''; };
+    const dig = (v) => String(v ?? '').replace(/\D/g, '');
+    const corta = (l) => (real ? l : l.slice(0, -1)); // demonstração: formato anterior, sem primeiro_mes
+    return [corta(CABECALHO_CARTEIRA), ...lista.map((c) => corta([c.name, dig(c.nif), c.type, c.status, c.regime, quem(c.cc), quem(c.tc), c.cae || '', c.email || '', c.phone || '', (c.tags || []).join('|'), c.firstMonth || '']))];
+  };
+  // Fórmulas em folhas de cálculo: prefixo ' em células que começam por = + - @ e não são só números (telefones mantêm-se).
+  const csvDeLinhas = (linhas) => {
+    const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+\d ().-]+$/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return '\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
+  };
+  const validaRegras = (perm) => !!perm?.has('obrigacoes.validar_regras'); // só o Administrador valida regras
+  const confirmaRegime = (perm) => !!perm?.has('obrigacoes.regras');
   // Prazo de uma regra por extenso. meses: mês fixo (0-11) das obrigações anuais.
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function prazoRegra(r, meses) {
@@ -238,7 +251,7 @@
     return { para, campos };
   }
 
-  const api = { emConstrucao, passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, validaRegras, prazoRegra, FUSO: 'Europe/Lisbon' };
+  const api = { emConstrucao, passaTrabalho, moverTarefa, ESTADOS_TAREFA, REQUISITOS_MOVER, marcasCelula, MARCAS_CELULA, papelDe, papelDoCargo, REQUER_PERM, MENU_DE, VEDADOS, intercalar, ALL, GESTAO, ADMIN, FINANCAS, ECRAS, SEM_DADOS_REAIS, OCULTOS_MVP, ecraPai, permitido, foraDoMenu, disponivel, ocultoMvp, navegacao, inicio, proximaAcao, guiaTrabalho, DICA_FILTRO, hojeEm, periodoPadrao, periodosComPrazos, linhasCarteira, csvDeLinhas, CABECALHO_CARTEIRA, validaRegras, confirmaRegime, prazoRegra, FUSO: 'Europe/Lisbon' };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.RDUI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

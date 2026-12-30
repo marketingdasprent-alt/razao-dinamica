@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, ambienteLeads, falha } from './_helpers.mjs';
+import { operar } from '../worker/leads.mjs';
+test('configuração administrativa: consultar, conceder e revogar sem ampliar a carteira', async()=>{
+ const {env,ids}=await ambienteLeads(); const db=env.DB;
+ const sg={id:ids.sg,perfil:'SG'}, ad={id:ids.ad,perfil:'AD'}, a={id:ids.cc1,perfil:'CC'}, b={id:ids.cc2,perfil:'CC'};
+ for(const perfil of ['AF','CC','TC','AU']) assert.equal(await falha(operar(db,{id:ids.af,perfil},{acao:'configuracao'})),403);
+ const config=await operar(db,ad,{acao:'configuracao'});
+ assert.equal(config.utilizadores.find(u=>u.id===a.id).permitir,0);
+ assert.ok(config.utilizadores.every(u=>['AF','CC'].includes(u.perfil)));
+ const {lead}=await operar(db,sg,{acao:'criar',lead:{nome:'Teste',email:'qa@teste.pt'}});
+ await operar(db,sg,{acao:'atribuir',id:lead.id,versao:1,utilizador:a.id});
+ assert.equal(await falha(operar(db,a,{acao:'permissao',utilizador:a.id,permitir:true})),403);
+ await operar(db,ad,{acao:'permissao',utilizador:a.id,permitir:true});
+ assert.equal((await operar(db,sg,{acao:'configuracao'})).utilizadores.find(u=>u.id===a.id).permitir,1);
+ await operar(db,a,{acao:'nota',id:lead.id,corpo:'Permitida'});
+ assert.equal(await falha(operar(db,b,{acao:'nota',id:lead.id,corpo:'Alheia'})),404);
+ await operar(db,sg,{acao:'permissao',utilizador:a.id,permitir:false});
+ assert.equal(await falha(operar(db,a,{acao:'nota',id:lead.id,corpo:'Revogada'})),403);
+ assert.equal(await falha(operar(db,sg,{acao:'permissao',utilizador:ids.tc1,permitir:true})),422);
+});

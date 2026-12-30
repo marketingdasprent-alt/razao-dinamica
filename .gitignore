@@ -29,3 +29,11 @@ out
 .next
 .agents
 .claude/
+
+# RD-EXCELLENCE-001 (INT-10): cópias de segurança manuais e ensaios locais, não fazem parte do produto
+erp/app.backup-*.js
+erp/styles.backup-*.css
+.serena/
+_homolog-backup/
+_homolog-snap/
+RD-ERP.zip

@@ -1,0 +1,9 @@
+> npm run typecheck && npm test && npm run build (v9-dev-excelencia-001)
+> typecheck: sem erros
+ℹ tests 338
+ℹ pass 338
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 77257.0776
+[32m✓ built in 1.46s[39m

@@ -19,8 +19,8 @@ test('Painel: impedimentos por tipo, Prontas para submissão e selo completo na 
   assert.match(app, /e\.cell \? resumoBadge\(e\.cell\) : badge\(e\.st\)/);
 });
 
-test('Carteira com Estado e Pedidos com Obrigação ligada', () => {
-  assert.ok(app.includes("th('status', 'Estado')"));
+test('Carteira com Situação do mês e Pedidos com Obrigação ligada', () => {
+  assert.match(app, /<th scope="col">Situação do mês<\/th>/);
   assert.match(app, /\$\{at\} em atraso/);
   assert.match(app, /h: 'Obrigação ligada'/);
   assert.match(css, /\.cl-table th:nth-child\(5\), \.cl-table td:nth-child\(5\) \{ display: none; \}/);

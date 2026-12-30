@@ -44,6 +44,7 @@ test('cofre: revelar exige perfil SG/AD/AF, dispensa justificação e deixa audi
   assert.equal(rapido.status, 200);
   const ultimo = await env.DB.prepare("SELECT detalhe FROM auditoria WHERE acao='acesso.revelado' ORDER BY id DESC").first();
   assert.equal(JSON.parse(ultimo.detalhe).motivo, 'copiar');
+  await env.DB.prepare('DROP TRIGGER auditoria_sem_apagar').run(); // M4: só no teste, para repor o limite de revelações
   await env.DB.prepare("DELETE FROM auditoria WHERE acao='acesso.revelado'").run();
   const ok = await r({ justificacao: JUST }, 'af');
   assert.deepEqual(await ok.json(), { u: 'u1', p: 'Segredo#123', c: '' });

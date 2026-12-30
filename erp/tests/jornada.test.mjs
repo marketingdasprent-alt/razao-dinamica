@@ -3,14 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, pedido, falha, origem } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 
 const PW = 'Palavra-Segura-123';
 const Y = 2026, M = 10; // período de referência fixo (novembro de 2026)
 const prazoTarefa = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
 
 test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre e conclusão', async (t) => {
-  const { env, ids, ck, mk } = await ambiente(tratar);
+  const { env, ids, ck, mk } = await ambiente();
   const ficheiros = new Map();
   env.DOCS = { put: async (k, v) => ficheiros.set(k, v), get: async (k) => ficheiros.has(k) ? { body: ficheiros.get(k) } : null, delete: async (k) => ficheiros.delete(k) };
   const outro = await mk({ name: 'Outro Cliente Sintético, Lda', nif: '503504564', cc: ids.cc2, tc: ids.tc2 });
@@ -198,7 +198,7 @@ test('jornada de homologação: login, painel, obrigação, ficha, tarefa, cofre
 });
 
 test('jornada integrada: cronómetro, pedido, comunicação, portal, validação e horas', async (t) => {
-  const { env, ids, ck, mk } = await ambiente(tratar);
+  const { env, ids, ck, mk } = await ambiente();
   const mem = new Map();
   env.DOCS = { put: async (k, v) => { mem.set(k, v); }, get: async (k) => (mem.has(k) ? { body: mem.get(k) } : null), delete: async (k) => { mem.delete(k); } };
   const chamar = (m, c, b, cookie) => tratar(pedido(m, c, b, cookie), env);

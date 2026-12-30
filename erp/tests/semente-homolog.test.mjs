@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 
 test('semente restaura dados sem documentos órfãos e permite envio pela API autenticada', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'rd-semente-'));

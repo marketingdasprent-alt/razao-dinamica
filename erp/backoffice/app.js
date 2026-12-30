@@ -78,8 +78,8 @@
     return '#/' + rota + '?' + new URLSearchParams(parametros);
   }
   function mapParams() {
-    const { y, m, q, owner, regime, st, risk, soon, hidden, obligation, due } = app.map;
-    return { y, m, q, owner, regime, st: st || '', risk: risk ? '1' : '0', soon: soon ? '1' : '0',
+    const { y, m, q, owner, regime, st, risk, soon, pv, hidden, obligation, due, vista } = app.map;
+    return { y, m, q, vista: vista || 'todas', owner, regime, st: st || '', risk: risk ? '1' : '0', soon: soon ? '1' : '0', pv: pv ? '1' : '0',
       cols: [...hidden].join(','), obligation: obligation || '', due: due || '' };
   }
   const linkMapa = () => url('s08-mapa-mensal', mapParams());
@@ -87,13 +87,15 @@
   function guardarMapaNaUrl() {
     if (parse().slug === 's08-mapa-mensal') history.replaceState(null, '', linkMapa());
   }
+  const VISTAS_MAPA = { todas: ['Todas as colunas', null], declaracoes: ['Declarações', ['efat', 'ivad', 'recap', 'dmr', 'ssdr', 'dmis', 'm30']], pagamentos: ['Pagamentos', ['ivap', 'ret', 'ssp', 'dmis']], pessoal: ['Pessoal e SS', ['dmr', 'ret', 'ssdr', 'ssp']] };
   function lerMapa(q) {
     const y = /^20\d{2}$/.test(q.y) ? Number(q.y) : referencia.y;
     const m = /^(?:[0-9]|1[01])$/.test(q.m) ? Number(q.m) : referencia.m;
     Object.assign(app.map, { y, m, q: q.q || '', st: ST(q.st) ? q.st : null,
-      risk: q.risk === '1', soon: q.soon === '1',
+      risk: q.risk === '1', soon: q.soon === '1', pv: q.pv === '1',
       owner: R.users.some(u => u.id === q.owner) ? q.owner : '',
       regime: ['mensal', 'trimestral', 'isento53'].includes(q.regime) ? q.regime : '',
+      vista: VISTAS_MAPA[q.vista] ? q.vista : 'todas',
       obligation: OB(q.obligation)?.id || '', due: /^20\d{2}-\d{2}-\d{2}$/.test(q.due) ? q.due : '',
       hidden: q.cols === undefined ? new Set(['m30']) : new Set(q.cols.split(',').filter(id => OB(id))) });
   }
@@ -140,7 +142,12 @@
     const resposta = await pedidoEquipa('/api/' + path, body === undefined ? {} : {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     });
-    const dados = await resposta.json();
+    let dados;
+    try { dados = await resposta.json(); } catch {
+      // Corpo que não é JSON (por exemplo uma página de erro do proxy): mantém o código de estado para a interface decidir.
+      if (resposta.ok) throw new Error('Resposta inválida do servidor.');
+      dados = { erro: 'O servidor não conseguiu concluir o pedido.' };
+    }
     if (!resposta.ok) throw Object.assign(new Error(dados.erro), { status: resposta.status, extra: dados });
     return dados;
   }
@@ -151,6 +158,15 @@
     fluxo.clientes = dados.clientes;
     fluxo.tarefas = dados.tarefas;
     fluxo.pronto = true;
+  }
+  let tarefasDesatualizadas = false; // lista de tarefas recarregada com a janela de criação aberta
+  // Recarrega do servidor só o que muda depois de um conflito ou de uma resposta perdida (tarefas, leads e clientes).
+  async function recarregarDoServidor(...partes) {
+    const d = await pedir('arranque');
+    if (partes.includes('tarefas')) fluxo.tarefas = d.tarefas || [];
+    if (partes.includes('leads')) { R.leads.splice(0, R.leads.length, ...(d.leads || [])); R.crm = d.crm || R.crm; }
+    if (partes.includes('clientes')) { fluxo.clientes = d.clientes; R.clients.splice(0, R.clients.length, ...d.clientes); }
+    return d;
   }
   async function gravar(pedidos) {
     if (!fluxo.pronto || fluxo.pendente) return null;
@@ -169,6 +185,8 @@
       return null;
     } finally { fluxo.pendente = false; }
   }
+  // Só quem pode alterar obrigações vê os controlos de escrita do mapa; o servidor continua a recusar o resto.
+  const mapaEscreve = () => !app.real || podeP('obrigacoes.editar');
   function destino(cell) {
     if (!cell.due) return [];
     return (R.TRANSITIONS[cell.st] || []).map(st => st === 'prev' ? cell.prev : st)
@@ -195,11 +213,16 @@
   const impBadge = (c) => { const t = [...new Set((c.imp || []).map((i) => IMP_TIPOS[i.tipo] || 'Outro'))].join(', '); return `<span class="badge st-ad">${ic(ST('ad').icon)}${esc('Com impedimento' + (t ? ' · ' + t : ''))}</span>`; };
   const etapaBadge = (c) => (['ad', 'bl'].includes(c.st) ? '' : badge(c.st) + (c.trava ? ' ' : '')) + (c.trava ? impBadge(c) : '');
   const resumoBadge = (c) => (c.shown === 'at' ? atBadge(c) + (c.trava ? ' ' + impBadge(c) : '') : c.trava ? etapaBadge(c) : badge(c.shown || c.st)) + (c.porValidar && c.shown !== 'at' && !['ok', 'na', 'su'].includes(c.st) ? ' ' + tone('Prazo por validar', 'warning', 'i-clock') : '');
+  // Linha compacta da Ficha: um só selo principal; o resto (impedimento, prazo por validar) vai para a sub-linha.
+  const resumoPrincipal = (c) => c.shown === 'at' ? atBadge(c) : c.trava ? impBadge(c) : badge(c.shown || c.st);
+  const resumoSub = (c) => { const t = [impTxt(c), c.porValidar && c.shown !== 'at' && !['ok', 'na', 'su'].includes(c.st) ? 'Prazo por validar' : ''].filter(Boolean).join(' · '); return t ? `<span class="imp-nota" title="${esc(t)}">${esc(t)}</span>` : ''; };
   const cellBadge = (c) => c.shown === 'at' ? atBadge(c) + (c.trava ? ' ' + impBadge(c) : '') : (c.trava ? etapaBadge(c) : badge(c.st)) + (c.porValidar && !['ok', 'na', 'su'].includes(c.st) ? ' ' + tone('Prazo por validar', 'warning', 'i-clock') : '') + (c.decidir ? ' ' + tone('Decidir se se mantém', 'warning', 'i-alert') : '') + (c.lateInt ? ' ' + tone('Fora do prazo interno', 'warning', 'i-clock') : '');
   const badge = (st, opts) => { const s = ST(st); return `<span class="badge st-${s.id}">${ic(s.icon)}${esc((opts && opts.short) ? s.code : s.label)}</span>`; };
   const tone = (text, t, icon) => `<span class="badge b-${t}">${icon ? ic(icon) : ''}${esc(text)}</span>`;
   const avatar = (uid, sm) => { const u = U(uid); return `<span class="who"><span class="avatar ${sm ? 'sm' : ''}" aria-hidden="true">${esc(u.initials)}</span>${esc(u.name)}</span>`; };
   let fict = '<span class="tag-fict" title="Dado fictício">fictício</span>';
+  // RD-UX-03: único componente «Como funciona» (um ícone, um texto, altura e comportamento iguais em todas as páginas).
+  const btnAjuda = (action) => `<button type="button" class="btn btn-ghost btn-sm rd-help-action ajuda-painel" data-action="${action || 'painel-ajuda'}" aria-haspopup="dialog">${ic('i-info')}<span>Como funciona</span></button>`;
   const btn = (label, o) => { o = o || {}; return `<button type="button" class="btn ${o.cls || ''}" ${o.action ? `data-action="${o.action}"` : ''} ${o.attrs || ''}>${o.icon ? ic(o.icon) : ''}${label ? esc(label) : ''}</button>`; };
   const link = (href, label, cls, icon) => `<a class="btn ${cls || ''}" href="${href}">${icon ? ic(icon) : ''}${esc(label)}</a>`;
   const clientLink = (c) => `<a class="cli-nome" href="#/s06-ficha-cliente?id=${c.id}" title="${esc(c.name)}">${esc(c.name)}</a>`;
@@ -238,7 +261,7 @@
     const s = SYS[kind];
     const acts = { empty: btn('Limpar filtros', { action: 'clear-filters' }), error: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'repetir-arranque' }), denied: link('#/s23-permissoes', 'Pedir acesso temporário', 'btn-primary'), confirm: '', success: link('#/s14-fecho-mensal', 'Ver fecho mensal'), unavailable: btn('Verificar ligação', { icon: 'i-refresh', action: 'repetir-arranque' }), expired: link('#/s01-login', 'Iniciar sessão novamente', 'btn-primary'), loading: '' };
     if (kind === 'loading') return `<div aria-busy="true" aria-live="polite"><span class="sr-only">A carregar</span>${[80, 60, 72, 50, 66].map((w) => `<div style="display:flex;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)"><div class="skel" style="width:24%"></div><div class="skel" style="width:${w / 2}%"></div><div class="skel" style="width:12%"></div></div>`).join('')}</div>`;
-    const h = o.compact ? 'h3' : 'h2', acoes = o.actions != null ? o.actions : acts[kind];
+    const h = 'h2', acoes = o.actions != null ? o.actions : acts[kind];
     return `<div class="state-box ${s.cls || ''}${o.compact ? ' compacta' : ''}" role="${kind === 'error' ? 'alert' : 'status'}"><div class="st-ico">${ic(o.icon || s.icon)}</div><${h}>${esc(o.title || s.t)}</${h}><p>${esc(o.text || s.p)}</p>${acoes ? `<div class="actions">${acoes}</div>` : ''}</div>`;
   }
   // Estado vazio dentro de um cartão ou lista: ícone, título curto, uma frase e, quando há, a ação real.
@@ -305,7 +328,8 @@
   // Regras por perfil centralizadas em perfis.js (também testadas em Node).
   const UI = window.RDUI;
   const { ALL, GESTAO } = UI;
-  const inicio = () => '#/' + UI.inicio(app.role);
+  const entrada = () => app.real && app.cargo?.id === 'proprietario' && podeP('acompanhamento.consultar') ? 'acompanhamento-producao' : UI.inicio(app.role);
+  const inicio = () => '#/' + entrada();
   const navParent = (slug) => UI.ecraPai(slug);
   const allowed = (slug) => !UI.ocultoMvp(slug, true) && UI.permitido(slug, app.role, app.perfil, app.real ? app.perm : null);
   const podeP = (k) => !!app.perm?.has(k);
@@ -315,6 +339,7 @@
   // Em modo real mostra a prioridade gravada; a estimativa por prazo só serve o protótipo.
   const prioReal = (t) => [{ Alta: 'alta', Baixa: 'baixa' }[t.priority] || 'media', t.priority || 'Normal'];
   const podeOrganizar = () => ALL.includes(app.role);
+  const podeNovaTarefa = () => podeOrganizar() && (!app.real || podeP('tarefas.criar'));
   const navCount = { 's11-tarefas-lista': () => { const n = tarefasVisiveis().filter(t => filtroCarteira(t) && t.col !== 'Concluída' && (t.due - R.TODAY) / 86400000 <= 2).length; return n ? `<span class="count" aria-label="${n} urgentes">${n}</span>` : ''; }, 's08-mapa-mensal': () => { const n = countMonth(periodo(referencia.y, referencia.m)).at; return n ? `<span class="count alert" aria-label="${n} em atraso">${n}</span>` : ''; }, 's18-pedidos-documentos': () => `<span class="count">${R.requests.filter(r => filtroCarteira(r) && r.status !== 'Respondido').length}</span>` };
 
   // Quarto elemento: permissão do cargo exigida em modo real (o servidor volta a verificar).
@@ -347,12 +372,17 @@
     </section>`;
   }
   function shell(slug, crumbs, inner, wide) {
-    const nav = UI.navegacao(app.role, app.real, app.perfil, app.real ? app.perm : null).map((g) => {
+    // Módulos «Em construção» saem dos grupos e ficam numa área secundária no fim do menu.
+    const gruposNav = UI.navegacao(app.role, app.real, app.perfil, app.real ? app.perm : null);
+    const breve = gruposNav.flatMap((g) => g.items.filter((it) => it.construcao));
+    const navLinha = (it) => `<li><a class="nav-link" href="#/${it.slug}" ${navParent(slug) === it.slug ? 'aria-current="page"' : ''}>${ic(it.icon)}${it.label}<span class="nav-em-construcao">Breve</span></a></li>`;
+    const navBreve = breve.length ? `<details class="nav-group nav-breve" data-nav-group="Em breve" ${breve.some((it) => navParent(slug) === it.slug) || navState.manualmente?.['Em breve'] === true ? 'open' : ''}><summary>${ic('i-clock')}Em breve</summary><ul role="list" aria-label="Módulos em construção">${breve.map(navLinha).join('')}</ul></details>` : '';
+    const nav = gruposNav.map((g) => ({ ...g, items: g.items.filter((it) => !it.construcao) })).filter((g) => g.items.length).map((g) => {
       const active = g.items.some((it) => navParent(slug) === it.slug);
       const links = g.items.map((it) => `<li><a class="nav-link" href="#/${it.slug}" ${navParent(slug) === it.slug ? 'aria-current="page"' : ''}>${ic(it.icon)}${it.label}${it.construcao ? '<span class="nav-em-construcao">Em construção</span>' : navCount[it.slug] ? navCount[it.slug]() : ''}</a></li>`).join('');
       if (g.flat) return `<ul class="nav-top" role="list" aria-label="${g.g}">${links}</ul>`;
       return `<details class="nav-group" data-nav-group="${esc(g.g)}" ${active || navState.manualmente?.[g.g] === true ? 'open' : ''}><summary>${g.icon ? ic(g.icon) : ''}${g.g}</summary><ul role="list" aria-label="${g.g}">${links}</ul></details>`;
-    }).join('');
+    }).join('') + navBreve;
     const roleOpts = R.ROLES.map((r) => `<option value="${r.id}" ${r.id === app.role ? 'selected' : ''}>${r.label}</option>`).join('');
     const me = ME();
     return `<div class="shell ${navState.recolhida ? 'sidebar-recolhida' : ''}">
@@ -361,9 +391,9 @@
         <nav aria-label="Áreas de trabalho">
           ${nav}
         </nav>
-        <div class="nav-quick"><h2>Acesso rápido</h2>
+        ${atalhosRapidos().length ? `<div class="nav-quick"><h2>Acesso rápido</h2>
           ${atalhosRapidos().map(([tipo, alvo, label]) => tipo === 'link' ? `<a href="${alvo}">${ic('i-plus')}${label}</a>` : `<button type="button" class="nav-quick-btn" data-action="${alvo}">${ic('i-plus')}${label}</button>`).join('')}
-        </div>
+        </div>` : ''}
         ${app.real ? '' : `<details class="nav-reference"><summary>Protótipo</summary><a class="nav-link" href="#/s28-portal-dashboard">${ic('i-building')}Portal do cliente</a><a class="nav-link" href="#/navegacao">${ic('i-map')}Mapa de navegação</a><a class="nav-link" href="#/guia-estilo">${ic('i-grid')}Componentes</a></details>`}
         <div class="sidebar-foot"><span>${app.real ? 'Razão Dinâmica ERP' : 'Protótipo RD-01 · dados sintéticos de 09/12/2026'}</span><a class="legal-link" href="#/s02-legal">Informação legal</a></div>
       </aside>
@@ -381,31 +411,37 @@
           <div class="user-chip" title="${app.real ? 'Sessão iniciada' : 'Utilizador fictício. Clique para mudar de perfil (simulação).'}"><span class="avatar" aria-hidden="true">${esc(U(me).initials)}</span><span class="u-txt"><div class="u-name">${esc(U(me).name)}</div><div class="u-role">${esc(nomeCargo())}</div></span>${app.real ? '' : `<span class="chev" aria-hidden="true">${ic('i-down')}</span><select class="role-select" data-action="role" aria-label="Simular papel (ver como)">${roleOpts}</select>`}</div>
           ${app.real ? `<button type="button" class="btn btn-sm" data-action="sair">Terminar sessão</button>` : ''}
         </header>
-        <main id="conteudo" class="content ${wide ? 'wide' : ''}" data-ecra="${slug}">${previaPermitida(slug) ? telaConstrucao(slug) : !allowed(slug)
+        <main id="conteudo" class="content ${wide ? 'wide' : ''}" data-ecra="${slug}">${previaPermitida(slug) ? telaConstrucao(slug) : !allowed(slug) && UI.foraDoMenu(slug)
+          ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo fora desta versão', text: 'Este ecrã não faz parte desta versão do ERP e não aparece no menu de nenhum cargo.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+          : !allowed(slug)
           ? page('Sem permissão', '', '', `<div class="panel">${stateBox('denied', { ...(app.real ? { actions: link(inicio(), 'Voltar ao início', 'btn-primary') } : {}), text: app.real ? `O seu cargo${app.cargo ? ' (' + nomeCargo() + ')' : ''} não tem acesso a este ecrã.` : `O perfil ${R.ROLES.find((r) => r.id === app.role).label} não tem acesso a este ecrã.`, actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
           : !disponivel(slug)
-            ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
+            ? page(TITLES[navParent(slug)] || TITLES[slug] || 'Módulo', '', '', `<div class="panel">${stateBox('unavailable', { title: 'Módulo ainda não disponível', text: 'Este módulo ainda não faz parte desta versão e não está ligado aos dados do gabinete. Aparece no menu quando estiver pronto.', actions: link(inicio(), 'Voltar ao início', 'btn-primary') })}</div>`)
             : inner()}</main>
       </div>
     </div>`;
   }
 
   /* ---------- Ecrãs de autenticação ---------- */
-  function authLayout(inner) {
-    const cells = Array.from({ length: 48 }, (_, i) => `<i class="${[3, 9, 10, 17, 22, 25, 30, 33, 41].includes(i) ? 'f' : [14, 36].includes(i) ? 'g' : ''}"></i>`).join('');
-    return `<div class="auth"><div class="auth-side"><img src="assets/logo-rd-compacta-cor-fundo-escuro.svg" width="769" height="204" alt="Razão Dinâmica"><p class="big">Cada cliente, cada obrigação, cada mês num só mapa.</p><div class="grid-art" aria-hidden="true">${cells}</div><p class="ledger">Área reservada à equipa do gabinete.${app.real ? '' : ' Acesso com autenticação de dois fatores.'} Os clientes entram pelo portal próprio.</p></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
+  function authLayout(inner, mod) {
+    // RD-EXEX-LOGIN-002: só o login (mod='rd2') usa o fundo contínuo e a marca à esquerda; os restantes ecrãs ficam como estavam.
+    if (mod === 'rd2') return `<div class="auth auth--rd2"><div class="auth-cena" aria-hidden="true"><img class="auth-cena-img" src="assets/login-rd2-fundo.svg" alt="" width="1672" height="941" decoding="async"></div><div class="rd2-marca"><img class="rd2-simbolo" src="assets/login-rd2-simbolo.png" width="720" height="738" alt="" decoding="async"><p class="rd2-nome">Razão Dinâmica</p><p class="rd2-lema">Consultoria e Contabilidade</p></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
+    // RD-UI-LOGIN-001: cenário único (SVG estático + camada de brilho animada), logótipo oficial e cartão real por cima.
+    return `<div class="auth"><div class="auth-cena" aria-hidden="true"><img class="auth-cena-img" src="assets/login-cena.svg" alt="" width="1672" height="941" decoding="async"></div><img class="auth-logo" src="assets/logo-3d-vertical.svg" width="1040" height="830" alt="Razão Dinâmica, consultoria e contabilidade"><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
   }
   const S = {};
   // S01: só credenciais. O segundo fator foi retirado por decisão do Luiz (2026-12-14).
-  S['s01-login'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Iniciar sessão</h1><p class="sub">Use o email profissional do gabinete.</p>
+  S['s01-login'] = () => authLayout(`<h1 tabindex="-1" id="ptitle"><svg class="auth-h1-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></svg>Acesso ao sistema</h1><p class="sub">Use o email profissional do gabinete.</p>
     <form data-form="login" novalidate>
-      <div class="field"><label for="em">Email</label><input class="input input-lg" id="em" type="email" autocomplete="username" placeholder="nome@empresa.pt" aria-describedby="em-err"><span class="err" id="em-err" hidden>${ic('i-alert', 'i-sm')}Indique um email válido.</span></div>
-      <div class="field"><label for="pw">Palavra-passe</label><input class="input input-lg" id="pw" type="password" autocomplete="current-password" aria-describedby="pw-err"><span class="err" id="pw-err" hidden>${ic('i-alert', 'i-sm')}Indique a palavra-passe.</span></div>
-      ${app.real ? '<p class="muted" style="font-size:13px">Esqueceu-se da palavra-passe? Peça ao administrador para a repor.</p><span class="err" id="login-err" role="alert" hidden></span>' : '<div class="row"><label class="check"><input type="checkbox"> Manter sessão neste dispositivo</label><a href="#/s02-recuperacao-acesso">Esqueci-me da palavra-passe</a></div>'}
-      <button class="btn btn-primary btn-block" type="submit">${app.real ? 'Entrar' : 'Continuar'}</button>
+      <div class="field campo-ico campo-email"><label for="em">Email</label><input class="input input-lg" id="em" type="email" autocomplete="username" placeholder="nome@empresa.pt" aria-describedby="em-err"><span class="err" id="em-err" hidden>${ic('i-alert', 'i-sm')}Indique um email válido.</span></div>
+      <div class="field campo-ico campo-pw"><label for="pw">Palavra-passe</label><input class="input input-lg" id="pw" type="password" autocomplete="current-password" aria-describedby="pw-err"><span class="err" id="pw-err" hidden>${ic('i-alert', 'i-sm')}Indique a palavra-passe.</span></div>
+      ${app.real ? '<div class="auth-aviso"><p class="muted auth-dica">Esqueceu-se da palavra-passe? <a href="#/s02-recuperacao-acesso?tipo=equipa">Recuperar por e-mail</a>.</p><span class="err" id="login-err" role="alert" hidden></span></div>' : '<div class="auth-aviso"><div class="row"><label class="check"><input type="checkbox"> Manter sessão neste dispositivo</label><a href="#/s02-recuperacao-acesso">Esqueci-me da palavra-passe</a></div></div>'}
+      <button class="btn btn-primary btn-block btn-entrar" type="submit"><span class="btn-rotulo">${app.real ? 'Entrar' : 'Continuar'}</span><span class="btn-roda" aria-hidden="true"></span></button>
     </form>
-    <p class="muted mt-4 legal-login" style="font-size:13px">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações. <a href="#/s02-legal">Informação legal e privacidade</a>.</p>
-    <p class="muted mt-4">Portal do cliente em desenvolvimento.</p>`);
+    <div class="auth-rodape">
+      <p class="muted legal-login">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações.</p>
+      <p class="muted legal-login"><a href="#/s02-legal">Informação legal e privacidade</a>.</p>
+    </div>`, 'rd2');
   S['s02-alterar-palavra'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">${app.deveMudarPw ? 'Defina a sua palavra-passe' : 'Alterar palavra-passe'}</h1><p class="sub">${app.deveMudarPw ? 'A palavra-passe temporária só serve para o primeiro acesso. ' : ''}Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
     <form data-form="mudar-pw" novalidate>
       <div class="field"><label for="pw0">Palavra-passe atual</label><input class="input input-lg" id="pw0" type="password" autocomplete="current-password"></div>
@@ -414,10 +450,30 @@
       <span class="err" id="mudar-err" role="alert" hidden></span>
       <button class="btn btn-primary btn-block" type="submit">Guardar e continuar</button>${app.deveMudarPw ? '' : link('#/s27-configuracoes', 'Cancelar', 'btn-block mt-2')}
     </form>`);
-  S['s02-recuperacao-acesso'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">Recuperar acesso</h1><p class="sub">Enviamos uma ligação de redefinição válida por 30 minutos [Proposta].</p>
+  S['s02-recuperacao-acesso'] = (q) => app.real ? recuperarReal(q) : authLayout(`<h1 tabindex="-1" id="ptitle">Recuperar acesso</h1><p class="sub">Enviamos uma ligação de redefinição válida por 30 minutos [Proposta].</p>
     <form data-form="recover" novalidate><div class="field"><label for="rem">Email</label><input class="input input-lg" id="rem" type="email" autocomplete="username"></div><button class="btn btn-primary btn-block" type="submit">Enviar ligação</button></form>
     <div id="recover-ok" hidden class="alert a-success mt-4" role="status">${ic('i-check')}<p>Se o email pertencer a uma conta ativa, recebe a ligação dentro de minutos. Por segurança, a resposta é igual para qualquer email.</p></div>
     <p class="mt-4" style="font-size:13px"><a href="#/s01-login">Voltar a iniciar sessão</a></p>`);
+
+  // Recuperação de palavra-passe por e-mail (equipa e portal). A resposta do servidor é sempre a mesma; o ecrã também.
+  const tipoRec = (q) => (q && q.tipo === 'portal' ? 'portal' : 'equipa');
+  function recuperarReal(q) {
+    const tipo = tipoRec(q);
+    return authLayout(`<h1 tabindex="-1" id="ptitle">Recuperar palavra-passe</h1><p class="sub">Indique o e-mail da conta${tipo === 'portal' ? ' do portal do cliente' : ''}. Se existir, enviamos uma ligação de uso único, válida 30 minutos.</p>
+    <form data-form="recuperar-real" data-tipo="${tipo}" novalidate><div class="field"><label for="rem">E-mail</label><input class="input input-lg" id="rem" type="email" autocomplete="username" required></div>
+    <span class="err" id="rec-err" role="alert" hidden></span><button class="btn btn-primary btn-block" type="submit">Enviar ligação</button></form>
+    <div id="recover-ok" hidden class="alert a-success mt-4" role="status" tabindex="-1">${ic('i-check')}<p>Se existir uma conta com este e-mail, enviámos instruções para redefinir a palavra-passe. Verifique também o correio não solicitado.</p></div>
+    <p class="mt-4" style="font-size:13px"><a href="${tipo === 'portal' ? '#/portal-entrar' : '#/s01-login'}">Voltar a iniciar sessão</a></p>`);
+  }
+  S['s02-redefinir-palavra'] = (q) => {
+    const tipo = tipoRec(q); const token = /^[0-9a-f]{64}$/.test(q.token || '') ? q.token : '';
+    if (!token) return authLayout(`<h1 tabindex="-1" id="ptitle">Ligação inválida</h1><p class="sub">Esta ligação não é válida. Peça uma nova.</p><p class="mt-4"><a class="btn btn-primary btn-block" href="#/s02-recuperacao-acesso?tipo=${tipo}">Pedir nova ligação</a></p>`);
+    return authLayout(`<h1 tabindex="-1" id="ptitle">Nova palavra-passe</h1><p class="sub">Escolha uma palavra-passe com 12 ou mais caracteres, letras e números. Todas as sessões abertas desta conta serão terminadas.</p>
+    <form data-form="redefinir-real" data-tipo="${tipo}" data-token="${token}" novalidate>
+      <div class="field"><label for="rp1">Nova palavra-passe</label><input class="input input-lg" id="rp1" type="password" autocomplete="new-password" required minlength="12"></div>
+      <div class="field"><label for="rp2">Repita a nova palavra-passe</label><input class="input input-lg" id="rp2" type="password" autocomplete="new-password" required></div>
+      <span class="err" id="red-err" role="alert" hidden></span><button class="btn btn-primary btn-block" type="submit">Guardar palavra-passe</button></form>`);
+  };
 
   /* ---------- Painel (S04) ---------- */
   function countMonth(rows) {
@@ -452,15 +508,41 @@
   }
   function ajudaPainel() {
     const g = window.RDAjuda.conteudo(document);
-    const lista = (itens) => '<dl class="ajuda-lista">' + itens.map(([a,b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('') + '</dl>';
-    openLayer('modal', 'Como funciona', `<p>${esc(g.objetivo)}</p><h3>O que aparece neste painel</h3>${lista(g.partes)}<h3>O que fazem os comandos</h3>${lista(g.botoes)}`);
+    const lista = (itens) => '<dl class="ajuda-lista">' + itens.map(([a,b]) => `<div class="ajuda-item"><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('') + '</dl>';
+    openLayer('modal', 'Como funciona', `<div class="ajuda-corpo"><p class="ajuda-intro">${ic('i-info')}<span>${esc(g.objetivo)}</span></p>${g.partes.length ? `<h3>O que aparece neste ecrã</h3>${lista(g.partes)}` : ''}${g.botoes.length ? `<h3>O que fazem os comandos</h3>${lista(g.botoes)}` : ''}</div>`);
   }
   async function notasRapidas() {
+    openLayer('drawer', 'Registo rápido por empresa', `<p>Nota: anotação interna. Conversa: resumo de um contacto. Solicitação: pedido que fica em aberto até ser tratado. Os registos ficam no histórico de comunicação da empresa, visíveis à equipa com acesso.</p>
+      <form id="registo-empresa">
+      <div class="field"><label for="rn-cliente">Empresa (obrigatório)</label><select class="select" id="rn-cliente" name="cliente" required><option value="">Escolha explicitamente a empresa</option>${carteiraVisivel().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="rn-tipo">Tipo de registo</label><select class="select" id="rn-tipo" name="tipo"><option value="nota">Nota</option><option value="conversa">Conversa</option><option value="solicitacao">Solicitação</option></select></div>
+      <div class="field"><label for="rn-canal">Canal da conversa</label><select class="select" id="rn-canal" name="canal">${opcoes(Object.entries(B_CANAIS),'telefone')}</select></div>
+      <div class="field"><label for="rn-assunto">Assunto (obrigatório)</label><input class="input" id="rn-assunto" name="assunto" required maxlength="160"></div>
+      <div class="field"><label for="rn-texto">Texto</label><textarea class="input" id="rn-texto" name="nota" maxlength="4000" rows="6"></textarea></div>
+      <p class="err" role="alert" id="rn-erro"></p></form>
+      <p>As notas privadas antigas continuam privadas, sem empresa atribuída.</p><button class="btn" id="rn-antigas">Abrir notas privadas antigas (sem empresa)</button>`,
+      '<button class="btn btn-primary" type="submit" form="registo-empresa">Guardar no histórico da empresa</button>', () => {
+        const form=$('#registo-empresa'), tipo=$('#rn-tipo'), canal=$('#rn-canal');
+        const ajustar=()=>{canal.disabled=tipo.value==='nota';}; ajustar(); tipo.addEventListener('change',ajustar);
+        $('#rn-antigas').addEventListener('click',notasPrivadasAntigas);
+        form.addEventListener('submit',async e=>{
+          e.preventDefault(); if (!form.reportValidity()) return;
+          if (!app.real) { $('#rn-erro').textContent='Pré-visualização: guardar requer ligação ao servidor.'; return; }
+          const bot=document.querySelector('[form="registo-empresa"]'); bot.disabled=true;
+          try {
+            const b=Object.fromEntries(new FormData(form));
+            const {contacto}=await pedir('contactos',{...b,acao:'criar',canal:b.tipo==='nota'?'outro':b.canal});
+            bDados.contactos.unshift(contacto); closeLayer(); render(); toast('Registo guardado no histórico da empresa escolhida.');
+          } catch(x) { $('#rn-erro').textContent=x.message; } finally {bot.disabled=false;}
+        });
+      });
+  }
+  async function notasPrivadasAntigas() {
     let n;
     const chave = 'rd-notas-demo';
     try { n = app.real ? await pedir('notas') : { texto: localStorage.getItem(chave) || '', ver: 0 }; }
     catch { toast('Não foi possível abrir as notas.', { error: true }); return; }
-    openLayer('drawer', 'Notas rápidas', `<p>Notas privadas, só suas. ${app.real ? 'Guardadas no servidor ao carregar em Guardar.' : 'Demonstração: guardadas neste navegador.'}</p><form id="notas-form"><label for="notas-texto">Anotações</label><textarea class="input" id="notas-texto" rows="16" maxlength="20000">${esc(n.texto)}</textarea><p role="status" id="notas-estado"></p></form>`, `<button class="btn btn-primary" type="submit" form="notas-form">Guardar notas</button>`, () => {
+    openLayer('drawer', 'Notas privadas antigas (sem empresa)', `<p>Notas privadas, só suas. ${app.real ? 'Guardadas no servidor ao carregar em Guardar.' : 'Demonstração: guardadas neste navegador.'}</p><form id="notas-form"><label for="notas-texto">Anotações</label><textarea class="input" id="notas-texto" rows="16" maxlength="20000">${esc(n.texto)}</textarea><p role="status" id="notas-estado"></p></form>`, `<button class="btn btn-primary" type="submit" form="notas-form">Guardar notas</button>`, () => {
       $('#notas-form').addEventListener('submit', async (e) => {
         e.preventDefault(); const b = document.querySelector('[form="notas-form"]'); b.disabled = true;
         try { const texto = $('#notas-texto').value; if (app.real) await pedir('notas', { texto, ver: n.ver }); else localStorage.setItem(chave,texto); closeLayer(); toast('Notas guardadas.'); }
@@ -611,7 +693,8 @@
   function cronoPosicionar() {
     const el = cronoPainel(); const pos = Number.isFinite(cronoUi.x) && Number.isFinite(cronoUi.y);
     el.classList.toggle('movido', pos);
-    // O painel é flutuante e não altera as dimensões das listas.
+    // Só no canto de origem a página lhe reserva espaço; arrastado, fica onde a pessoa o pôs.
+    // Sobreposto: sem modificar medidas ou listas do fundo.
     if (!pos) return;
     const lim = (v, max) => Math.max(8, Math.min(v, Math.max(8, max)));
     el.style.setProperty('--crono-x', lim(cronoUi.x, innerWidth - (el.offsetWidth || 320) - 8) + 'px'); el.style.setProperty('--crono-y', lim(cronoUi.y, innerHeight - (el.offsetHeight || 60) - 8) + 'px');
@@ -657,9 +740,9 @@
     return {min:[...por.values()].reduce((a,b)=>a+b,0)/60, curso:curso/60, conta:!!c?.running, linhas};
   }
   function tempoCorpo(t) {
-    if (!t.linhas.length) return vazio('i-clock', 'Ainda não registou tempo hoje', 'Inicie o cronómetro na barra do topo ou registe o tempo no Registo de horas.');
+    if (!t.linhas.length) return '<p class="od-vazio-compacto muted">Ainda não registou tempo hoje. Inicie o cronómetro na barra do topo ou registe o tempo no Registo de horas.</p>';
     const nome = (id) => id ? C(id)?.name || 'Cliente' : 'Interno';
-    return `<p class="od-total"><b>${fmtHM(t.min * 60)}</b>${t.curso ? `<span>inclui ${t.curso} min ${t.conta ? 'em curso' : 'em pausa'}</span>` : ''}</p>
+    return `<p class="od-total"><b>${fmtHM(t.min * 60)}</b>${t.curso ? `<span>inclui ${fmtHM(t.curso * 60)} ${t.conta ? 'em curso' : 'em pausa'}</span>` : ''}</p>
       <div class="od-barra" aria-hidden="true">${t.linhas.map((l, i) => `<span class="s${Math.min(i, 5)}" style="flex-grow:${Math.max(l.min, .1)}"></span>`).join('')}</div>
       <ul class="od-lista od-tempos rola corta">${t.linhas.map((l, i) => `<li><i class="s${Math.min(i, 5)}" aria-hidden="true"></i><span class="od-t" title="${esc(nome(l.id))}">${esc(nome(l.id))}</span>${l.curso ? `<small class="muted">${t.conta ? 'em curso' : 'em pausa'}</small>` : ''}<span class="od-q">${fmtHM(l.min * 60)}</span></li>`).join('')}</ul>`;
   }
@@ -709,7 +792,8 @@
     const passa = (it, f) => UI.passaTrabalho(it, f, qtdDias(it.prazo), inicioSemana);
     const todos = [...tarefas, ...obrigacoes, ...pendencias, ...regimes];
     // Atrasos e bloqueios primeiro; depois o que pede decisão; depois por prazo.
-    const peso = (it) => (it.atraso ? 0 : it.bloqueio ? 1 : it.conferir || it.decidir || it.regime ? 2 : 3);
+    // RC2 (AF2): os prazos ainda por confirmar não passam à frente dos confirmados; as regras e os filtros não mudam, só a ordem.
+    const peso = (it) => (it.atraso ? 0 : it.bloqueio ? 1 : it.conferir || it.decidir || it.regime ? 2 : it.porValidar ? 4 : 3);
     const items = todos.filter(it => passa(it, filtro)).sort((a, b) => peso(a) - peso(b) || a.prazo - b.prazo);
     const estado = estadoDados();
     const periodosTxt = refPeriodos().map(([y, m]) => MONTHS[m].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1');
@@ -724,7 +808,7 @@
       `<a href="${esc(postoUrl({ f: filtro, a: id }))}" class="${ambito === id ? 'on' : ''}"${ambito === id ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</div>`;
     const criar = (podeCriarTarefa ? btn('Criar tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : '') +
       (bPode() && allowed('s18-pedidos-documentos') ? btn('Pedir documentos', { icon: 'i-mail', attrs: 'data-b="pedido-novo"' }) : '');
-    const cab = `<div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">O meu trabalho</h1><p class="sub">${data[0].toUpperCase() + data.slice(1)}${app.real ? '' : '. Dados de demonstração.'}</p></div></div><div class="od-acoes">${ambitos}${criar}${btn('Notas', { action: 'notas-rapidas' })}${btn('Como funciona', { cls: 'btn-ghost', icon: 'i-info', action: 'posto-ajuda' })}</div></div>`;
+    const cab = `<div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">O meu trabalho</h1><p class="sub">${data[0].toUpperCase() + data.slice(1)}${app.real ? '' : '. Dados de demonstração.'}</p></div></div><div class="od-acoes">${ambitos}${criar}${btn('Notas', { action: 'notas-rapidas' })}${btnAjuda('posto-ajuda')}</div></div>`;
     if (estado !== 'ok') return `<div class="dash posto">${cab}<div class="panel od-vazio"><div class="panel-body">${caixaEstado(estado)}</div></div></div>`;
 
     // Filtros da fila, com contagem: cada um é também o indicador do dia.
@@ -739,10 +823,10 @@
     const nome = (it) => it.tipo === 'Obrigação' ? OB(it.o).short + ' de ' + it.periodoTxt : it.titulo;
     const sinal = (it) => it.regime ? tone('Por confirmar', 'warning') : it.conferir ? tone('Conferir', 'info') : it.bloqueio ? '<span class="sr-only">Com impedimento</span>' : it.decidir ? tone('Decidir', 'warning')
       : it.tipo === 'Obrigação' && it.porValidar && qtdDias(it.prazo) < 0 ? `<span class="pf-pv" title="Prazo ainda por confirmar pelo gabinete">${ic('i-clock', 'i-sm')}<span class="sr-only">Prazo por confirmar</span></span>` : it.tipo === 'Pedido' ? tone('A aguardar', 'neutral') : it.tarefa?.col === 'Em curso' ? tone('Em curso', 'info') : '';
-    const GRUPOS = ['Em atraso', 'Com impedimento', 'Para decidir ou conferir', 'Por prazo'];
+    const GRUPOS = ['Em atraso', 'Com impedimento', 'Para decidir ou conferir', 'Por prazo', 'Prazo por confirmar'];
     // Menos linhas à vista: em «Por prazo» só as 5 mais próximas; o resto abre com «Ver mais» (ou ao procurar).
-    const VISTOS = 5, porPrazo = items.filter((x) => peso(x) === 3), selExtra = porPrazo.findIndex((x) => postoChave(x) === sel) >= VISTOS;
-    const extra = (it) => !posto.mais && !selExtra && peso(it) === 3 && porPrazo.indexOf(it) >= VISTOS;
+    const VISTOS = 5, porPrazo = items.filter((x) => peso(x) >= 3), selExtra = porPrazo.findIndex((x) => postoChave(x) === sel) >= VISTOS;
+    const extra = (it) => !posto.mais && !selExtra && peso(it) >= 3 && porPrazo.indexOf(it) >= VISTOS;
     const mais = porPrazo.length > VISTOS && !posto.mais && !selExtra ? `<li class="pf-mais"><button type="button" class="btn btn-sm btn-ghost" data-posto-mais>Ver mais ${porPrazo.length - VISTOS} com prazo mais à frente</button></li>` : '';
     let grupo = -1;
     const linha = (it) => {
@@ -769,7 +853,7 @@
     // Apoio: credenciais para entrar nos portais e o tempo de hoje.
     const verTempo = aPodeCronometrar() && allowed('s19-registo-horas');
     const tempoCard = verTempo ? `<section class="card" aria-labelledby="h-op-tempo"><div class="card-head"><span class="ico">${ic('i-clock')}</span><div><h2 id="h-op-tempo">Tempo de hoje</h2></div><a class="more" href="#/s19-registo-horas" aria-label="Ver registos: tempo de hoje">Ver registos →</a></div><div class="od-tempo" data-tempo>${tempoCorpo(tempoHoje())}</div></section>` : '';
-    const apoio = bcPainel() + tempoCard;
+    const apoio = bcPainel() + tempoCard + audFeedCard();
     return `<div class="dash posto${apoio ? ' com-apoio' : ''}">${cab}${chips}<div class="posto-corpo">${fila}${det}${apoio ? `<aside class="posto-apoio" aria-label="Apoio">${apoio}</aside>` : ''}</div></div>`;
   };
   // Painel do trabalho escolhido: o mesmo conteúdo da página própria, sem sair do posto.
@@ -787,7 +871,10 @@
     const cliLink = (cid) => { const c = C(cid); return c ? (allowed('s06-ficha-cliente') ? `<a href="${esc(url('s06-ficha-cliente', { id: c.id }))}">${esc(c.name)}</a>` : esc(c.name)) : ''; };
     // Próximo passo em palavras simples, no topo do trabalho: a fila diz o quê, este painel diz o como.
     const g = it && UI.guiaTrabalho({ ...it, imp: it.cell?.imp });
-    const guia = g ? `<div class="pd-guia g-${g.tom}" role="note" aria-label="Próximo passo">${ic(g.tom === 'risco' ? 'i-alert' : g.tom === 'aviso' ? 'i-flag' : 'i-check')}<div><b>Próximo passo: ${esc(g.titulo)}</b><p>${esc(g.texto)}</p></div></div>` : '';
+    // RD-UX-06: quando o próximo passo é conferir documentos, o acesso aos documentos do cliente fica logo ao lado.
+    const guiaCliente = tipo === 'o' ? k[2] : (it?.client || it?.cliente || '');
+    const guiaDocs = g && /document/i.test(g.titulo + ' ' + g.texto) && guiaCliente && C(guiaCliente) && allowed('s06-ficha-cliente') ? `<a class="btn btn-sm rd-guia-docs" href="${esc(url('s06-ficha-cliente', { id: guiaCliente, tab: 'documentacao' }))}">${ic('i-file', 'i-sm')}Ver documentos do cliente</a>` : '';
+    const guia = g ? `<div class="pd-guia g-${g.tom}" role="note" aria-label="Próximo passo">${ic(g.tom === 'risco' ? 'i-alert' : g.tom === 'aviso' ? 'i-flag' : 'i-check')}<div><b>Próximo passo: ${esc(g.titulo)}</b><p>${esc(g.texto)}</p>${guiaDocs}</div></div>` : '';
     const ponto = ' <span class="pd-sep" aria-hidden="true">·</span> ';
     const montar = (rotulo, titulo, sub, acoes, corpo, attrs = '') => `<header class="pd-cab"><div class="pd-tit"><span class="pd-tipo">${rotulo}</span><h2 id="pd-h" tabindex="-1">${esc(titulo)}</h2><p class="sub">${sub}</p></div><div class="pd-acoes">${acoes}</div></header>${fora}<div class="pd-corpo"${attrs}>${guia}${corpo}</div>`;
     const duas = (a, b) => `<div class="pd-grelha"><div class="grid">${a}</div><div class="grid">${b}</div></div>`;
@@ -914,7 +1001,7 @@
     // Administrador: risco primeiro (atrasos, bloqueios, revisões). Módulos sem dados reais não entram com zeros.
     const verHonorarios = allowed('s16-honorarios') && disponivel('s16-honorarios');
     const kpis = `<div class="kpi-row">
-      ${kpi('danger', 'i-alert', 'Obrigações em atraso', n.at, porValidar ? `${porValidar} com prazo por validar` : '', '', '#/s08-mapa-mensal?st=at')}
+      ${porValidar ? `<div class="kpi-card danger kpi-duplo${n.at ? '' : ' zero'}"><span class="ico">${ic('i-alert')}</span><span><a class="lbl kpi-base" href="#/s08-mapa-mensal?st=at">Obrigações em atraso</a><span class="val">${n.at}<a class="kpi-alerta kpi-pv" href="#/s08-mapa-mensal?pv=1&cols=" title="Prazos já passados que o gabinete ainda não validou: não contam como atraso">${porValidar} por validar</a></span></span></div>` : kpi('danger', 'i-alert', 'Obrigações em atraso', n.at, '', '', '#/s08-mapa-mensal?st=at')}
       ${kpi('doc', 'st-ad', 'Com impedimento', n.ad, impPorTipo, '', '#/s08-mapa-mensal?st=ad')}
       ${kpi('ok', 'st-ps', 'Prontas para submissão', n.ps, '', '', '#/s08-mapa-mensal?st=ps')}
       ${kpi('ok', 'st-rv', 'Em revisão', n.rv, 'a aprovar', '', '#/s08-mapa-mensal?st=rv')}
@@ -931,20 +1018,20 @@
       const dues = mine.map(([, c]) => c.due).filter(Boolean).sort((x, y) => x - y);
       return { client: r.client, obs: mine.map(([ob]) => OB(ob).short), st: worst, due: dues[0] || null, rank: ordem.indexOf(worst), n: mine.length, owner: mine[0][1].owner, cell: mine.length === 1 ? mine[0][1] : null };
     }).filter(Boolean).sort((x, y) => (x.rank - y.rank) || (y.n - x.n) || ((x.due || 0) - (y.due || 0)));
-    const mapRows = top.map((e) => `<tr><td><a class="cli" href="#/s06-ficha-cliente?id=${e.client.id}" title="${esc(e.client.name)}"><span>${esc(e.client.name)}</span></a></td><td class="ob">${esc(e.obs.slice(0, 2).join(', '))}${e.obs.length > 2 ? ` +${e.obs.length - 2}` : ''}</td><td>${e.cell ? resumoBadge(e.cell) : badge(e.st)}</td><td class="num">${e.due ? fmtDs(e.due) : ''}</td></tr>`).join('');
+    const mapRows = top.slice(0, 20).map((e) => `<tr><td><a class="cli" href="#/s06-ficha-cliente?id=${e.client.id}" title="${esc(e.client.name)}"><span>${esc(e.client.name)}</span></a></td><td class="ob">${esc(e.obs.slice(0, 2).join(', '))}${e.obs.length > 2 ? ` +${e.obs.length - 2}` : ''}</td><td>${e.cell ? resumoBadge(e.cell) : badge(e.st)}</td><td class="num">${e.due ? fmtDs(e.due) : ''}</td></tr>`).join('');
     // Três contadores, um por estado real. Com impedimento e Em revisão ficam só nos indicadores de cima.
     const mapa = `<section class="card" aria-labelledby="h-mapa"><div class="card-head"><span class="ico">${ic('i-map')}</span><div><h2 id="h-mapa">Mapa de obrigações</h2><div class="sub">${rows.length} ${rows.length === 1 ? 'cliente' : 'clientes'}</div></div><div class="map-progress"><b>${pct}% entregues</b><div class="bar" role="img" aria-label="${pct}% das obrigações aplicáveis submetidas ou concluídas"><span style="width:${pct}%"></span></div></div><a class="more" href="#/s08-mapa-mensal" aria-label="Ver tudo: mapa de obrigações">Ver tudo →</a></div>
-      <div class="stat-tiles">${tile('', 'st-pe', n.pe, 'Por iniciar', 'st=pe&cols=')}${tile('t-ex', 'st-ex', n.ex, 'Em curso', 'st=ex&cols=')}${tile('t-su', 'st-ok', n.ok, 'Concluídas', 'st=ok&cols=')}</div>
-      ${mapRows ? `<div class="table-scroll rola"><table class="mini-table corta"><caption class="mini-cap">Clientes com trabalho em aberto, do mais urgente para o menos (${top.length})</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Obrigação</th><th scope="col">Estado</th><th scope="col" class="num">Prazo</th></tr></thead><tbody>${mapRows}</tbody></table></div>` : vazio('i-check', 'Sem obrigações em aberto', `O período de ${MONTHS[referencia.m].toLowerCase()} não tem obrigações por tratar.`)}</section>`;
+      <div class="stat-tiles">${tile('', 'st-pe', n.pe, 'Por iniciar', 'st=pe&cols=')}${tile('t-ex', 'st-ex', n.ex, 'Em curso', 'st=ex&cols=')}${tile(n.ok > 0 ? 't-su' : 't-su-zero', 'st-ok', n.ok, 'Concluídas', 'st=ok&cols=')}</div>
+      ${mapRows ? `<div class="table-scroll rd-map-preview"><table class="mini-table"><caption class="mini-cap">Clientes com trabalho em aberto, do mais urgente para o menos (${top.length})</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Obrigação</th><th scope="col">Estado</th><th scope="col" class="num">Prazo</th></tr></thead><tbody>${mapRows}</tbody></table></div>` : vazio('i-check', 'Sem obrigações em aberto', `O período de ${MONTHS[referencia.m].toLowerCase()} não tem obrigações por tratar.`)}</section>`;
 
     const day = 86400000;
     const open = tarefasVisiveis().filter(t => filtroCarteira(t) && t.col !== 'Concluída' && true).sort((a, b) => a.due - b.due);
     const prio = (t) => { if (app.real) return prioReal(t); const d = (t.due - R.TODAY) / day; return d <= 2 ? ['alta', 'Alta'] : d <= 6 ? ['media', 'Média'] : ['baixa', 'Baixa']; };
     const mine = open.filter((t) => t.owner === ME());
     const tkView = mine.length ? 'mine' : 'team';
-    const tkList = (k, list) => `<ul class="od-lista rola corta" data-tk-list="${k}" ${tkView === k ? '' : 'hidden'}>${list.length ? list.map((t) => linhaTarefa(t, url('s13-detalhe-tarefa', { id: t.id }), prio(t))).join('') : `<li class="li-vazia">${k === 'mine' ? vazio('i-tasks', 'Sem tarefas em seu nome', 'As tarefas que lhe forem atribuídas aparecem aqui.') : vazio('i-tasks', 'Sem tarefas em aberto', 'A equipa não tem tarefas por concluir.')}</li>`}</ul>`;
-    const tasks = `<section class="card" aria-labelledby="h-tar"><div class="card-head"><span class="ico">${ic('i-tasks')}</span><div><h2 id="h-tar">Tarefas</h2></div><a class="more" href="#/s11-tarefas-lista" aria-label="Ver tudo: tarefas">Ver tudo →</a></div>
-      <div class="seg" role="group" aria-label="Âmbito das tarefas"><button type="button" data-tk="mine" aria-pressed="${tkView === 'mine'}">Minhas <span class="n">${mine.length}</span></button><button type="button" data-tk="team" aria-pressed="${tkView === 'team'}">Equipa <span class="n">${open.length}</span></button></div>
+    const TK_MAX = 6;
+    const tkList = (k, list) => `<ul class="od-lista rd-lista-curta" data-tk-list="${k}" ${tkView === k ? '' : 'hidden'}>${list.length ? list.slice(0, TK_MAX).map((t) => linhaTarefa(t, url('s13-detalhe-tarefa', { id: t.id }), prio(t))).join('') + (list.length > TK_MAX ? `<li class="rd-mais"><a href="#/s11-tarefas-lista" data-restantes="${list.length - TK_MAX}">Mais ${list.length - TK_MAX} em Tarefas →</a></li>` : '') : `<li class="li-vazia">${k === 'mine' ? vazio('i-tasks', 'Sem tarefas em seu nome', 'As tarefas que lhe forem atribuídas aparecem aqui.') : vazio('i-tasks', 'Sem tarefas em aberto', 'A equipa não tem tarefas por concluir.')}</li>`}</ul>`;
+    const tasks = `<section class="card" aria-labelledby="h-tar"><div class="card-head rd-task-head"><div class="rd-task-title"><span class="ico">${ic('i-tasks')}</span><h2 id="h-tar">Tarefas</h2></div><div class="seg" role="group" aria-label="Âmbito das tarefas"><button type="button" data-tk="mine" aria-pressed="${tkView === 'mine'}">Minhas <span class="n">${mine.length}</span></button><button type="button" data-tk="team" aria-pressed="${tkView === 'team'}">Equipa <span class="n">${open.length}</span></button></div><a class="more" href="#/s11-tarefas-lista" aria-label="Ver tudo: tarefas">Ver tudo →</a></div>
       ${tkList('mine', mine)}${tkList('team', open)}</section>`;
 
     const quickA = atalhosPermitidos();
@@ -955,8 +1042,9 @@
       const k = c.due.getDate() + oid + mm; const e = agMap.get(k) || { d: c.due, oid, yy, mm, n: 0 }; e.n++; agMap.set(k, e);
     }); }));
     const upcoming = [...agMap.values()].sort((x, y) => x.d - y.d);
+    const AG_MAX = 5;
     const agenda = `<section class="card" aria-labelledby="h-ag"><div class="card-head"><span class="ico">${ic('i-cal')}</span><div><h2 id="h-ag">Agenda fiscal</h2></div><a class="more" href="#/s10-calendario-fiscal" aria-label="Ver tudo: agenda fiscal">Ver tudo →</a></div>
-      ${upcoming.length ? `<ol class="od-lista od-prazos rola corta">${upcoming.map((e) => `<li><span class="when">${dataCurta(e.d)}</span><a class="od-t" href="${esc(url('s08-mapa-mensal', { y: e.yy, m: e.mm, obligation: e.oid, due: diaIso(e.d) }))}" title="${esc(OB(e.oid).name)}, período de ${MONTHS[e.mm].toLowerCase()}">${esc(OB(e.oid).short)}<small>${e.n} ${e.n === 1 ? 'cliente' : 'clientes'}</small></a></li>`).join('')}</ol>` : vazio('i-cal', 'Sem prazos por cumprir', `Nenhum prazo até ao fim de ${MONTHS[R.TODAY.getMonth()].toLowerCase()}.`)}</section>`;
+      ${upcoming.length ? `<ol class="od-lista od-prazos rd-lista-curta">${upcoming.slice(0, AG_MAX).map((e) => `<li><span class="when">${dataCurta(e.d)}</span><a class="od-t" href="${esc(url('s08-mapa-mensal', { y: e.yy, m: e.mm, obligation: e.oid, due: diaIso(e.d) }))}" title="${esc(OB(e.oid).name)}, período de ${MONTHS[e.mm].toLowerCase()}">${esc(OB(e.oid).short)}<small>${e.n} ${e.n === 1 ? 'cliente' : 'clientes'}</small></a></li>`).join('')}${upcoming.length > AG_MAX ? `<li class="rd-mais"><a href="#/s10-calendario-fiscal" data-restantes="${upcoming.length - AG_MAX}">Mais ${upcoming.length - AG_MAX} na agenda →</a></li>` : ''}</ol>` : vazio('i-cal', 'Sem prazos por cumprir', `Nenhum prazo até ao fim de ${MONTHS[R.TODAY.getMonth()].toLowerCase()}.`)}</section>`;
 
     // Série: novembro vem dos honorários; Jun a Out são ilustrativos (identificados no gráfico)
     const months = ['Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov']; const f = [0.78, 0.86, 0.82, 0.93, 0.97, 1]; const r = [0.7, 0.8, 0.78, 0.9, 0.94, totalFees ? received / totalFees : 0];
@@ -974,18 +1062,22 @@
     // Responsáveis com obrigações em risco no período: onde o Administrador precisa de intervir.
     const porResp = new Map();
     rows.forEach((r) => Object.values(r.cells).forEach((c) => {
-      if (!['at', 'ad', 'rv', 'ps'].includes(c.shown)) return;
-      const k = c.owner || ''; const e = porResp.get(k) || { at: 0, ad: 0, rv: 0, ps: 0 }; e[c.shown]++; porResp.set(k, e);
+      const imp = c.st !== 'na' && (c.trava || (c.imp || []).length > 0 || ['ad', 'bl'].includes(c.shown));
+      const outro = ['at', 'rv', 'ps'].includes(c.shown);
+      if (!imp && !outro) return;
+      const k = c.owner || ''; const e = porResp.get(k) || { at: 0, ad: 0, bl: 0, rv: 0, ps: 0 }; if (outro) e[c.shown]++; if (imp) e.bl++; porResp.set(k, e);
     }));
     const numResp = (u, st, v) => v ? `<a href="${esc(url('s08-mapa-mensal', { st, owner: u, cols: '' }))}">${v}</a>` : '<span class="muted">0</span>';
+    const RESP_MAX = 5;
     const respCard = `<section class="card" aria-labelledby="h-resp"><div class="card-head"><span class="ico">${ic('i-users')}</span><div><h2 id="h-resp">Por responsável</h2></div></div>
-      ${porResp.size ? `<div class="table-scroll rola"><table class="mini-table"><thead><tr><th scope="col">Responsável</th><th scope="col" class="num">Em atraso</th><th scope="col" class="num">Com impedimento</th><th scope="col" class="num">Em revisão</th><th scope="col" class="num">Prontas</th></tr></thead><tbody>${[...porResp].sort((a, b) => (b[1].at + b[1].ad) - (a[1].at + a[1].ad) || b[1].rv - a[1].rv).map(([u, e]) => `<tr><td>${u ? avatar(u, true) : '<span class="muted">Sem responsável</span>'}</td><td class="num">${numResp(u, 'at', e.at)}</td><td class="num">${numResp(u, 'bl', e.bl)}</td><td class="num">${numResp(u, 'rv', e.rv)}</td><td class="num">${numResp(u, 'ps', e.ps)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sem atrasos, bloqueios nem revisões neste período.</p>'}</section>`;
+      ${porResp.size ? `<div class="rd-resp-wrap"><table class="mini-table"><thead><tr><th scope="col">Responsável</th><th scope="col" class="num">Em atraso</th><th scope="col" class="num">Com impedimento</th><th scope="col" class="num">Em revisão</th><th scope="col" class="num">Prontas</th></tr></thead><tbody>${[...porResp].sort((a, b) => (b[1].at + b[1].bl) - (a[1].at + a[1].bl) || b[1].rv - a[1].rv).slice(0, RESP_MAX).map(([u, e]) => `<tr><td>${u ? avatar(u, true) : '<span class="muted">Sem responsável</span>'}</td><td class="num">${numResp(u, 'at', e.at)}</td><td class="num">${numResp(u, 'bl', e.bl)}</td><td class="num">${numResp(u, 'rv', e.rv)}</td><td class="num">${numResp(u, 'ps', e.ps)}</td></tr>`).join('')}</tbody></table>${porResp.size > RESP_MAX ? `<p class="rd-mais"><a href="${esc(url('s08-mapa-mensal', { cols: '' }))}">Ver os ${porResp.size} responsáveis no mapa mensal →</a></p>` : ''}</div>` : '<p class="muted">Sem atrasos, bloqueios nem revisões neste período.</p>'}</section>`;
+    const audCard = audFeedCard();
     const quickBar = `<nav class="quick-bar" aria-label="Ações rápidas">${quickA.map((a) => `<a class="btn btn-sm" href="${a[0]}">${ic(a[1], 'i-sm')}${a[2]}</a>`).join('')}</nav>`;
     return `<div class="dash">
       <div class="dash-head"><div class="dh-left"><div><h1 tabindex="-1" id="ptitle">${hello}, <strong>${esc(me.name.split(' ')[0])}</strong> <span aria-hidden="true">👋</span></h1><p class="sub">${MONTHS[referencia.m]} de ${referencia.y}</p></div>${link('#/meu-trabalho', 'O meu trabalho', 'btn-sm', 'i-tasks')}</div>
         ${quickBar}</div>
       ${estadoDados() !== 'ok' ? `<div class="panel">${caixaEstado(estadoDados())}</div></div>` : `${avisoGeracao()}${kpis}
-      <div class="painel-grelha tres dash-colunas"><div class="dash-col dc-1">${mapa}${app.real ? aExpirarCard() : acessosCard}${verHonorarios ? fin : ''}</div><div class="dash-col dc-2">${agenda}${tasks}${app.real ? respCard : ''}</div></div></div>`}`;
+      <div class="painel-grelha tres dash-colunas"><div class="dash-col dc-1">${mapa}${app.real ? aExpirarCard() : acessosCard}${verHonorarios ? fin : ''}</div><div class="dash-col dc-2">${agenda}${tasks}${app.real ? respCard : ''}${audCard}</div></div></div>`}`;
   };
   function loadData() { return R.users.filter((u) => ['TC', 'CC'].includes(u.role)).map((u, i) => ({ id: u.id, h: [41, 29, 36, 44, 31][i], cap: u.cap })); }
   function hbar(label, v, cap) {
@@ -1009,7 +1101,10 @@
   // Responsável com a conta desativada: continua escolhido e identificado, para não travar a edição de outros campos.
   const comAtual = (lista, id) => !app.real || !id || lista.some(([x]) => x === id) ? lista : [[id, R.users.some((u) => u.id === id) ? U(id).name + ' (cargo atual não permite)' : 'Conta desativada, escolha quem a substitui'], ...lista];
   const podeEditarCliente = c => fluxo.pronto && ALL.includes(app.role) && (!c || podeVer(c)) && (!app.real || podeP(c ? 'clientes.editar' : 'clientes.criar'));
-  const filtrosClientes = ['q', 'status', 'owner', 'tc', 'regime', 'type', 'servico'];
+  const filtrosClientes = ['q', 'status', 'owner', 'tc', 'regime', 'type', 'servico', 'vista'];
+  // «Inativo» é o estado interno «Suspenso»: o cliente nunca é eliminado, fica arquivado para consulta.
+  const rotuloEstado = (s) => s === 'Suspenso' ? 'Inativo' : s;
+  const estaInativo = (c) => c.status === 'Suspenso';
   const destinoCarteira = () => url('s04-clientes', Object.fromEntries(filtrosClientes.map(k => [k, app.clients[k] || ''])));
   const carteiraVisivel = () => fluxo.clientes || R.clients.filter(podeVer);
 
@@ -1018,7 +1113,7 @@
     const c = q.id ? carteiraVisivel().find(cliente => cliente.id === q.id) : null;
     const x = c?.extra || {};
     // Conversão de lead: mesmo formulário, valores iniciais vindos do lead.
-    const lead = !c && q.lead ? R.leads.find(l => l.id === q.lead && !l.cliente) : null;
+    const lead = !c && q.lead ? R.leads.find(l => l.id === q.lead && !l.cliente && podeLeads(l)) : null;
     if (q.lead && !lead) return page('Lead indisponível', 'O lead não existe ou já foi convertido.', link('#/s21-leads', 'Voltar aos leads', '', 'i-left'), '');
     const v = c || (lead ? { name: lead.empresa || nomeLead(lead), email: lead.email, phone: lead.telefone ? lead.ddi + ' ' + lead.telefone : '', tags: lead.servico ? [lead.servico] : [] } : null);
     if (q.id && !c) return page('Registo indisponível', 'O cliente não existe ou não está na sua carteira.', link(destinoCarteira(), 'Voltar à carteira'), '');
@@ -1029,50 +1124,53 @@
     const select = (key, label, values, value) =>
       '<label class="field">' + label + ' <select class="select" name="' + key + '" required><option value="">Selecione</option>' +
       opcoes(values, value) + '</select></label>';
+    const maisPreenchidos = c ? ['cae', 'irc', 'since'].filter((k) => c[k] && !(k === 'since' && String(c[k]) === String(new Date().getFullYear()))).length + ['morada', 'site', 'rep_nome', 'rep_nif', 'rep_funcao', 'rep_contacto', 'capital', 'forma', 'conservatoria', 'registo', 'constituicao'].filter((k) => x[k]).length + (c.tags?.length ? 1 : 0) + (c.workers ? 1 : 0) + (c.fee ? 1 : 0) : 0;
     return page(c ? 'Editar cliente' : lead ? 'Converter lead em cliente' : 'Novo cliente', lead ? 'Dados do lead já preenchidos. Complete o NIF, o enquadramento e os responsáveis.' : (app.real ? 'Preencha os campos obrigatórios.' : 'Preencha os campos obrigatórios com dados fictícios.'),
       lead ? link(url('s21-leads', { id: lead.id }), 'Voltar ao lead', '', 'i-left') : link(destinoCarteira(), 'Voltar à carteira', '', 'i-left'),
       '<form data-carteira-form data-id="' + (c?.id || '') + '" data-ver="' + (c?.ver || 0) + '"' + (lead ? ' data-lead="' + esc(lead.id) + '" data-lead-ver="' + lead.versao + '"' : '') + '>' +
-      // Três grupos (colunas no computador): identificação e morada; enquadramento; representante e empresa.
-      '<div class="cf-colunas"><div class="cf-grupo cf-g1">' + panel('Identificação e contactos', '<div class="grid g-2">' +
+      // UX-002 (v11): o essencial (campos obrigatórios) fica à vista e Guardar cabe no ecrã de 1280×720; o resto está em «Mais dados».
+      '<div class="cf-essencial"><div class="cf-grupo cf-g1">' + panel('Identificação e contactos', '<div class="grid g-2">' +
         input('name', 'Nome do cliente (obrigatório)', 130, v?.name, 'required') +
         input('nif', (app.real ? 'NIF (obrigatório)' : 'NIF fictício (obrigatório)'), 20, c?.nif, 'required inputmode="numeric"') +
         select('type', 'Tipo de pessoa (obrigatório)', tiposCliente, c?.type) +
-        select('status', 'Estado (obrigatório)', estadosCliente, c?.status || 'Em onboarding') +
+        select('status', 'Estado (obrigatório)', estadosCliente.map((e) => [e, rotuloEstado(e)]), c?.status || 'Em onboarding') +
         input('email', (app.real ? 'Emails (separe vários com ;)' : 'Email fictício'), 400, v?.email, 'type="text" inputmode="email" autocomplete="off"') +
-        input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, v?.phone, 'type="tel"') + '</div>') +
-      '<div class="mt-4">' + panel('Morada e sítio web', '<div class="grid g-2">' +
-        input('morada', 'Morada', 300, x.morada) + input('site', 'Sítio web', 200, x.site, 'type="text" inputmode="url" placeholder="www.exemplo.pt"') + '</div>') + '</div></div>' +
-      '<div class="mt-4 cf-grupo cf-g2">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
+        input('phone', (app.real ? 'Telefone' : 'Telefone fictício'), 40, v?.phone, 'type="tel"') + '</div>') + '</div>' +
+      '<div class="cf-grupo cf-g2">' + panel('Enquadramento e responsáveis', '<div class="grid g-2">' +
         select('regime', 'Regime de IVA (obrigatório)', opcoesIva, c?.regime) +
-        input('cae', 'CAE', 5, c?.cae, 'inputmode="numeric"') +
         select('cc', 'Contabilista responsável (obrigatório)', comAtual(opcoesEquipa('CC'), c?.cc), c?.cc || '') +
         select('tc', 'Técnico responsável (obrigatório)', comAtual(opcoesEquipa('TC'), c?.tc), c?.tc) +
-        input('tags', 'Serviços ou etiquetas (separe com |)', 200, v?.tags.join(' | ')) +
         select('contab', 'Contabilidade (obrigatório)', ['Organizada', 'Simplificado'], c?.contab === 'Simplificado' ? 'Simplificado' : (c ? (c.contab === 'Organizada' ? 'Organizada' : '') : 'Organizada')) +
+        // Sem valor sugerido: a escolha decide que prazos o gabinete controla.
+        '<div class="cf-mes">' + (app.real ? '<label class="field">Primeiro mês a tratar (obrigatório)<input class="input" name="firstMonth" type="month" min="2000-01" max="' + (new Date().getFullYear() + 1) + '-12" value="' + esc(c?.firstMonth || '') + '" required aria-describedby="fm-ajuda" placeholder="AAAA-MM"><span class="sub" id="fm-ajuda">' + (c ? 'Antecipar cria as obrigações em falta. Adiar não apaga as que já existem.' : 'Mês de referência. Não são criadas obrigações anteriores: se começar em novembro, o IVA de outubro fica de fora.') + '</span></label>' : '') + '</div></div>') + '</div></div>' +
+      '<details class="cf-mais"><summary><span class="cf-mais-t">Mais dados <span class="muted">(opcionais)</span></span><span class="muted cf-mais-d">CAE, serviços, trabalhadores, IRC, obrigações adicionais, morada, representante e empresa' + (maisPreenchidos ? ' · ' + maisPreenchidos + ' preenchidos' : '') + '</span></summary>' +
+      '<div class="cf-colunas cf-mais-grelha"><div class="cf-grupo">' + panel('Enquadramento adicional', '<div class="grid g-2">' +
+        input('cae', 'CAE', 5, c?.cae, 'inputmode="numeric"') +
+        input('tags', 'Serviços ou etiquetas (separe com |)', 200, v?.tags.join(' | ')) +
         input('workers', 'Número de trabalhadores', 4, c?.workers ?? 0, 'type="number" min="0" max="9999" inputmode="numeric"') +
         (app.real && podeP('clientes.avenca') ? input('fee', 'Avença mensal (€)', 8, c?.fee ?? 0, 'type="number" min="0" max="100000" step="0.01" inputmode="decimal"') : '') +
         input('irc', 'Regime de IRC', 60, x.irc) +
         input('since', 'Cliente desde (ano)', 4, c?.since ?? new Date().getFullYear(), 'type="number" min="1900" max="' + new Date().getFullYear() + '" inputmode="numeric"') +
-        // Sem valor sugerido: a escolha decide que prazos o gabinete controla.
-        (app.real ? '<label class="field">Primeiro mês a tratar (obrigatório)<input class="input" name="firstMonth" type="month" min="2000-01" max="' + (new Date().getFullYear() + 1) + '-12" value="' + esc(c?.firstMonth || '') + '" required aria-describedby="fm-ajuda" placeholder="AAAA-MM"><span class="sub" id="fm-ajuda">' + (c ? 'Antecipar cria as obrigações em falta. Adiar não apaga as que já existem.' : 'Mês de referência. Não são criadas obrigações anteriores: se começar em novembro, o IVA de outubro fica de fora.') + '</span></label>' : '') +
-        '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Obrigações adicionais</legend>' +
+        '<fieldset class="field cf-adic" style="border:0;padding:0;margin:0"><legend class="label">Obrigações adicionais</legend>' +
         [['intracom', 'Operações intracomunitárias'], ['selo', 'Imposto do selo'], ['naoRes', 'Pagamentos a não residentes']].map(([k, t]) =>
           '<label class="check"><input type="checkbox" name="' + k + '"' + (c?.[k] ? ' checked' : '') + '> ' + t + '</label>').join('') + '</fieldset></div>') + '</div>' +
-      '<div class="cf-grupo cf-g3"><div class="mt-4">' + panel('Representante legal', '<div class="grid g-2">' +
+      '<div class="cf-grupo">' + panel('Morada e sítio web', '<div class="grid g-2">' +
+        input('morada', 'Morada', 300, x.morada) + input('site', 'Sítio web', 200, x.site, 'type="text" inputmode="url" placeholder="www.exemplo.pt"') + '</div>') + '</div>' +
+      '<div class="cf-grupo">' + panel('Representante legal', '<div class="grid g-2">' +
         input('rep_nome', 'Nome', 130, x.rep_nome) + input('rep_nif', 'NIF', 20, x.rep_nif, 'inputmode="numeric"') +
         input('rep_funcao', 'Função', 60, x.rep_funcao, 'placeholder="Gerente"') + input('rep_contacto', 'Contacto', 160, x.rep_contacto) + '</div>') + '</div>' +
-      '<div class="mt-4">' + panel('Detalhes da empresa', '<div class="grid g-2">' +
+      '<div class="cf-grupo">' + panel('Detalhes da empresa', '<div class="grid g-2">' +
         input('capital', 'Capital social', 30, x.capital, 'placeholder="5 000 €"') + input('forma', 'Forma jurídica', 60, x.forma, 'placeholder="Sociedade por quotas"') +
         input('conservatoria', 'Conservatória', 120, x.conservatoria) + input('registo', 'N.º de registo', 40, x.registo) +
-        input('constituicao', 'Data de constituição', 10, x.constituicao, 'type="date"') + '</div>') + '</div></div></div>' +
+        input('constituicao', 'Data de constituição', 10, x.constituicao, 'type="date"') + '</div>') + '</div></div></details>' +
       '<p class="mt-2" role="alert" data-carteira-feedback></p><div class="form-pe"><button class="btn btn-primary" type="submit">Guardar cliente</button></div></form>');
   }
   function previaCarteira() {
     if (!podeEditarCliente()) return;
     const cab = 'nome;nif;tipo;estado;regime;cc;tecnico;cae;email;telefone;servicos' + (app.real ? ';primeiro_mes' : '');
-    const ccEx = app.real ? (R.users.find((u) => podeSer(u, 'CC'))?.email || 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => podeSer(u, 'TC'))?.email || 'tc@gabinete.pt') : 'u4';
+    const ccEx = app.real ? (R.users.find((u) => podeSer(u, 'CC')) ? (R.users.find((u) => podeSer(u, 'CC')).email || R.users.find((u) => podeSer(u, 'CC')).name) : 'cc@gabinete.pt') : 'u2', tcEx = app.real ? (R.users.find((u) => podeSer(u, 'TC')) ? (R.users.find((u) => podeSer(u, 'TC')).email || R.users.find((u) => podeSer(u, 'TC')).name) : 'tc@gabinete.pt') : 'u4';
     const amostra = cab + '\r\n' + (app.real ? 'Exemplo Alfa, Lda;501442600' : 'Cliente fictício Alfa;999900101') + ';Coletiva;Ativo;mensal;' + ccEx + ';' + tcEx + ';74100;;;Contabilidade' + (app.real ? ';' + diaIso(R.TODAY).slice(0, 7) : '');
-    openLayer('drawer', 'Prévia da importação', '<p>Exporte a folha no Excel como CSV UTF-8. Use o modelo' + (app.real ? '. Contabilista e técnico indicam-se pelo email; o primeiro mês a tratar, como 2026-11 ou 11/2026.' : ' e apenas dados fictícios.') + ' A prévia valida os registos sem os gravar.</p>' +
+    openLayer('drawer', 'Prévia da importação', '<p>Exporte a folha no Excel como CSV UTF-8. Use o modelo' + (app.real ? '. Contabilista e técnico indicam-se pelo email (ou pelo nome, se for único); o primeiro mês a tratar, como 2026-11 ou 11/2026.' : ' e apenas dados fictícios.') + ' A prévia valida os registos sem os gravar.</p>' +
       '<p class="mt-2"><a download="modelo-clientes.csv" href="data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + amostra) + '">Descarregar modelo CSV</a></p>' +
       '<form data-carteira-preview><label class="field">Ficheiro CSV<input class="input" type="file" name="ficheiro" accept=".csv,text/csv" required></label>' +
       '<button class="btn btn-primary" type="submit">Validar ficheiro</button><div class="mt-4" aria-live="polite" data-previa-resultado></div></form>');
@@ -1088,14 +1186,16 @@
     const filtro = (k, label, all, items) => '<label class="field">' + label + '<select class="select" data-cl="' + k + '"><option value="">' +
       all + '</option>' + opcoes(items, f[k]) + '</select></label>';
     const servicos = [...new Set(carteiraVisivel().flatMap(c => c.tags))].sort((a,b) => a.localeCompare(b, 'pt-PT'));
-    const ativos = filtrosClientes.some(k => k !== 'q' && f[k]);
+    const ativos = filtrosClientes.some(k => !['q', 'vista'].includes(k) && f[k]);
+    const nIn = carteiraVisivel().filter(estaInativo).length, nAt = carteiraVisivel().length - nIn, vi = f.vista === 'inativos';
     return `<div class="cl-page">
       <div class="cl-head"><div><h1 tabindex="-1" id="ptitle">Carteira de clientes</h1><p class="sub" ${app.real ? '' : 'title="Dados fictícios"'}>${plural(carteiraVisivel().length, 'cliente registado', 'clientes registados')}</p></div>${podeEditarCliente() ? `<div class="cl-head-act">${link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus')}</div>` : ''}</div>
       <section class="sup"><div class="cl-toolbar"><label class="cl-search">${ic('i-search')}<span class="sr-only">Pesquisar clientes</span><input class="input" type="search" data-cl="q" placeholder="Pesquisar nome ou NIF..." value="${esc(f.q)}" autocomplete="off"></label>
+        <div class="seg" role="group" aria-label="Clientes ativos ou inativos"><button type="button" class="seg-b" data-action="cl-vista" data-v="" aria-pressed="${!vi}">Ativos <span class="seg-n">${nAt}</span></button><button type="button" class="seg-b" data-action="cl-vista" data-v="inativos" aria-pressed="${vi}">Inativos <span class="seg-n">${nIn}</span></button></div>
         <button type="button" class="btn cl-btn" data-action="cl-filtros" aria-expanded="${ativos}" aria-controls="cl-filtros">${ic('i-funnel')}Filtros</button>
         <button type="button" class="btn cl-btn cl-export" data-b="cl-exportar" title="Descarrega um CSV com os clientes da lista e os filtros atuais">${ic('i-download')}Exportar</button></div>
       <div class="cl-filtros" id="cl-filtros" aria-label="Filtros da carteira" ${ativos ? '' : 'hidden'}>
-        <div class="cl-filtros-grid">${filtro('status', 'Estado do cliente', 'Todos os estados', estadosCliente) +
+        <div class="cl-filtros-grid">${filtro('status', 'Estado do cliente', 'Todos os estados', estadosCliente.filter((e) => e !== 'Suspenso')) +
           filtro('owner', 'Contabilista responsável', 'Todos os contabilistas', opcoesEquipa('CC')) +
           filtro('tc', 'Técnico responsável', 'Todos os técnicos', opcoesEquipa('TC')) +
           filtro('regime', 'Regime de IVA', 'Todos os regimes', opcoesIva) +
@@ -1109,7 +1209,7 @@
     const f = app.clients; const q = busca(f.q).replace(/\s/g, '');
     const key = f.sort || 'name'; const dir = f.dir || 1;
     const val = { name: (c) => c.name, regime: (c) => regimeCurto[c.regime] || '', owner: (c) => U(c.cc).name, status: (c) => c.status };
-    return carteiraVisivel().filter(c => (!q || busca(c.name).replace(/\s/g, '').includes(q) || soDigitos(c.nif).includes(q)) && (!f.status || c.status === f.status) && (!f.owner || c.cc === f.owner) && (!f.tc || c.tc === f.tc) && (!f.regime || c.regime === f.regime) && (!f.type || c.type === f.type) && (!f.servico || c.tags.includes(f.servico)))
+    return carteiraVisivel().filter(c => (!q || busca(c.name).replace(/\s/g, '').includes(q) || soDigitos(c.nif).includes(q)) && (f.vista === 'inativos' ? estaInativo(c) : !estaInativo(c)) && (!f.status || c.status === f.status) && (!f.owner || c.cc === f.owner) && (!f.tc || c.tc === f.tc) && (!f.regime || c.regime === f.regime) && (!f.type || c.type === f.type) && (!f.servico || c.tags.includes(f.servico)))
       .sort((a, b) => dir * String(val[key](a)).localeCompare(String(val[key](b)), 'pt-PT') || a.name.localeCompare(b.name, 'pt-PT'));
   }
   function clientsTable() {
@@ -1122,20 +1222,20 @@
     const rows = list.slice((p - 1) * per, p * per);
     $('#cl-count').textContent = plural(list.length, 'resultado', 'resultados');
     const th = (k, label) => `<th scope="col" aria-sort="${key === k ? (dir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="cl-sort" data-action="cl-sort" data-k="${k}">${label}${ic('i-sort')}</button></th>`;
-    const pill = (c) => `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(c.status)}</span>`;
+    const pill = (c) => `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(rotuloEstado(c.status))}</span>`;
     // Situação do mês de referência: atrasos primeiro, depois impedimentos (como nos mockups do RD-UX-10).
     const mesRef = new Map(periodo(referencia.y, referencia.m).map((r) => [r.client.id, Object.values(r.cells)]));
     const situacao = (c) => { const cs = mesRef.get(c.id) || []; const at = cs.filter((x) => x.shown === 'at').length, ad = cs.filter((x) => x.shown === 'ad').length;
-      return !cs.some((x) => x.st !== 'na') ? '<span class="muted">Sem obrigações</span>' : at ? `<span class="badge st-at">${ic(ST('at').icon)}${at} em atraso</span>` : ad ? `<span class="badge st-ad">${ic(ST('ad').icon)}${ad} com impedimento</span>` : tone('Em dia', 'success', 'i-check'); };
+      return !cs.some((x) => x.st !== 'na') ? '<span class="muted">Sem obrigações</span>' : at ? `<span class="badge st-at">${ic(ST('at').icon)}${at} em atraso</span>` : ad ? `<span class="badge st-ad">${ic(ST('ad').icon)}${ad} com impedimento</span>` : cs.some((x) => !['na', 'ok', 'su'].includes(x.st)) ? tone(cs.filter((x) => !['na', 'ok', 'su'].includes(x.st)).length + ' por concluir', 'info', 'i-clock') : tone('Em dia', 'success', 'i-check'); }; // F-G: «Em dia» só quando tudo está concluído
     const menu = (c) => `<details class="cl-menu"><summary aria-label="Ações para ${esc(c.name)}">${ic('i-dots')}</summary><ul>
       <li><a href="#/s06-ficha-cliente?id=${c.id}">Abrir ficha</a></li>
       ${podeEditarCliente(c) ? `<li><a href="${esc(url('s05-novo-cliente', { id: c.id }))}">Editar cliente</a></li>` : ''}
-      </ul></details>`;
+      ${podeNovaTarefa() ? `<li><button type="button" data-action="new-task" data-id="${c.id}">Nova tarefa</button></li>` : ''}${podeOrganizar() && (!app.real || podeP('pedidos.criar')) ? `<li><a href="#/s18-pedidos-documentos?new=${c.id}">Pedir documentos</a></li>` : ''}</ul></details>`;
     const body = rows.length ? rows.map((c) => `<tr>
       <td class="cl-nome"><a class="cl-av" href="#/s06-ficha-cliente?id=${c.id}" tabindex="-1" aria-hidden="true">${esc(iniciais(c.name))}</a><span><a class="cl-n" href="#/s06-ficha-cliente?id=${c.id}">${esc(c.name)}</a><span class="cl-nif">${esc(c.nif)}</span></span></td>
-      <td>${regimeCurto[c.regime] ? esc(regimeCurto[c.regime]) : '<span class="muted">Por indicar</span>'}</td><td title="Técnico: ${esc(U(c.tc).name)}">${esc(U(c.cc).name)}</td><td>${pill(c)}</td><td class="cl-act">${menu(c)}</td></tr>`).join('')
+      <td>${regimeCurto[c.regime] ? esc(regimeCurto[c.regime]) : '<span class="muted">Por indicar</span>'}</td><td title="Técnico: ${esc(U(c.tc).name)}">${esc(U(c.cc).name)}</td><td>${situacao(c)}</td><td>${pill(c)}</td><td class="cl-act">${menu(c)}</td></tr>`).join('')
       : `<tr class="linha-vazia"><td colspan="6">${carteiraVisivel().length ? stateBox('empty', { compact: true, actions: btn('Limpar filtros', { action: 'limpar-carteira' }) }) : vazio('i-building', 'Ainda não há clientes', podeEditarCliente() ? 'Registe o primeiro cliente para criar obrigações, tarefas e pedidos.' : semClientesTexto(), podeEditarCliente() ? link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus') : '')}</td></tr>`;
-    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${ECRA_FIXO.matches ? '' : pager(list.length, p, per)}</div>`;
+    $('#cl-table').innerHTML = `<div class="cl-card" role="region" aria-label="Lista de clientes" tabindex="0"><table class="cl-table"><thead><tr>${th('name', 'Cliente')}${th('regime', 'Regime IVA')}${th('owner', 'Responsável')}<th scope="col">Situação do mês</th>${th('status', 'Estado')}<th scope="col"><span class="sr-only">Ações</span></th></tr></thead><tbody>${body}</tbody></table>${ECRA_FIXO.matches ? '' : pager(list.length, p, per)}</div>`;
   }
 
   /* ---------- Novo cliente / onboarding (S06) ---------- */
@@ -1183,6 +1283,7 @@
   S['s06-ficha-cliente'] = (q) => {
     const c = carteiraVisivel().find(cliente => cliente.id === (q.id || 'C002'));
     if (!c || !podeVer(c)) return page('Ficha indisponível', '', link(linkMapa(), 'Voltar ao mapa'), '');
+    if (app.real && bDados.estado === 'pronto' && !app.fichaOk?.[c.id]) setTimeout(() => fichaCarregar(c.id), 0); // lista completa deste cliente
     if (q.y !== undefined) lerMapa(q);
     const fichaTabs = fichaTabsVisiveis();
     const tabId = (fichaTabs.find(t => t[0] === q.tab || t[3].includes(q.tab)) || fichaTabs[0])[0];
@@ -1202,14 +1303,14 @@
     const atividadeRecente = (n) => {
       const atividade = [...R.audit.filter((a) => a.client === c.id).map((a) => ({ t: a.action, d: a.at })),
         ...fluxo.eventos.filter((e) => e.c === c.id).map((e) => ({ t: OB(e.o).short + ': ' + entradaHistorico(e)[0], d: new Date(e.at) }))].sort((x, y) => y.d - x.d).slice(0, n);
-      return atividade.length ? `<ul class="fc-tl rola">${atividade.map((a) => `<li><span class="dot" aria-hidden="true"></span><span class="t">${esc(a.t)}</span><span class="w">${diasRel(a.d)}</span></li>`).join('')}</ul>` : vazio('i-history', 'Sem atividade registada', 'As alterações a este cliente aparecem aqui.');
+      return atividade.length ? `<ul class="fc-tl rola">${atividade.map((a) => `<li><span class="dot" aria-hidden="true"></span><span class="t" title="${esc(a.t)}">${esc(a.t)}</span><span class="w">${diasRel(a.d)}</span></li>`).join('')}</ul>` : vazio('i-history', 'Sem atividade registada', 'As alterações a este cliente aparecem aqui.');
     };
     // Só quem pode carregar documentos vê a ação; o envio faz-se na Gestão documental, já com o cliente escolhido.
     const enviarDocsLink = podeOrganizar() && (!app.real || podeP('documentos.criar')) ? btn('Enviar documentos', { cls: 'btn-sm', icon: 'i-upload', action: 'docs-enviar', attrs: 'data-id="' + esc(c.id) + '"' }) : '';
     const visaoGeral = () => {
-      const kpis = `<div class="fc-kpis">${allowed('s15-contratos') ? kpi('fee', 'i-euro', 'Avença mensal', app.real && !c.fee ? 'Por definir' : moeda(c.fee || 0)) : ''}${kpi('', 'i-users', 'Trabalhadores', esc(c.workers))}${kpi('', 'i-contract', 'Regime de IVA', esc(regimeLongo))}${kpi('team', 'i-users', 'Equipa responsável', c.cc && c.cc === c.tc ? `<span class="nowrap" title="Contabilista e técnico">${esc(U(c.cc).name)}</span>` : `<span class="nowrap">${esc(U(c.cc).name)}<i class="sep-eq"> ·</i></span> <span class="nowrap">${esc(U(c.tc).name)}</span>`)}</div>`;
+      const kpis = `<div class="fc-kpis">${allowed('s15-contratos') ? kpi('fee', 'i-euro', 'Avença mensal', app.real && !c.fee ? 'Por definir' : moeda(c.fee || 0)) : ''}${kpi('', 'i-users', 'Trabalhadores', esc(c.workers))}${kpi('', 'i-contract', 'Regime de IVA', esc(regimeLongo))}${kpi('team', 'i-users', 'Equipa responsável', (() => { const ps = [...new Set([c.cc, c.tc].filter(Boolean))]; const ini = (id) => `<span class="avatar sm" aria-hidden="true">${esc(U(id).initials)}</span>`; const nomes = c.cc && c.cc === c.tc ? 'Contabilista e técnico: ' + U(c.cc).name : ['Contabilista: ' + U(c.cc).name, 'Técnico: ' + U(c.tc).name].join(' · '); return `<span class="eq" title="${esc(nomes)}"><span class="eq-av" aria-hidden="true">${ps.map(ini).join('')}</span>${ps.length > 1 ? ps.length + ' pessoas' : esc(U(ps[0]).name)}<span class="sr-only">. ${esc(nomes)}</span></span>`; })())}</div>`;
       const obrig = card('', 'i-cal', 'Obrigações do mês', `${MONTHS[app.map.m]} ${app.map.y}`, verTudo(mapaCliente, 'obrigações do mês'),
-        `<ul class="fc-ob">${obsRows.length ? obsRows.map((o) => `<li><a href="${esc(linkObrigacao(c.id, o.id))}">${esc(o.short)}</a><span class="fc-st">${resumoBadge(rows.cells[o.id])}</span><span class="d">${fmtDs(rows.cells[o.id].due)}</span>${impNota(rows.cells[o.id])}</li>`).join('') : `<li class="li-vazia">${vazio('i-cal', 'Sem obrigações neste período', 'Nenhuma obrigação se aplica a este cliente no mês escolhido.')}</li>`}</ul>`);
+        `<ul class="fc-ob">${obsRows.length ? obsRows.map((o) => `<li><a href="${esc(linkObrigacao(c.id, o.id))}">${esc(o.short)}</a><span class="fc-st">${resumoPrincipal(rows.cells[o.id])}</span><span class="d">${fmtDs(rows.cells[o.id].due)}</span>${resumoSub(rows.cells[o.id])}</li>`).join('') : `<li class="li-vazia">${vazio('i-cal', 'Sem obrigações neste período', 'Nenhuma obrigação se aplica a este cliente no mês escolhido.')}</li>`}</ul>`);
       const chip = (k, label, n, on) => `<button type="button" class="fc-chip" data-action="fc-tk" data-k="${k}" aria-pressed="${on}">${label}${n === null ? '' : ` <span class="n">${n}</span>`}</button>`;
       const tks = card('', 'i-tasks', 'Tarefas do cliente', '', verTudo(esc(app.real ? url('s11-tarefas-lista', { c: c.id }) : '#/s11-tarefas-lista'), 'tarefas do cliente'),
         `<div class="fc-chips fc-chips-l" role="group" aria-label="Filtrar tarefas">${chip('all', 'Todas', null, false)}${chip('open', 'Em aberto', abertas.length, true)}${chip('done', 'Concluídas', null, false)}</div>
@@ -1225,7 +1326,7 @@
       const solicitacoes = app.real ? bContactosDe(c.id).filter((k) => k.tipo === 'solicitacao' && k.estado !== 'resolvido').length : 0;
       if (solicitacoes) alertas.push(['warn', 'i-msg', `${solicitacoes} solicitaç${solicitacoes > 1 ? 'ões' : 'ão'} do cliente por resolver`]);
       const alertCard = card('', 'i-inbox', app.real ? 'Pedidos e solicitações' : 'Alertas e pendências', '', pedidosAbertos.length || solicitacoes ? verTudo(tabUrl(pedidosAbertos.length ? 'documentacao' : 'comunicacao'), 'pendências') : '', alertas.length ? `<ul class="fc-al">${alertas.map(([k, i, t]) => `<li class="${k}">${ic(i)}<span title="${esc(t)}">${esc(t)}</span></li>`).join('')}</ul>` : vazio('i-inbox', 'Sem pedidos em aberto', 'Os pedidos e as solicitações por tratar aparecem aqui.'));
-      const ativ = card('fc-ativ', 'i-history', 'Atividade recente', '', verTudo(tabUrl('historico'), 'histórico'), atividadeRecente(12));
+      const ativ = card('fc-ativ', 'i-history', 'Atividade recente', '', verTudo(tabUrl('historico'), 'histórico'), atividadeRecente(5));
       const info = card('', 'i-info', 'Informações principais', '', '',
         `<dl class="fc-dl"><dt>CAE</dt><dd>${c.cae ? esc(c.cae + ' – ' + c.caeLabel) : 'Por indicar'}</dd><dt>Tipo</dt><dd>${esc(c.type)}</dd><dt>Cliente desde</dt><dd>${esc(c.since)}</dd><dt>Etiquetas</dt><dd>${c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas'}</dd></dl>`);
       const docs = R.docs.filter((d) => d.client === c.id).slice(0, 8);
@@ -1233,7 +1334,7 @@
         `<ul class="fc-docs rola">${docs.map((d) => `<li><span class="pdf" aria-hidden="true">PDF</span><a href="#/s17-documentos?c=${c.id}">${esc(d.kind)} – ${esc(d.period)}</a><span class="d">${esc(d.status)}</span></li>`).join('')}</ul>`);
       // Três colunas que empilham pela altura do conteúdo: sem cartões esticados nem buracos entre linhas.
       // A atividade recente fica por baixo das obrigações: a coluna esquerda era a mais curta e deixava um vazio.
-      return `${kpis}<div class="fc-grelha resumo fc-colunas">${obrig}${tks}${alertCard}${ativ}${info}${docCard}</div>`;
+      return `${kpis}<div class="fc-grelha resumo fc-colunas"><div class="fc-col">${obrig}</div><div class="fc-col">${tks}${info}</div><div class="fc-col">${alertCard}${docCard}${ativ}</div></div>`;
     };
 
     const dl = (pares) => `<dl class="dl">${pares.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -1251,7 +1352,7 @@
       const x = c.extra || {};
       const retem = R.OBLIGATIONS.some((o) => /reten/i.test(o.name) && o.applies(c, 2));
       const adicionais = [c.intracom && 'Operações intracomunitárias', c.selo && 'Imposto do selo', c.naoRes && 'Pagamentos a não residentes'].filter(Boolean);
-      const dados = card('', 'i-building', 'Dados gerais', '', editarDados('Editar dados', 'more'), kv([['Denominação', esc(c.name)], ['NIF', esc(c.nif)], ['Tipo de pessoa', esc(c.type)], ['Estado', esc(c.status)], ['Cliente desde', val(c.since)], ...(app.real ? [['Primeiro mês a tratar', c.firstMonth ? mesTxt(c.firstMonth) : 'Por definir'], ...(c.status === 'Suspenso' ? [['Último mês tratado', c.lastMonth ? mesTxt(c.lastMonth) : 'Por definir'], ['Motivo da suspensão', val(c.suspendedWhy)]] : [])] : []), ['Etiquetas', c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas']]));
+      const dados = card('', 'i-building', 'Dados gerais', '', editarDados('Editar dados', 'more'), kv([['Denominação', esc(c.name)], ['NIF', esc(c.nif)], ['Tipo de pessoa', esc(c.type)], ['Estado', esc(c.status)], ['Cliente desde', val(c.since)], ...(app.real ? [['Primeiro mês a tratar', c.firstMonth ? mesTxt(c.firstMonth) : 'Por definir'], ...(c.status === 'Suspenso' ? [['Último mês tratado', c.lastMonth ? mesTxt(c.lastMonth) : 'Por definir'], ['Motivo da inativação', val(c.suspendedWhy)]] : [])] : []), ['Etiquetas', c.tags.length ? c.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join(' ') : 'Sem etiquetas']]));
       const fiscal = card('', 'i-contract', 'Informação fiscal', '', '', kv([['CAE', c.cae ? esc(c.cae + (c.caeLabel ? ' – ' + c.caeLabel : '')) : pi], ['Regime de IVA', esc(regimeLongo)], ['Regime de IRC', val(x.irc)], ['Contabilidade', val(c.contab)], ['Retenções na fonte', retem ? 'Sim' : 'Não'], ['Trabalhadores', esc(c.workers || 0)], ['Obrigações adicionais', adicionais.length ? esc(adicionais.join(', ')) : 'Nenhuma']]));
       const linhaCt = (ico, v, rot) => `<li>${ic(ico)}<span>${v ? esc(v) : pi}</span>${v ? copiar(v, rot) : ''}</li>`;
       const temContactos = c.phone || x.site || listaEmails(c.email).length;
@@ -1277,7 +1378,7 @@
       const obrig = card('', 'i-cal', 'Obrigações fiscais', '', sel + registarManual, `<ul class="fc-ob fc-ob2">${n || manuais.length ? obsRows.map((o) => `<li><a href="${esc(linkObrigacao(c.id, o.id))}">${esc(o.short)}</a><span class="fc-st" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end">${cellBadge(rows.cells[o.id])}</span><span class="d">${fmtDs(rows.cells[o.id].due)}</span><a class="doc" href="${esc(linkObrigacao(c.id, o.id))}" aria-label="Abrir ${esc(o.short)}">${ic('i-file')}</a>${impNota(rows.cells[o.id])}</li>`).join('') + manuais.map(linhaManual).join('') : `<li class="li-vazia">${vazio('i-cal', 'Sem obrigações neste período', 'Escolha outro mês para ver as obrigações deste cliente.')}</li>`}</ul>`);
       const chip = (kk, label, nn, on) => `<button type="button" class="fc-chip" data-action="fc-tk" data-k="${kk}" aria-pressed="${on}">${label} <span class="n">${nn}</span></button>`;
       const feitas = tarefas.length - abertas.length;
-      const tks = card('', 'i-tasks', 'Tarefas do cliente', '', podeOrganizar() ? btn('Criar tarefa', { cls: 'btn-primary btn-sm', icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) : '',
+      const tks = card('', 'i-tasks', 'Tarefas do cliente', '', podeNovaTarefa() ? btn('Criar tarefa', { cls: 'btn-primary btn-sm', icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) : '',
         `<div class="fc-chips fc-chips-l" role="group" aria-label="Filtrar tarefas">${chip('all', 'Todas', tarefas.length, false)}${chip('open', 'Em aberto', abertas.length, true)}${chip('done', 'Concluídas', feitas, false)}</div>
         <ul class="fc-tk">${tarefas.map((t) => { const p = prio(t); const done = t.col === 'Concluída'; return `<li data-col="${done ? 'done' : 'open'}" ${done ? 'hidden' : ''}><span class="box ${done ? 'on' : ''}" aria-hidden="true"></span><a href="${esc(url('s13-detalhe-tarefa', { id: t.id }))}">${esc(t.title)}</a>${done || p[1] === 'Normal' ? '' : `<span class="prio ${p[0]}">${p[1]}</span>`}<span class="d">${fmtDs(t.due)}</span></li>`; }).join('')}<li class="li-vazia fc-empty" ${abertas.length ? 'hidden' : ''}>${vazio('i-tasks', 'Sem tarefas em aberto', 'Crie uma tarefa para acompanhar trabalho deste cliente.')}</li></ul>`,
         `<a href="${esc(app.real ? url('s11-tarefas-lista', { c: c.id }) : '#/s11-tarefas-lista')}">Ver todas as tarefas →</a>`);
@@ -1361,12 +1462,13 @@
       const ev = fluxo.eventos.filter((e) => e.c === c.id).map((e) => { const [texto, actor] = entradaHistorico(e); return { em: new Date(e.at), t: OB(e.o).short + ': ' + texto, a: actor }; });
       const outrosEv = app.real ? bHistorico(c.id) : [];
       const todos = [...ev, ...outrosEv].sort((a, b) => b.em - a.em);
-      return panel('Histórico do cliente', todos.length ? timeline(todos.map((x) => [x.t, x.a, dataEvento({ at: x.em })]), 'tl-larga') : vazio('i-history', 'Sem alterações registadas', 'Obrigações, pedidos, documentos e contactos deste cliente ficam aqui por ordem de data.'), todos.length ? `<span class="muted">${plural(todos.length, 'registo', 'registos')}</span>` : '');
+      const linkAud = app.real && podeP('auditoria.consultar') ? `<p class="sub">${link(url('s25-auditoria', { cliente: c.id }), 'Ver também o registo de auditoria deste cliente', '', 'i-audit')}</p>` : '';
+      return panel('Histórico do cliente', linkAud + (todos.length ? timeline(todos.map((x) => [x.t, x.a, dataEvento({ at: x.em })]), 'tl-larga') : vazio('i-history', 'Sem alterações registadas', 'Obrigações, pedidos, documentos e contactos deste cliente ficam aqui por ordem de data.')), todos.length ? `<span class="muted">${plural(todos.length, 'registo', 'registos')}</span>` : '');
     };
     const outros = { 'ficha-do-cliente': fichaTab, 'obrigacoes': () => operacaoTab('obrigacoes'), 'tarefas': () => operacaoTab('tarefas'), 'documentacao': documentacaoTab, 'financeiro': financeiroTab, 'acessos': acessosTab, 'comunicacao': () => bComunicacaoTab(c), 'historico': historicoTab };
-    const estado = `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(c.status)}</span>`;
+    const estado = `<span class="cl-estado ${c.status === 'Ativo' ? 'ok' : c.status === 'Suspenso' ? 'off' : 'info'}"><i aria-hidden="true"></i>${esc(rotuloEstado(c.status))}</span>`;
     const pedirDocs = app.real ? (bPode() ? btn('Pedir documentos', { icon: 'i-inbox', attrs: `data-b="pedido-novo" data-c="${esc(c.id)}"` }) : '') : link('#/s18-pedidos-documentos?new=' + c.id, 'Pedir documentos', '', 'i-inbox');
-    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', 'btn-primary', 'i-gear') : ''}`;
+    const acoes = `${link(destinoCarteira(), 'Voltar à carteira', '', 'i-left')}${podeNovaTarefa() ? btn('Nova tarefa', { icon: 'i-plus', action: 'new-task', attrs: 'data-id="' + c.id + '"' }) : ''}${podeOrganizar() ? pedirDocs : ''}${podeEditarCliente(c) ? link(url('s05-novo-cliente', { id: c.id }), 'Editar', '', 'i-gear') : ''}${link(mapaCliente, 'Ver no mapa', 'btn-primary', 'i-map')}`;
     return `<div class="fc">
       <nav class="fc-crumbs" aria-label="Localização"><a href="${esc(destinoCarteira())}">Clientes</a><span aria-hidden="true">${ic('i-right', 'i-sm')}</span><span aria-current="page">${esc(c.name)}</span></nav>
       <div class="fc-head"><div class="fc-tit"><h1 tabindex="-1" id="ptitle">${esc(c.name)}</h1><div class="fc-meta">${app.real ? '' : `<span>${esc(c.id)}</span>`}<span>NIF ${esc(c.nif)}</span><span>${esc(c.type)}</span>${estado}</div></div><div class="fc-actions">${acoes}</div></div>
@@ -1412,9 +1514,9 @@
   const diaIso = d => d ? [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') : '';
   function colunasMapa() {
     // As anuais só ocupam coluna no mês em que existem.
-    return R.OBLIGATIONS.filter(o => app.map.obligation ? o.id === app.map.obligation : !app.map.hidden.has(o.id) && (!o.meses || o.meses.includes(app.map.m)));
+    return R.OBLIGATIONS.filter(o => app.map.obligation ? o.id === app.map.obligation : !app.map.hidden.has(o.id) && (!VISTAS_MAPA[app.map.vista]?.[1] || VISTAS_MAPA[app.map.vista][1].includes(o.id)) && (!o.meses || o.meses.includes(app.map.m)));
   }
-  const celulaCorresponde = (cell) => { const f = app.map; return (!f.due || diaIso(cell.due) === f.due) && (!f.st || cell.shown === f.st) && (!f.soon || isDueSoon(cell)) && (!f.risk || ['at', 'ad'].includes(cell.shown)); };
+  const celulaCorresponde = (cell) => { const f = app.map; return (!f.due || diaIso(cell.due) === f.due) && (!f.st || cell.shown === f.st) && (!f.soon || isDueSoon(cell)) && (!f.risk || ['at', 'ad'].includes(cell.shown)) && (!f.pv || !!cell.passouPorValidar); };
   function mapRows() {
     const f = app.map; const q = f.q.toLowerCase().replace(/\s/g, '');
     return periodo(f.y, f.m).filter((r) => {
@@ -1426,6 +1528,7 @@
       if ((f.obligation || f.due) && !vis.some(cell => cell.due)) return false;
       if (f.risk && !vis.some(x => x.shown === 'at' || x.shown === 'ad')) return false;
       if (f.soon && !vis.some(isDueSoon)) return false;
+      if (f.pv && !vis.some((x) => x.passouPorValidar)) return false;
       if (f.st && !vis.some(x => x.shown === f.st)) return false;
       return true;
     });
@@ -1437,13 +1540,14 @@
     if (Object.keys(q).length) lerMapa(q);
     guardarMapaNaUrl();
     const f = app.map;
-    const owners = app.real ? R.users : R.users.filter((u) => ['CC', 'TC'].includes(u.role));
+    const owners = app.real ? R.users.filter((u) => u.resp) : R.users.filter((u) => ['CC', 'TC'].includes(u.role));
     return page('Mapa mensal de obrigações', '',
       `${btn('Colunas', { icon: 'i-cols', action: 'map-cols', attrs: 'aria-haspopup="dialog"' })}${btn(app.density === 'compact' ? 'Densidade normal' : 'Densidade compacta', { action: 'density' })}${app.real ? btn('Exportar CSV', { icon: 'i-download', attrs: 'data-b="mapa-exportar" title="Descarrega as linhas visíveis, com os filtros atuais. Abre no Excel."' }) : btn('Exportar Excel', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada."' })}`,
       `<div class="map-head">
         <div class="month-nav" role="group" aria-label="Mês de referência"><button type="button" data-action="month" data-d="-1" aria-label="Mês anterior">${ic('i-left')}</button><span class="m-label" aria-live="polite">${MONTHS[f.m]} ${f.y}</span><button type="button" data-action="month" data-d="1" aria-label="Mês seguinte">${ic('i-right')}</button></div>
         <button type="button" class="btn btn-sm" data-action="month-atual" ${f.y === referencia.y && f.m === referencia.m ? 'hidden' : ''}>Mês atual</button>
         <button type="button" class="btn btn-sm" data-ger="mes" hidden>Gerar este mês</button>
+        <div class="seg map-vistas" role="group" aria-label="Vista do mapa">${Object.entries(VISTAS_MAPA).map(([id, [nome]]) => `<button type="button" data-action="map-vista" data-v="${id}" aria-pressed="${(f.vista || 'todas') === id}">${nome}</button>`).join('')}</div>
         <div class="map-progress" id="map-progress"></div>
       </div>
       <div class="toolbar">
@@ -1458,17 +1562,19 @@
         ${f.obligation ? chipMapa('obligation', 'Obrigação', OB(f.obligation).name) : ''}
         ${f.due ? chipMapa('due', 'Prazo', f.due.split('-').reverse().join('/')) : ''}
       </div>` : ''}
+      ${f.pv ? '<p class="filter-chip">Prazos já passados mas ainda por validar pelo gabinete (não contam como atraso)</p>' : ''}
       ${f.soon ? `<p class="filter-chip">Prazos de ${fmtDs(R.TODAY)} a ${fmtDs(new Date(R.TODAY.getTime() + 7 * 86400000))}</p>` : ''}
       <p class="map-hint">Deslize a tabela para ver mais obrigações. Toque numa célula para abrir o detalhe.</p>
       <div class="legend" id="map-legend" role="group" aria-label="Filtrar por estado" aria-describedby="map-count-scope"></div>
       <ul class="map-marcas" aria-label="Cantos das células">${UI.MARCAS_CELULA.map((mk) => `<li><i class="mk mk-${mk.id}" aria-hidden="true"></i>${mk.label}<span class="sr-only">: ${mk.canto}</span></li>`).join('')}</ul>
-      <div id="map-table"></div><div id="bulk"></div>`);
+      <div id="map-table"></div><div id="map-faixa" class="map-faixa" aria-live="polite"></div><div id="bulk"></div>`);
   };
   // Texto do contexto do mapa (mês e filtros) para o botão «Voltar ao mapa»; o estado vive em app.map e não se perde ao navegar.
   function mapCtx() {
     const f = app.map; const parts = [MONTHS[f.m].toLowerCase() + ' ' + f.y];
     if (f.st) parts.push('estado ' + ST(f.st).label.toLowerCase());
     if (f.soon) parts.push('prazos próximos');
+    if (f.pv) parts.push('prazos por validar');
     if (f.risk) parts.push('só atrasos e impedimentos');
     if (f.owner) parts.push(U(f.owner).name);
     if (f.regime) parts.push('regime ' + f.regime);
@@ -1496,11 +1602,11 @@
     $('#map-count').textContent = `${rows.length} de ${all.length} clientes`;
     if (!rows.length) { $('#map-table').innerHTML = `<div class="table-wrap vazia">${all.length ? stateBox('empty') : vazio('i-map', 'Ainda não há clientes no mapa', 'As obrigações aparecem aqui depois de existirem clientes na carteira.', podeEditarCliente() ? link('#/s05-novo-cliente', 'Adicionar cliente', 'btn-primary', 'i-plus') : '')}</div>`; renderBulk(); return; }
     const allSel = rows.every((r) => f.sel.has(r.client.id));
-    const head = `<tr><th scope="col" class="sticky-col"><label class="check"><input type="checkbox" data-action="sel-all" ${allSel ? 'checked' : ''} aria-label="Selecionar todos os clientes visíveis"> Cliente</label></th>${cols.map((o) => `<th scope="col" title="${esc(o.name)}">${esc(o.short)}<span class="oc">${o.ref} | ${o.ent}</span></th>`).join('')}</tr>`;
+    const head = `<tr><th scope="col" class="sticky-col">${mapaEscreve() ? `<label class="check"><input type="checkbox" data-action="sel-all" ${allSel ? 'checked' : ''} aria-label="Selecionar todos os clientes visíveis"> Cliente</label>` : 'Cliente'}</th>${cols.map((o) => `<th scope="col" title="${esc(o.name)}">${esc(o.short)}<span class="oc">${o.ref} | ${o.ent}</span></th>`).join('')}</tr>`;
     const body = rows.map((r, ri) => {
       const c = r.client; const sel = f.sel.has(c.id);
       const ap = cols.filter((o) => r.cells[o.id].st !== 'na'); const done = ap.filter((o) => r.cells[o.id].st === 'ok').length;
-      return `<tr aria-selected="${sel}"><th scope="row" class="sticky-col" style="font-weight:400"><div class="cli"><input type="checkbox" data-action="sel-row" data-id="${c.id}" ${sel ? 'checked' : ''} aria-label="Selecionar ${esc(c.name)}"><span style="min-width:0"><a class="nm" href="${esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id }))}" title="${esc(c.name)}">${esc(c.name)}</a><span class="meta">${c.nif} | ${U(c.tc).initials}</span></span><span class="rowprog" title="${done} de ${ap.length} concluídas">${done}/${ap.length}</span></div></th>${cols.map((o, ci) => {
+      return `<tr aria-selected="${sel}"><th scope="row" class="sticky-col" style="font-weight:400"><div class="cli">${mapaEscreve() ? `<input type="checkbox" data-action="sel-row" data-id="${c.id}" ${sel ? 'checked' : ''} aria-label="Selecionar ${esc(c.name)}">` : ''}<span style="min-width:0"><a class="nm" href="${esc(url('s06-ficha-cliente', { ...mapParams(), id: c.id }))}" title="${esc(c.name)}">${esc(c.name)}</a><span class="meta">${c.nif} | ${U(c.tc).initials}</span></span><span class="rowprog" title="${done} de ${ap.length} concluídas">${done}/${ap.length}</span></div></th>${cols.map((o, ci) => {
         const cell = r.cells[o.id]; const s = ST(cell.shown);
         const match = celulaCorresponde(cell);
         // Cantos: sinais extra (atraso, impedimento, prazo por validar), ditos também no rótulo e na dica.
@@ -1513,13 +1619,20 @@
       }).join('')}</tr>`;
     }).join('');
     // Poucas obrigações (ex.: filtro por uma): a tabela ocupa a largura e cada célula diz o estado por extenso.
-    $('#map-table').innerHTML = `<div class="table-wrap map-wrap${cols.length <= 4 ? ' map-largo' : ''}" data-pos="${esc(chavePosicao())}" role="region" tabindex="0" aria-label="Mapa de ${MONTHS[f.m]} ${f.y}"><table class="dt map" role="grid" aria-rowcount="${rows.length + 1}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+    $('#map-table').innerHTML = `<div class="table-wrap map-wrap${cols.length <= 4 ? ' map-largo' : ''}${cols.length >= 9 ? ' map-denso' : ''}" data-pos="${esc(chavePosicao())}" role="region" tabindex="0" aria-label="Mapa de ${MONTHS[f.m]} ${f.y}"><table class="dt map" role="grid" aria-rowcount="${rows.length + 1}"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
     const tabela = $('.map-wrap');
     if (pos.key === tabela.dataset.pos) {
       tabela.scrollTop = pos.top;
       tabela.scrollLeft = pos.left;
     }
     renderBulk();
+  }
+  function faixaCelula(b) {
+    const alvo = $('#map-faixa'); if (!alvo) return;
+    const [cid, oid] = b.dataset.cell.split('|'); const row = periodo(app.map.y, app.map.m).find(r => r.client.id === cid); const o = OB(oid);
+    if (!row || !o) return; const cell = row.cells[oid]; const c = row.client; const s = ST(cell.shown);
+    const resp = [...new Set([c.tc, c.cc])].filter(Boolean).map(id => U(id)?.name).filter(Boolean).join(', ') || 'Sem responsável';
+    alvo.innerHTML = `<span class="badge st-${s.id}">${ic(s.icon)}${esc(s.label)}</span><strong>${esc(c.name)}</strong><span>${esc(o.name)}</span><span>Prazo: ${cell.due ? fmtD(cell.due) : 'sem prazo'}</span><span>Entidade: ${esc(o.ent || '')}</span><span>Responsável: ${esc(resp)}</span>${impTxt(cell) ? '<span>' + esc(impTxt(cell)) + '</span>' : ''}${link(linkObrigacao(cid, oid), 'Abrir obrigação', 'btn-sm')}`;
   }
   function chavePosicao() {
     return app.role + ':' + linkMapa();
@@ -1533,7 +1646,7 @@
   }
   function renderBulk() {
     const f = app.map; const el = $('#bulk'); if (!el) return;
-    if (!f.sel.size) { el.innerHTML = ''; return; }
+    if (!f.sel.size || !mapaEscreve()) { el.innerHTML = ''; return; }
     const cols = colunasMapa();
     el.innerHTML = `<div class="bulkbar" role="region" aria-label="Ação em lote"><strong>${f.sel.size} ${f.sel.size === 1 ? 'cliente selecionado' : 'clientes selecionados'}</strong>
       <label class="sr-only" for="b-ob">Obrigação</label><select class="select" id="b-ob">${cols.map((o) => `<option value="${o.id}">${esc(o.short)}</option>`).join('')}</select>
@@ -1551,7 +1664,7 @@
     const [cid, oid] = btnEl.dataset.cell.split('|');
     const row = periodo(app.map.y, app.map.m).find((r) => r.client.id === cid);
     const cell = row.cells[oid]; const ob = OB(oid); const c = row.client;
-    const next = fluxo.pronto ? destino(cell) : [];
+    const next = fluxo.pronto && mapaEscreve() ? destino(cell) : [];
     const eventos = eventosDaCelula(app.map.y, app.map.m, cid, oid);
     const pedidoDoc = (app.real ? bPode() : podeOrganizar()) && cell.trava
       ? btn('Pedir documentos', { cls: 'btn-sm', action: 'pedido-da-celula', attrs: 'data-id="' + cid + '" data-ob="' + oid + '"' }) : '';
@@ -1563,7 +1676,7 @@
         <dl class="dl mt-2" style="grid-template-columns:110px 1fr"><dt>Prazo legal</dt><dd>${fmtD(cell.due)}</dd><dt>Prazo interno</dt><dd>${fmtD(cell.internal)}</dd><dt>Responsável</dt><dd>${avatar(cell.owner, true)}</dd><dt>Evidência</dt><dd>${cell.evid ? `${ic('i-paperclip', 'i-sm')} ${esc(cell.evid)}` : '<span class="muted">Sem evidência</span>'}</dd>${cell.note ? `<dt>Nota</dt><dd>${esc(cell.note)}</dd>` : ''}</dl>
         ${(cell.imp || []).length || app.real && cell.decidir ? `<ul class="checklist">${(cell.imp || []).map((i) => `<li>${ic('i-lock', 'i-sm')}<span>${esc(impItem(i))}</span></li>`).join('')}${cell.decidir ? `<li>${ic('i-alert', 'i-sm')}<span>${esc(cell.decidir)}</span></li>` : ''}</ul>` : ''}
         <ul class="phase-list" aria-label="Fases">${cell.phases.map((p) => `<li class="${p.done ? 'on' : ''}"><strong>${p.label}</strong>${p.done ? 'Feita' : 'Por fazer'}</li>`).join('')}</ul>
-        ${next.length ? `<div class="field"><label for="pop-st">Mudar estado para</label><select class="select" id="pop-st">${next.map((s) => `<option value="${s}" ${roleBlocks(s) ? 'disabled' : ''}>${ST(s).label}${roleBlocks(s) ? ' (sem permissão)' : ''}</option>`).join('')}</select></div><div class="field" id="pop-ev-f"><label for="pop-ev">Evidência (obrigatória para Submetida)</label><input class="input" id="pop-ev" maxlength="200" placeholder="ex.: REF-2026-001"></div><div class="field"><label for="pop-motivo">Motivo da alteração</label><input class="input" id="pop-motivo" maxlength="500"></div>` : '<p class="muted">Sem transições disponíveis a partir deste estado.</p>'}`}
+        ${next.length ? `<div class="field"><label for="pop-st">Mudar estado para</label><select class="select" id="pop-st"><option value="" selected disabled>Escolher o novo estado…</option>${next.map((s) => `<option value="${s}" ${roleBlocks(s) ? 'disabled' : ''}>${ST(s).label}${roleBlocks(s) ? ' (sem permissão)' : ''}</option>`).join('')}</select></div><div class="field" id="pop-ev-f"><label for="pop-ev">Evidência (obrigatória para Submetida)</label><input class="input" id="pop-ev" maxlength="200" placeholder="ex.: REF-2026-001"></div><div class="field"><label for="pop-motivo">Motivo da alteração</label><input class="input" id="pop-motivo" maxlength="500"></div>` : `<p class="muted">${mapaEscreve() ? 'Sem transições disponíveis a partir deste estado.' : 'O seu cargo tem acesso só de leitura: consulta sem alterar.'}</p>`}`}
       ${eventos.length ? panel('Histórico recente', timeline(eventos.slice(-3).reverse().map(entradaHistorico))) : ''}
       ${cell.evid ? '<p>Referência de documento: ' + esc(cell.evid) + '</p>' : ''}
       </div><div class="popover-foot">${pedidoDoc}${podeImpedir(cell) ? btn('Impedimento', { cls: 'btn-sm', attrs: `data-imp="novo" ${attrsCel(app.map.y, app.map.m, cid, oid)}` }) : ''}<a class="btn btn-sm" href="${esc(linkObrigacao(cid, oid))}">${ic('i-history', 'i-sm')}Histórico e detalhe</a>${next.length && cell.st !== 'na' ? btn('Aplicar', { cls: 'btn-primary btn-sm', action: 'pop-apply' }) : ''}</div>`;
@@ -1577,6 +1690,7 @@
     const applyBtn = $('[data-action="pop-apply"]', pop);
     if (applyBtn) applyBtn.addEventListener('click', async () => {
       const st = $('#pop-st', pop).value;
+      if (!st) { $('#pop-st', pop).setAttribute('aria-invalid', 'true'); $('#pop-st', pop).focus(); return; }
       const eventos = await gravar([pedido(cid, oid, cell, st, {
         evid: $('#pop-ev', pop).value, motivo: $('#pop-motivo', pop).value
       })]);
@@ -1609,8 +1723,8 @@
     const c = row.client;
     const cell = row.cells[oid];
     const hist = eventosDaCelula(y, m, cid, oid);
-    const next = destino(cell);
-    const editar = fluxo.pronto && ALL.includes(app.role);
+    const next = mapaEscreve() ? destino(cell) : [];
+    const editar = fluxo.pronto && ALL.includes(app.role) && mapaEscreve();
     const form = (tipo, fields, label) => '<form data-acao-obrigacao="' + tipo + '" data-c="' + cid + '" data-o="' + oid + '" data-y="' + y + '" data-m="' + m + '">' + fields + '<button class="btn btn-primary" type="submit">' + label + '</button></form>';
     const estados = next.map(st => '<option value="' + st + '">' + esc(ST(st).label) + '</option>').join('');
     const mudar = editar && next.length ? panel('Atualizar obrigação', form('estado',
@@ -1620,7 +1734,7 @@
       'Guardar estado')) : panel('Atualizar obrigação', '<p>' + (fluxo.pronto ? 'Não existem transições disponíveis para este perfil e estado.' : 'Servidor local indisponível. Volte a carregar a página.') + '</p>');
     const fases = cell.due
       ? '<ul class="phase-list">' + cell.phases.filter(p => p.done !== null).map(p => '<li class="' + (p.done ? 'on' : '') + '"><strong>' + esc(p.label) + '</strong>' + esc(p.value) + '</li>').join('') +
-        '</ul><dl class="dl mt-4"><dt>Prazo legal</dt><dd>' + fmtD(cell.due) + '</dd><dt>Prazo interno</dt><dd>' + fmtD(cell.internal) + '</dd><dt>Responsável</dt><dd>' + avatar(cell.owner, true) + '</dd></dl>'
+        '</ul><dl class="dl mt-4"><dt>Etapa do trabalho</dt><dd>' + badge(cell.st) + '</dd><dt>Prazo legal</dt><dd>' + fmtD(cell.due) + (cell.shown === 'at' && diasAte(cell.due) < 0 ? ' ' + tone('há ' + plural(-diasAte(cell.due), 'dia', 'dias'), 'danger') : '') + '</dd><dt>Prazo interno</dt><dd>' + fmtD(cell.internal) + '</dd><dt>Responsável</dt><dd>' + avatar(cell.owner, true) + '</dd></dl>'
       : '<p>Esta obrigação não se aplica ao enquadramento do cliente neste período.</p>';
     const comentario = editar && cell.due ? form('comentario',
       '<div class="field"><label for="cm">Novo comentário</label><textarea class="input" id="cm" name="comentario" maxlength="500" required></textarea></div>', 'Comentar') : '';
@@ -1666,8 +1780,7 @@
   /* ---------- Regras fiscais: confirmação única dos prazos ---------- */
   const regrasPorValidar = () => (regrasFiscais || []).filter((r) => r.confirmado && !r.parada && r.estado !== 'validada');
   function avisoRegras() {
-    const n = app.real ? regrasPorValidar().length : 0; if (!n) return '';
-    return `<div class="alert a-warn mb-2">${ic('i-alert')}<p>${n === 1 ? '1 regra fiscal por validar: o gabinete ainda não confirmou esse prazo.' : n + ' regras fiscais por validar: o gabinete ainda não confirmou esses prazos.'} <a href="#/regras-fiscais">Ver regras fiscais</a></p></div>`;
+    return ''; // Regras confirmadas pelo gabinete (RD-REGRAS): o aviso de validação já não se aplica.
   }
   S['regras-fiscais'] = () => {
     if (!app.real) return S.motor();
@@ -1766,10 +1879,12 @@
       cells += `<div class="day ${hojeAqui ? 'today' : ''}" role="group" aria-label="${d} de ${MONTHS[m].toLowerCase()}${hojeAqui ? ', hoje' : ''}${list.length ? ', ' + plural(list.length, 'prazo', 'prazos') : ''}"><span class="dn">${d}${hojeAqui ? ' <span class="muted" style="font-weight:400">hoje</span>' : ''}</span>${list.map(({ oid, n, y, m, due }) => `<a class="ev ${OB(oid).phases.includes('pag') && !OB(oid).phases.includes('sub') ? 'pay' : ''}" href="${esc(url('s08-mapa-mensal', { y, m, obligation: oid, due }))}" title="${esc(OB(oid).name)}">${esc(OB(oid).short)}: ${plural(n, 'cliente', 'clientes')}</a>`).join('')}</div>`;
     }
     const tail = (7 - ((start + days) % 7)) % 7; for (let i = 0; i < tail; i++) cells += '<div class="day off" aria-hidden="true"></div>';
+    const proximos = Object.entries(ev).sort((x, y) => x[0] - y[0]).flatMap(([d, o]) => Object.values(o).map((it) => ({ d: Number(d), ...it })));
+    const proximosPrazos = `<aside class="panel cal-prox" aria-label="Próximos prazos"><h2 class="cal-prox-t">Prazos do mês</h2>${proximos.length ? '<ul>' + proximos.map(({ d, oid, n, y, m, due }) => `<li><a href="${esc(url('s08-mapa-mensal', { y, m, obligation: oid, due }))}"><b>${due.slice(8)}/${due.slice(5, 7)}</b> <span>${esc(OB(oid).name)}</span> <small>${plural(n, 'cliente', 'clientes')}</small></a></li>`).join('') + '</ul>' : '<p class="muted">Sem prazos neste mês.</p>'}<p class="muted cal-prox-n">Prazos ajustados a fins de semana e feriados nacionais.</p></aside>`;
     const vazioCal = app.real && !carteiraVisivel().length ? `<div class="alert a-info mt-2">${ic('i-info')}<p>${semClientesTexto()}</p></div>` : '';
     return page('Agenda fiscal', `${MONTHS[m]} de ${y}`, app.real ? '' : `${btn('Exportar iCal', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação iCal simulada."' })}`,
       vazioCal + avisoRegras() +
-      `<div class="toolbar"><span class="chip"><span style="width:10px;height:10px;background:var(--petrol-700);display:inline-block;border-radius:2px"></span> Declaração</span><span class="chip"><span style="width:10px;height:10px;background:var(--rd-gold-700);display:inline-block;border-radius:2px"></span> Pagamento</span><span class="muted">${app.real ? 'Prazos ajustados a fins de semana e feriados nacionais.' : 'Sem ajuste de fins de semana e feriados neste protótipo.'}</span></div><div class="cal">${cells}</div>`);
+      `<div class="toolbar"><span class="chip"><span style="width:10px;height:10px;background:var(--petrol-700);display:inline-block;border-radius:2px"></span> Declaração</span><span class="chip"><span style="width:10px;height:10px;background:var(--rd-gold-700);display:inline-block;border-radius:2px"></span> Pagamento</span><span class="muted">${app.real ? 'Prazos ajustados a fins de semana e feriados nacionais.' : 'Sem ajuste de fins de semana e feriados neste protótipo.'}</span></div><div class="cal-corpo"><div class="cal">${cells}</div>${proximosPrazos}</div>`);
   };
 
   /* ---------- Tarefas (S12) ---------- */
@@ -1787,7 +1902,7 @@
     : GESTAO.includes(app.role) || t.owner === ME() || t.author === ME());
 
   function abrirNovaTarefa(idCliente, obr) {
-    if (!podeOrganizar() || !fluxo.pronto) return;
+    if (!podeNovaTarefa() || !fluxo.pronto) return;
     const clientes = carteiraVisivel();
     if (!clientes.length) {
       toast('A carteira não tem clientes disponíveis.', { error: true });
@@ -1808,7 +1923,7 @@
       <div class="field"><label for="ta-prazo">Prazo</label><input id="ta-prazo" class="input" name="due" type="date" required></div>
       <div class="field"><label for="ta-prioridade">Prioridade</label><select id="ta-prioridade" class="select" name="priority"><option>Baixa</option><option selected>Normal</option><option>Alta</option></select></div>
       <p class="muted">Uma tarefa para todas as empresas selecionadas. As horas e a obrigação ficam na empresa principal.${app.real ? '' : ' Os exemplos de recorrência continuam disponíveis nas tarefas de demonstração.'}</p>
-      <p role="alert" data-tarefa-erro></p>
+      <p role="alert" class="erro-tarefa" data-tarefa-erro></p>
       </form>`, `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="tarefa-avulsa">Criar tarefa</button>`, () => {
         const input = $('#ta-cliente');
         const select = $('#ta-responsavel');
@@ -1816,6 +1931,8 @@
         const busca = $('#ta-busca');
         const preencher = () => {
           const c = clientes.find(item => etiqueta(item) === input.value);
+          // RC2: texto escrito que não é um cliente da lista entra no resumo de erros como «Cliente».
+          if (!input.readOnly) input.setCustomValidity(input.value.trim() && !c ? 'escolha um cliente da lista.' : '');
           const anterior = select.value;
           for (const el of checks) {
             el.disabled = el.value === c?.id;
@@ -1985,6 +2102,7 @@
       feedback.textContent = 'Escolha um cliente da lista.';
       return;
     }
+    form.querySelectorAll('.resumo-erros').forEach((n) => n.remove());
     botao.disabled = true;
     try {
       const { tarefa } = await pedir('tarefas', { acao: 'criar', id: 'A-' + form.dataset.tarefaAvulsa,
@@ -1994,9 +2112,27 @@
       // Fica no ecrã de origem. Sem "acao=nova" no endereço, para a janela não reabrir ao repintar.
       const { slug, q: { acao, ...resto } } = parse(); if (acao === 'nova') history.replaceState(null, '', url(slug, resto));
       aRepintar('#conteudo [data-a-nova-ligada], #conteudo [data-action="new-task"]');
+      // F-B: a tarefa nova pode cair numa página seguinte da lista; leva-se a vista até ela e destaca-se.
+      const linha = $(`#conteudo [data-href="#/s13-detalhe-tarefa?id=${CSS.escape(tarefa.id).replace(/"/g, '')}"]`);
+      if (linha) { pgMostrar(linha); const l2 = $(`#conteudo [data-href="#/s13-detalhe-tarefa?id=${CSS.escape(tarefa.id)}"]`) || linha; l2.classList.add('linha-nova'); l2.scrollIntoView({ block: 'nearest' }); }
     } catch (erro) {
-      feedback.textContent = erro.message;
+      // RD-REMEDIATION-001 (J08): a criação é atómica no servidor. O mesmo identificador serve para repetir sem duplicar.
+      const semResposta = !erro.status || erro.status >= 500;
+      if (erro.status === 409) {
+        // Identificador já usado com outros dados: novo identificador e rever a lista antes de criar.
+        form.dataset.tarefaAvulsa = crypto.randomUUID();
+        botao.textContent = 'Criar tarefa';
+        feedback.textContent = 'Já existe uma tarefa com este identificador. Atualizámos a lista de tarefas: feche esta janela para a rever e, se ainda fizer falta, crie a tarefa de novo (será usado um novo identificador).';
+        recarregarDoServidor('tarefas').then(() => { tarefasDesatualizadas = true; }).catch(() => {});
+      } else if (semResposta) {
+        botao.textContent = 'Tentar novamente';
+        feedback.textContent = erro.status ? 'O servidor não conseguiu concluir o pedido. Pode tentar novamente: se a tarefa já tiver sido criada, não fica duplicada.' : 'Sem ligação ao servidor, por isso não sabemos se a tarefa foi criada. Pode tentar novamente: se já tiver sido criada, não fica duplicada.';
+      } else {
+        botao.textContent = 'Criar tarefa';
+        feedback.textContent = erro.message;
+      }
       botao.disabled = false;
+      feedback.scrollIntoView({ block: 'nearest' });
     }
   });
 
@@ -2027,11 +2163,11 @@
       return page('Tarefas', 'Ano e mês seguem o período da obrigação. Nas tarefas sem obrigação, seguem o prazo.', separadores + nova, aviso + (taskView === 'Quadro' ? barra + aQuadro(lista) : superficie(barra, aLista(lista))));
     }
     const cols = ['A fazer', 'Em curso', 'Em revisão', 'Concluída'];
-    const kan = `<div class="kanban">${cols.map((col) => { const list = tarefasVisiveis().filter((t) => t.col === col && filtroCarteira(t)); return `<section class="k-col" aria-label="${col}"><h3>${col}<span class="muted">${list.length}</span></h3>${list.slice(0, 7).map((t) => `<article class="k-card"><div><a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a></div><div class="sub muted" style="font-size:12px">${esc(C(t.client).name)}</div><div class="meta"><span class="avatar sm" title="${esc(U(t.owner).name)}">${U(t.owner).initials}</span>${ic('i-cal', 'i-sm')}${fmtDs(t.due)}<span>${ic('i-check-sq', 'i-sm')} ${t.checklist[0]}/${t.checklist[1]}</span>${t.recurring ? `<span title="Recorrente">${ic('i-refresh', 'i-sm')}<span class="sr-only">Recorrente</span></span>` : ''}</div></article>`).join('')}${list.length > 7 ? `<p class="muted" style="font-size:12px;padding:4px">Mais ${list.length - 7}</p>` : ''}</section>`; }).join('')}</div>`;
+    const kan = `<div class="kanban">${cols.map((col) => { const list = tarefasVisiveis().filter((t) => t.col === col && filtroCarteira(t)); return `<section class="k-col" aria-label="${col}"><h2>${col}<span class="muted">${list.length}</span></h2>${list.slice(0, 7).map((t) => `<article class="k-card"><div><a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a></div><div class="sub muted" style="font-size:12px">${esc(C(t.client).name)}</div><div class="meta"><span class="avatar sm" title="${esc(U(t.owner).name)}">${U(t.owner).initials}</span>${ic('i-cal', 'i-sm')}${fmtDs(t.due)}<span>${ic('i-check-sq', 'i-sm')} ${t.checklist[0]}/${t.checklist[1]}</span>${t.recurring ? `<span title="Recorrente">${ic('i-refresh', 'i-sm')}<span class="sr-only">Recorrente</span></span>` : ''}</div></article>`).join('')}${list.length > 7 ? `<p class="muted" style="font-size:12px;padding:4px">Mais ${list.length - 7}</p>` : ''}</section>`; }).join('')}</div>`;
     const lst = table([{ h: 'Tarefa', f: (t) => `<a href="#/s13-detalhe-tarefa?id=${t.id}">${esc(t.title)}</a>${t.recurring ? ' <span class="chip">Recorrente</span>' : ''}` }, { h: 'Empresas', f: (t) => empresasTarefa(t).map(id => clientLink(C(id))).join(' · ') }, { h: 'Responsável', f: (t) => avatar(t.owner, true) }, { h: 'Prazo', f: (t) => fmtD(t.due) }, { h: 'Estimativa', f: (t) => t.est + ' h', cls: 'num' }, { h: 'Checklist', f: (t) => `${t.checklist[0]}/${t.checklist[1]}`, cls: 'num' }, { h: 'Estado', f: (t) => tone(t.col, t.col === 'Concluída' ? 'success' : t.col === 'Em revisão' ? 'info' : 'neutral') }], tarefasVisiveis().filter(filtroCarteira), { sticky: true, label: 'Tarefas', emptyTitle: 'Sem tarefas', empty: carteiraVisivel().length ? 'Ainda não há tarefas registadas na carteira.' : 'As tarefas aparecem aqui depois de existirem clientes.' });
     const semClientes = podeOrganizar() && !carteiraVisivel().length;
     const avisoTarefas = semClientes ? `<div class="alert a-info">${ic('i-info')}<div><p>Para criar tarefas é preciso pelo menos um cliente. ${esc(semClientesTexto())}</p><div class="actions mt-2">${acaoSemClientes()}</div></div></div>` : '';
-    return page('Tarefas', (app.real ? 'Tarefas avulsas por cliente.' : 'Tarefas avulsas guardadas e exemplos de tarefas recorrentes.'), `<div class="tabs" role="tablist" style="margin:0;border:0">${['Quadro', 'Lista'].map((v) => `<button type="button" role="tab" class="tab" aria-selected="${taskView === v}" data-action="task-view" data-v="${v}">${v}</button>`).join('')}</div>${podeOrganizar() && !semClientes ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}`, avisoTarefas + (taskView === 'Quadro' ? kan : lst));
+    return page('Tarefas', (app.real ? 'Tarefas avulsas por cliente.' : 'Tarefas avulsas guardadas e exemplos de tarefas recorrentes.'), `<div class="tabs" role="tablist" style="margin:0;border:0">${['Quadro', 'Lista'].map((v) => `<button type="button" role="tab" class="tab" aria-selected="${taskView === v}" data-action="task-view" data-v="${v}">${v}</button>`).join('')}</div>${podeNovaTarefa() && !semClientes ? btn('Nova tarefa', { cls: 'btn-primary', icon: 'i-plus', action: 'new-task' }) : ''}`, avisoTarefas + (taskView === 'Quadro' ? kan : lst));
   };
 
   S['s11-tarefas-lista'] = (q) => {
@@ -2239,12 +2375,12 @@
       `${app.cap?.administrar ? '<div class="mt-4" data-cofre-registo></div>' : ''}`);
   }
   // Utilizadores vêm de uma consulta auditada; guardam-se só em memória durante 5 minutos.
-  let cvCampos = {}, cvUtil = null, cvUtilEm = 0, cvUtilPedido = null, cvUtilRecusado = false;
+  let cvCampos = {}, cvUtil = null, cvUtilEm = 0, cvUtilPedido = null, cvUtilRecusado = false, cvUtilForcar = false, cvUtilVistos = new Set();
   let cvVersao = 0;
   function invalidarCofre(id) {
     cvVersao++;
     cvUtilPedido = null;
-    cvUtil = null;
+    cvUtil = null; cvUtilVistos = new Set();
     cvCampos = {};
     cvSeg.delete(id);
     bc.seq++;
@@ -2279,8 +2415,17 @@
       (alvos[0].closest('.cv-grupos') || alvos[0].closest('ul'))?.insertAdjacentHTML('beforebegin', `<div class="alert a-info cv-aviso" data-cv-aviso>${ic('i-lock')}<p>Os utilizadores estão ocultos até confirmar a sua palavra-passe.</p><button type="button" class="btn btn-sm" data-cv-confirmar>Confirmar palavra-passe</button></div>`);
       return;
     }
-    if (!cvUtil || Date.now() - cvUtilEm > 300000) {
-      cvUtilPedido = cvUtilPedido || pedirC1('cofre/utilizadores', undefined, 'O cofre volta a abrir após guardar e precisa de confirmar que é você para listar quem tem acesso. Nada foi perdido: o acesso já está guardado.').then((r) => { if (versao !== cvVersao) return; cvUtil = r.utilizadores || {}; cvCampos = r.campos || {}; cvUtilEm = Date.now(); }).finally(() => { if (versao === cvVersao) cvUtilPedido = null; });
+    const ids = [...alvos].map((el) => el.dataset.cvU).filter(Boolean);
+    const faltam = !cvUtil || Date.now() - cvUtilEm > 300000 || ids.some((i) => !(i in cvUtil) && !cvUtilVistos.has(i));
+    if (faltam) {
+      // F-M: sem confirmação válida não se provoca um 403 nem se abre o diálogo sozinho; mostra-se o aviso com o botão (a reautenticação mantém-se igual).
+      let ok = true; try { const r = await fetch('/api/cofre/confirmacao'); ok = r.ok ? (await r.json()).confirmada : true; } catch { ok = true; }
+      if (!cvUtilForcar && !ok) { cvUtilRecusado = true; await preencherCofre(); return; }
+      // RC2: pedido explícito sem confirmação válida: abre-se primeiro a reconfirmação (o servidor continua a exigi-la), sem pedido 403 prévio.
+      const antesReaut = cvUtilForcar && !ok;
+      cvUtilForcar = false;
+      const expirou = !cvUtil || Date.now() - cvUtilEm > 300000;
+      cvUtilPedido = cvUtilPedido || (antesReaut ? reautenticarC1() : Promise.resolve()).then(() => pedirC1('cofre/utilizadores?ids=' + encodeURIComponent(ids.join(',')))).then((r) => { if (versao !== cvVersao) return; cvUtil = expirou ? (r.utilizadores || {}) : { ...cvUtil, ...(r.utilizadores || {}) }; cvCampos = expirou ? (r.campos || {}) : { ...cvCampos, ...(r.campos || {}) }; if (expirou) cvUtilVistos = new Set(); ids.forEach((i) => cvUtilVistos.add(i)); cvUtilEm = Date.now(); }).finally(() => { if (versao === cvVersao) cvUtilPedido = null; });
       try { await cvUtilPedido; if (versao !== cvVersao) return; } catch {
         if (versao !== cvVersao) return;
         // Cancelar a confirmação também cai aqui: mostra o botão para confirmar de novo e dá-lhe o foco (RD-QA-01 D-4).
@@ -2433,7 +2578,8 @@
     const nome = x => x.manual || OB(x.def)?.short || x.def;
     const tipos = [...new Set(linhas.map(nome))].sort((a,b) => a.localeCompare(b, 'pt'));
     const filtro = (k, label, itens, todos) => `<div class="field"><label for="arquivo-${k}">${label}</label><select class="select" id="arquivo-${k}" data-doc-f="${k}">${opcoes(todos ? [['', todos], ...itens] : itens, k === 'ano' ? String(ano) : q[k] || '')}</select></div>`;
-    const filtros = filtro('ano', 'Ano', Array.from({length:100}, (_,i) => String(2099-i))) +
+    const anoAtual = R.TODAY.getFullYear(), anoMin = R.docs.reduce((min, f) => +f.ano ? Math.min(min, +f.ano) : min, Math.min(anoAtual - 6, ano)), anoMax = Math.max(anoAtual + 1, ano);
+    const filtros = filtro('ano', 'Ano', Array.from({length:anoMax - anoMin + 1}, (_,i) => String(anoMax-i))) +
       filtro('c','Cliente', clientes.map(c => [c.id,c.name]), 'Todos os clientes') +
       filtro('mes','Mês', MONTHS.map((m,i) => [String(i+1),m]), 'Todos os meses') +
       filtro('ob','Obrigação', tipos, 'Todas as obrigações') +
@@ -2446,8 +2592,13 @@
       if (+f.ano === ano && (!q.mes || +q.mes === +f.mes) && (!q.p || q.p === nomePasta(f)) && (!q.doc || q.doc === f.id))
         grupos.get(f.client)?.docs.push(f);
     }
-    const visiveis = [...grupos.values()].filter(g => (!q.ob || g.obs.length) && (!(q.p || q.doc) || g.docs.length));
+    const filtrados = [...grupos.values()].filter(g => (!q.ob || g.obs.length) && (!(q.p || q.doc) || g.docs.length));
     const dirs = q.vista === 'pastas';
+    // RD-UX-11: no acompanhamento só aparecem clientes com ficheiros no ano e filtros escolhidos (um cliente escolhido de propósito
+    // continua visível). É só apresentação: nada é apagado e a falta de documentos não significa falta de obrigações.
+    const visiveis = dirs ? filtrados : filtrados.filter(g => g.docs.length || (q.c && g.c.id === q.c));
+    const ocultos = filtrados.length - visiveis.length;
+    const totalFicheiros = visiveis.reduce((n, g) => n + g.docs.length, 0);
     const navegar = vista => esc(url('s17-documentos',{vista,ano,c:q.c || '',mes:q.mes || '',ob:q.ob || ''}));
     const topo = `<nav class="tabs" aria-label="Vista documental">
       <a class="tab" aria-selected="${!dirs}" href="${navegar('mapa')}">Acompanhamento</a>
@@ -2470,13 +2621,13 @@
           ${g.docs.map(f => `<div>${linkFicheiro(f)}<span>${esc(f.kind)}</span><span>${esc(nomePasta(f))}</span></div>`).join('')}
           </section>`;
       }).join('');
-      return `<details ${q.c || visiveis.length === 1 ? 'open' : ''}><summary>${esc(c.name)} <span>${plural(obs.length,'obrigação','obrigações')} · ${plural(docs.length,'ficheiro','ficheiros')}</span></summary>
+      return `<details class="rd-doc-group" ${q.c || visiveis.length === 1 ? 'open' : ''}><summary>${esc(c.name)} <span>${plural(obs.length,'obrigação','obrigações')} · ${plural(docs.length,'ficheiro','ficheiros')}</span></summary>
         ${corpo || '<p class="muted">Sem registos no período.</p>'}
         <div class="doc-cli-acoes"><a href="${esc(url('s06-ficha-cliente',{id:c.id,tab:'documentacao'}))}">Abrir ficha do cliente →</a>${app.real && podeP('documentos.criar') ? btn('Gerir pastas',{action:'pastas-editar',cls:'btn-sm',icon:'i-pencil',attrs:'data-id="' + esc(c.id) + '"'}) : ''}</div></details>`;
     }).join('');
     return `${topo}
-      <p class="muted">${plural(visiveis.length,'cliente','clientes')} · Os ficheiros aparecem pelo período de arquivo. O filtro de obrigação seleciona os clientes e não confirma a entrega.</p>
-      ${blocos || '<p>Sem resultados para estes filtros.</p>'}`;
+      <p class="muted rd-doc-resumo" data-doc-resumo>${plural(visiveis.filter(g => g.docs.length).length,'cliente','clientes')} com documentos · ${plural(totalFicheiros,'ficheiro','ficheiros')}. Os ficheiros aparecem pelo período de arquivo. O filtro de obrigação seleciona os clientes e não confirma a entrega.${ocultos ? ` ${plural(ocultos,'cliente sem documentos','clientes sem documentos')} neste período não ${ocultos === 1 ? 'é apresentado' : 'são apresentados'}; a falta de documentos não significa falta de obrigações.` : ''} Pedidos por responder: <a href="#/s18-pedidos-documentos">Pedidos de documentos</a>.</p>
+      ${blocos || '<p class="rd-doc-vazio">Nenhum cliente tem documentos para estes filtros. Altere o ano ou os filtros, ou consulte os pedidos de documentos.</p>'}`;
   }
   function documentosReal(q) {
     const ano = /^20\d{2}$/.test(q.ano) ? +q.ano : R.docs.find(f => f.id === q.doc)?.ano || R.TODAY.getFullYear();
@@ -2493,7 +2644,7 @@
       }
     });
     return page('Gestão documental', 'Acompanhamento de clientes e obrigações', '',
-      envio + '<section class="sup doc-global" data-mapa-documental aria-live="polite">A carregar o mapa…</section>');
+      envio + '<section class="sup doc-global" data-mapa-documental aria-live="polite">A carregar o mapa…</section>' + barraMais('documentos', R.docs.length + ' documentos'));
   }
   function previaDocs() {
     if (!docUp.linhas.length) return '';
@@ -2573,7 +2724,7 @@
   /* ---------- Leads (S23), equipa (S24), relatórios (S25), auditoria (S26), integrações (S27), configurações (S28) ---------- */
   /* Leads reais: lista por estado, ficha, notas e conversão em cliente (worker/leads.mjs). */
   const ESTADOS_LEAD = ['Novo', 'Contactado', 'Qualificado', 'Proposta enviada', 'Ganho', 'Perdido'];
-  const podeLeads = () => ['SG', 'AD', 'AF', 'CC'].includes(app.perfil);
+  const podeLeads = (l) => app.real ? (l ? l.podeEditar === true : R.crm?.criar === true) : ['SG','AD','AF','CC'].includes(app.perfil);
   const nomeLead = (l) => [l.nome, l.apelido].filter(Boolean).join(' ');
   const toneLead = (e) => tone(e, e === 'Ganho' ? 'success' : e === 'Perdido' ? 'neutral' : e === 'Novo' ? 'warning' : 'info', e === 'Ganho' ? 'i-check' : e === 'Perdido' ? 'st-na' : 'st-ex');
   const ORIGEM_LEAD = { home: 'Site', 'landing-page': 'Landing page', site: 'Site', manual: 'Registo interno' };
@@ -2592,30 +2743,31 @@
       <label class="field">Mensagem ou contexto<textarea class="input" name="mensagem" maxlength="2000" rows="3"></textarea></label>
       <label class="check"><input type="checkbox" name="consentimento"> O contacto autorizou o tratamento dos dados</label>
       <p class="mt-2" role="alert" data-lead-erro></p><button class="btn btn-primary" type="submit">Guardar lead</button></form></details>` : '';
-    return page('Leads', 'Contactos do site e registos diretos. Cada lead avança pelo pipeline até ser convertido em cliente.', novo,
-      `<form class="toolbar mt-4" data-leads-filtro><input type="hidden" name="estado" value="${esc(estado)}"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" name="q" value="${esc(q.q || '')}" placeholder="Nome, email, empresa ou telefone" aria-label="Pesquisar leads"></span><button class="btn" type="submit">Pesquisar</button></form>
+    return page('Leads', 'Contactos do site e registos diretos. Cada lead avança pelo pipeline até ser convertido em cliente.', ['SG','AD'].includes(app.perfil) ? btn('Autorizar edição de leads', {action:'lead-permissoes'}) : '',
+      `${novo}<form class="toolbar mt-4" data-leads-filtro><input type="hidden" name="estado" value="${esc(estado)}"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" name="q" value="${esc(q.q || '')}" placeholder="Nome, email, empresa ou telefone" aria-label="Pesquisar leads"></span><button class="btn" type="submit">Pesquisar</button></form>
       <nav class="tabs" aria-label="Estados do pipeline">${aba('', 'Todos')}${ESTADOS_LEAD.map((e) => aba(e, e)).join('')}</nav>` +
       table([{ h: 'Contacto', f: (l) => `<a href="${esc(url('s21-leads', { id: l.id }))}">${esc(nomeLead(l))}</a><div class="sub">${esc(l.email)}</div>` },
         { h: 'Empresa', f: (l) => esc(l.empresa) || '<span class="muted">Sem empresa</span>' }, { h: 'Serviço', f: (l) => esc(l.servico) },
         { h: 'Recebido', f: (l) => quando(l.criadoEm) }, { h: 'Origem', f: (l) => esc(ORIGEM_LEAD[l.origem] || l.origem) }, { h: 'Estado', f: (l) => toneLead(l.estado) }],
-      lista, { label: 'Leads', rowAttr: (l) => `data-href="${esc(url('s21-leads', { id: l.id }))}"`, emptyTitle: R.leads.length ? 'Sem leads neste filtro' : 'Ainda não há leads', empty: R.leads.length ? 'Escolha outro estado ou limpe a pesquisa.' : 'Os contactos do formulário do site aparecem aqui assim que forem enviados.', emptyActions: '' }));
+      lista, { label: 'Leads', rowAttr: (l) => `data-href="${esc(url('s21-leads', { id: l.id }))}"`, emptyTitle: R.leads.length ? 'Sem leads neste filtro' : 'Sem leads acessíveis', empty: R.leads.length ? 'Escolha outro estado ou limpe a pesquisa.' : 'O seu perfil ou atribuição limita os leads que pode consultar. Peça acesso à administração se precisar.', emptyActions: '' }));
   }
   function fichaLead(l) {
     const voltar = link('#/s21-leads', 'Voltar aos leads', '', 'i-left');
     if (!l) return page('Lead indisponível', 'O lead não existe ou foi removido.', voltar, '');
     const cli = l.cliente && R.clients.find((c) => c.id === l.cliente);
+    const aviso = avisoLead && avisoLead.id === l.id ? `<div class="alert a-${avisoLead.tipo}" role="${avisoLead.tipo === 'success' ? 'status' : 'alert'}" data-lead-aviso>${ic(avisoLead.tipo === 'success' ? 'i-check' : 'i-alert')}<p>${esc(avisoLead.texto)}</p></div>` : '';
     const tel = l.telefone ? `<a href="tel:${esc((l.ddi + l.telefone).replace(/\s/g, ''))}">${esc(l.ddi + ' ' + l.telefone)}</a>` : '<span class="muted">Sem telefone</span>';
     const dados = `<dl class="dl"><dt>Email</dt><dd><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></dd><dt>Telefone</dt><dd>${tel}</dd><dt>Empresa</dt><dd>${esc(l.empresa) || '<span class="muted">Sem empresa</span>'}</dd><dt>Serviço</dt><dd>${esc(l.servico) || '<span class="muted">Não indicado</span>'}</dd><dt>Consentimento</dt><dd>${l.consentimento ? 'Aceite' : 'Não registado'}</dd><dt>Origem</dt><dd>${esc(ORIGEM_LEAD[l.origem] || l.origem)}${l.dispositivo ? ' (' + (l.dispositivo === 'mobile' ? 'telemóvel' : 'computador') + ')' : ''}</dd><dt>Recebido</dt><dd>${quando(l.criadoEm)}</dd></dl>`;
     const pipeline = l.cliente
       ? `<div class="alert a-success">${ic('i-check')}<p>Convertido em cliente: ${cli ? clientLink(cli) : 'cliente fora da sua carteira'}.</p></div>`
-      : podeLeads() ? `<form data-lead-estado="${esc(l.id)}" data-versao="${l.versao}"><label class="field">Estado<select class="select" name="estado">${ESTADOS_LEAD.map((e) => `<option${e === l.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></label><p role="alert" data-lead-erro></p><div class="lead-acoes"><button class="btn" type="submit">Guardar estado</button>${link(url('s05-novo-cliente', { lead: l.id }), 'Converter em cliente', 'btn-primary', 'i-plus')}</div></form>`
+      : podeLeads(l) ? `<form data-lead-estado="${esc(l.id)}" data-versao="${l.versao}"><label class="field">Estado<select class="select" name="estado">${ESTADOS_LEAD.map((e) => `<option${e === l.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></label><p role="alert" data-lead-erro></p><div class="lead-acoes"><button class="btn" type="submit">Guardar estado</button>${link(url('s05-novo-cliente', { lead: l.id }), 'Converter em cliente', 'btn-primary', 'i-plus')}</div></form>`
       : `<p>${toneLead(l.estado)}</p>`;
     const notas = (l.notas.length ? `<ul class="lead-notas">${l.notas.map((n) => `<li><p>${esc(n.corpo)}</p><span class="muted">${esc(n.autor)}, ${quando(n.em)}</span></li>`).join('')}</ul>` : '<p class="muted">Sem notas.</p>') +
-      (podeLeads() ? `<form class="mt-2" data-lead-nota="${esc(l.id)}"><label class="field">Nova nota<textarea class="input" name="corpo" maxlength="2000" rows="3" required></textarea></label><p role="alert" data-lead-erro></p><button class="btn" type="submit">Adicionar nota</button></form>` : '');
+      (podeLeads(l) ? `<form class="mt-2" data-lead-nota="${esc(l.id)}"><label class="field">Nova nota<textarea class="input" name="corpo" maxlength="2000" rows="3" required></textarea></label><p role="alert" data-lead-erro></p><button class="btn" type="submit">Adicionar nota</button></form>` : '');
     return page(nomeLead(l), `${toneLead(l.estado)}`, voltar,
-      `<div class="grid g-2"><div>${panel('Contacto', dados)}<div class="mt-4">${panel('Mensagem', l.mensagem ? `<p class="lead-msg">${esc(l.mensagem)}</p>` : '<p class="muted">Sem mensagem.</p>')}</div></div><div>${panel('Pipeline', pipeline)}<div class="mt-4">${panel('Notas', notas)}</div></div></div>`);
+      `${aviso} ${!podeLeads(l) ? `<div class="alert a-info" role="status">${ic('i-info')}<p>Só leitura: não tem autorização para editar este lead.</p></div>` : ''}<div class="grid g-2"><div>${panel('Contacto', dados)}<div class="mt-4">${panel('Mensagem', l.mensagem ? `<p class="lead-msg">${esc(l.mensagem)}</p>` : '<p class="muted">Sem mensagem.</p>')}</div></div><div>${panel('Pipeline', pipeline)}<div class="mt-4">${panel('Notas', notas)}${['SG','AD'].includes(app.perfil) ? `<div class="panel mt-4"><div class="panel-head"><h2>Atribuição</h2></div><div class="panel-body"><form data-lead-atribuir="${esc(l.id)}" data-versao="${l.versao}"><label class="field">Responsável do lead<select name="utilizador" class="select" required><option value="">Escolha explicitamente</option>${R.users.filter(u => ['SG','AD','AF','CC'].includes(u.role)).map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></label><p data-lead-erro role="alert"></p><button class="btn" type="submit">Atribuir lead</button></form></div></div>` : ''}${podeLeads(l) ? `<div class="panel mt-4"><div class="panel-head"><h2>Conversa</h2></div><div class="panel-body"><form data-lead-conversa="${esc(l.id)}"><label class="field">Resumo da conversa (simulada, sem envio)<textarea class="input" name="corpo" maxlength="2000" required></textarea></label><p data-lead-erro role="alert"></p><button class="btn" type="submit">Registar conversa simulada</button></form></div></div>` : ''}<div class="mt-4">${panel('Conversas e eventos', (l.registos || []).map(n => '<p>'+esc(n.tipo === 'conversa' ? 'Conversa simulada, sem envio: ' : 'Evento: ')+esc(n.corpo)+'<br><small>'+esc(n.autor ? U(n.autor).name : 'CRM anterior')+' · '+esc(quando(n.criado_em))+'</small></p>').join('') || '<p>Sem registos.</p>')}</div></div></div></div>`);
   }
-  S['s21-leads'] = (q) => app.real ? leadsReal(q || {}) : page('Leads e onboarding', 'Continuidade do CRM atual: estados Novo, Contactado, Qualificado, Proposta enviada, Ganho, Perdido. Leads fictícias.', link('#/s05-novo-cliente', 'Novo cliente direto', '', 'i-plus'),
+  S['s21-leads'] = (q) => app.real ? (avisoLead && avisoLead.id !== (q || {}).id && (avisoLead = null), leadsReal(q || {})) : page('Leads e onboarding', 'Continuidade do CRM atual: estados Novo, Contactado, Qualificado, Proposta enviada, Ganho, Perdido. Leads fictícias.', link('#/s05-novo-cliente', 'Novo cliente direto', '', 'i-plus'),
     table([{ h: 'Lead', f: (l) => esc(l.name) + fict }, { h: 'Serviço', f: (l) => l.service }, { h: 'Estado', f: (l) => tone(l.stage, l.stage === 'Ganho' ? 'success' : l.stage === 'Perdido' ? 'neutral' : 'info', l.stage === 'Ganho' ? 'i-check' : l.stage === 'Perdido' ? 'st-na' : 'st-ex') }, { h: 'Responsável', f: (l) => avatar(l.owner, true) }, { h: 'Avença proposta', f: (l) => eur(l.value), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: (l) => (l.stage === 'Ganho' ? btn('Converter em cliente', { cls: 'btn-sm btn-primary', action: 'convert', attrs: `data-id="${l.id}"` }) : '') }], R.leads, { label: 'Leads' }));
   let teamTab = 'Utilizadores';
   S['s23-permissoes'] = (q) => {
@@ -2626,14 +2778,117 @@
       'Papéis e permissões': `<p class="muted">Matriz em vigor. V ver, C criar, E editar, A aprovar, X exportar, R revelar; c carteira, * todos.</p>${table([{ h: 'Módulo', f: (r) => r[0] }].concat(['AD', 'AF'].map((k, i) => ({ h: k === 'AD' ? 'Administrador' : 'Administrativo', f: (r) => r[i + 1] }))), [['Cofre de acessos', 'V R*', 'V R*'], ['Mapa mensal', 'V E A X*', 'V E X*'], ['Fecho mensal', 'V A*, reabrir', 'V E*'], ['Honorários', 'V C E A X*', '-'], ['Rentabilidade', 'V X*', '-'], ['Contas e permissões', 'V C E*', '-'], ['Registo de ações', 'V*', '-']], { sticky: true, label: 'Matriz de permissões' })}`,
       'Acessos temporários': `${table([{ h: 'Beneficiário', f: (r) => avatar(r[0], true) }, { h: 'Âmbito', f: (r) => r[1] }, { h: 'Motivo', f: (r) => r[2] }, { h: 'Validade', f: (r) => r[3] }, { h: 'Estado', f: (r) => r[4] }], [['u5', 'M05 V E, 3 clientes', 'Substituição em férias (fictício)', '09/12 a 23/12/2026', tone('Ativo', 'success', 'i-check')], ['u6', 'M04 R, 1 cliente', 'Pedido fora da carteira', '4 h', tone('A aguardar aprovação', 'warning', 'st-ad')]], { label: 'Acessos temporários' })}<p class="mt-2">${btn('Pedir acesso temporário', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Pedido enviado ao sócio-gestor (simulação)."' })}</p>`
     };
-    return page('Equipa e permissões', 'Papéis, carteiras e acessos temporários.', btn('Convidar utilizador', { cls: 'btn-primary', icon: 'i-plus', action: 'toast', attrs: 'data-msg="Convite simulado."' }),
+    return page('Utilizadores e permissões', 'Papéis, carteiras e acessos temporários.', btn('Convidar utilizador', { cls: 'btn-primary', icon: 'i-plus', action: 'toast', attrs: 'data-msg="Convite simulado."' }),
       `<div class="tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="tab" aria-selected="${t === teamTab}" data-action="team-tab" data-tab="${t}">${t}</button>`).join('')}</div><div role="tabpanel">${body[teamTab]}</div>`);
   };
   S['s24-relatorios'] = () => page('Relatórios', 'Modelos com exportação Excel e PDF. Cada exportação fica registada na auditoria.', '',
     table([{ h: 'Relatório', f: (r) => `<strong>${r[0]}</strong><div class="sub">${r[1]}</div>` }, { h: 'Formatos', f: (r) => r[2] }, { h: 'Última geração', f: (r) => r[3] }, { h: '<span class="sr-only">Ações</span>', f: (r) => btn('Gerar', { cls: 'btn-sm', icon: 'i-download', action: 'toast', attrs: `data-msg="Relatório ${esc(r[0])} gerado (simulação, dados sintéticos)."` }) }],
       [['Mapa mensal de obrigações', 'Estados, fases e evidências por cliente', 'Excel, PDF', '08/12/2026'], ['Obrigações em atraso', 'Por responsável e por cliente', 'Excel, PDF', '09/12/2026'], ['Conta corrente de honorários', 'Dívida e antiguidade', 'Excel', '01/12/2026'], ['Rentabilidade por cliente', 'Avença, horas e margem', 'Excel', '30/11/2026'], ['Carga da equipa', 'Horas planeadas e registadas', 'Excel, PDF', 'Nunca'], ['Registo de revelações de acessos', 'Para auditoria do cofre', 'Excel', '01/12/2026']], { label: 'Relatórios' }));
+  /* ---------- Acompanhamento da produção (só leitura, Proprietário e Administrador) ---------- */
+  const acomp = { dados: null, erro: false, semana: '', vista: 'atraso' };
+  const diaCurto = (iso) => { const [, m, d] = String(iso).split('-'); return d + '/' + m; };
+  const atrasoTxt = (n) => n === 1 ? '1 dia' : n + ' dias';
+  S['acompanhamento-producao'] = (q) => {
+    if (q.semana !== undefined && q.semana !== acomp.semana) { acomp.semana = /^20\d{2}-\d{2}-\d{2}$/.test(q.semana) ? q.semana : ''; acomp.dados = null; }
+    return page('Acompanhamento da produção', 'Tudo o que está a acontecer no gabinete: documentos, entregas e atividade de cada colaborador. Só leitura.', '',
+      `<div data-acomp>${acomp.dados ? acompHtml(acomp.dados) : stateBox('loading', { title: 'A carregar o acompanhamento' })}</div>`);
+  };
+  function acompHtml(d) {
+    const t = d.totais, de = d.semana.de, ate = d.semana.ate;
+    const somaDias = (iso, n) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const nav = `<nav class="toolbar acomp-nav rd-semana-nav" aria-label="Semana apresentada"><a class="btn btn-ghost rd-semana-anterior" rel="prev" href="${url('acompanhamento-producao', { semana: somaDias(de, -7) })}">${ic('i-left', 'i-sm')} Semana anterior</a><strong class="sem-intervalo rd-semana-atual" aria-live="polite"><span class="rd-semana-rotulo">${acomp.semana ? 'Semana' : 'Esta semana'}</span> <time datetime="${de}">${diaCurto(de)}</time> a <time datetime="${ate}">${diaCurto(ate)}/${ate.slice(0, 4)}</time></strong><a class="btn btn-ghost rd-semana-seguinte" rel="next" href="${url('acompanhamento-producao', { semana: somaDias(de, 7) })}">Semana seguinte ${ic('i-right', 'i-sm')}</a>${acomp.semana ? `<a class="btn btn-ghost rd-semana-hoje" href="#/acompanhamento-producao">Voltar a esta semana</a>` : ''}</nav>`;
+    // Seis cartões, todos botões: levam à lista que gerou o número (nesta mesma página), com nome acessível completo.
+    const k = (cls, icon, label, v, note, alvo) => `<button type="button" class="kpi-card ${cls}${v === 0 ? ' zero' : ''}" data-acomp-ir="${alvo}" aria-label="${esc(label + ': ' + v + (note ? '. ' + note : '') + '. Ir para a lista')}"><span class="ico">${ic(icon)}</span><span><span class="lbl">${label}</span><span class="val rd-num">${v}</span>${note ? `<span class="note">${note}</span>` : ''}</span></button>`;
+    const docsSemana = t.documentosPrazoSemana + t.documentosRecebidosSemana;
+    const kpis = `<div class="kpi-row">
+      ${k('danger', 'i-alert', 'Documentos em atraso', t.documentosEmAtraso, 'Pedidos por receber, hoje', 'ac-doc-atraso')}
+      ${k('doc', 'i-inbox', 'Documentos da semana', docsSemana, t.documentosPrazoSemana + ' com prazo · ' + t.documentosRecebidosSemana + ' recebidos', 'ac-doc-semana')}
+      ${k('danger', 'i-alert', 'Obrigações em atraso', t.obrigacoesAtrasadas, 'Todos os meses, hoje' + (t.obrigacoesPorValidar ? ' · mais ' + t.obrigacoesPorValidar + ' com regra por validar' : ''), 'ac-obr-atraso')}
+      ${k('', 'i-check-sq', 'Entregas da semana', t.entregasSemana, 'Submetidas ou concluídas', 'ac-entregas')}
+      ${k('danger', 'i-tasks', 'Tarefas em atraso', t.tarefasAtrasadas, t.tarefasConcluidasSemana + ' concluídas na semana', 'ac-tk-atraso')}
+      ${k('', 'i-clock', 'Horas registadas', String(t.horasSemana).replace('.', ',') + ' h', 'Toda a equipa, na semana', 'ac-colab')}
+    </div>
+    <p class="muted acomp-nota">«Em atraso» mostra a situação de hoje (${diaCurto(d.hoje)}) e não muda com a semana escolhida. Documentos, entregas, tarefas concluídas e horas são da semana ${diaCurto(de)} a ${diaCurto(ate)}.</p>`;
+    const tab = (cols, rows, vazioT, vazio, label) => table(cols, rows, { label, cls: 'rd-adapt', sticky: true, emptyIcon: 'i-check', emptyTitle: vazioT, empty: vazio });
+    const lnkCli = (id, nome) => id ? `<a href="${url('s06-ficha-cliente', { id })}">${esc(nome)}</a>` : esc(nome);
+    const nomeOb = (r) => (OB(r.obrigacao)?.name || r.obrigacao) + (r.ano !== undefined ? ' · ' + MONTHS[r.mes].toLowerCase() + ' ' + r.ano : '');
+    const sec = (id, titulo, corpo, extra, total, lista) => `<div class="acomp-sec" id="${id}" tabindex="-1">${panel(titulo, corpo + (total > lista.length ? `<p class="muted acomp-corte">A mostrar ${lista.length} de ${total}.</p>` : ''), extra || '', true)}</div>`;
+    const colab = tab([
+      { h: 'Colaborador', f: (c) => `<strong>${esc(c.nome)}</strong><br><span class="muted">${esc(c.cargo)}</span>${c.perfilAnterior ? ' ' + tone('perfil anterior', 'neutral') : ''}` },
+      { h: 'Entregas', cls: 'num', f: (c) => c.entregasSemana },
+      { h: 'Tarefas fechadas', cls: 'num', f: (c) => c.tarefasConcluidasSemana },
+      { h: 'Documentos', cls: 'num', f: (c) => c.documentosSemana },
+      { h: 'Horas', cls: 'num', f: (c) => String(c.horasSemana).replace('.', ',') + ' h' },
+      { h: 'Tarefas abertas', cls: 'num', f: (c) => c.tarefasAbertas },
+      { h: 'Em atraso hoje', f: (c) => c.tarefasAtrasadas + c.obrigacoesAtrasadas ? tone(c.tarefasAtrasadas + (c.tarefasAtrasadas === 1 ? ' tarefa' : ' tarefas') + ' · ' + c.obrigacoesAtrasadas + (c.obrigacoesAtrasadas === 1 ? ' obrigação' : ' obrigações'), 'danger') : '<span class="muted">Nenhum</span>' },
+      { h: 'Última atividade', f: (c) => c.ultimaAtividade ? QUANDO(c.ultimaAtividade) : '<span class="muted">Sem atividade</span>' },
+    ], d.colaboradores, 'Sem atividade registada', 'Ainda ninguém registou trabalho nesta semana.', 'Atividade por colaborador');
+    const atraso = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento pedido', f: (r) => esc(r.titulo) },
+      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
+    ], d.docsAtraso, 'Nenhum documento em atraso', 'Todos os pedidos aos clientes estão dentro do prazo.', 'Documentos em atraso');
+    // Lista única «Documentos da semana»: pedidos com prazo na semana + documentos recebidos na semana (soma igual ao cartão).
+    const linhasDocs = [
+      ...d.docsSemanaPrazo.map((r) => ({ dia: r.prazo, cliente: r.cliente, clienteId: r.clienteId, doc: r.titulo, quando: 'Prazo ' + diaCurto(r.prazo), sit: r.estado === 'recebido' ? tone('Recebido, por validar', 'warning') : tone('Pedido em aberto', 'neutral') })),
+      ...d.docsRecebidos.map((r) => ({ dia: r.dia, cliente: r.cliente, doc: r.nome, quando: 'Recebido ' + diaCurto(r.dia), sit: tone('Recebido' + (r.por ? ' · ' + esc(r.por) : ''), 'success') })),
+    ].sort((x, y) => x.dia.localeCompare(y.dia));
+    const semanaDocs = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Documento', f: (r) => esc(r.doc) },
+      { h: 'Data', f: (r) => r.quando }, { h: 'Situação', f: (r) => r.sit },
+    ], linhasDocs, 'Sem documentos nesta semana', 'Nenhum pedido vence e nenhum documento foi recebido nesta semana.', 'Documentos da semana');
+    const obrAtraso = tab([
+      { h: 'Cliente', f: (r) => lnkCli(r.clienteId, r.cliente) }, { h: 'Obrigação', f: (r) => esc(nomeOb(r)) }, { h: 'Responsável', f: (r) => esc(r.responsavel) },
+      { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') + (r.porValidar ? ' ' + tone('Regra por validar', 'warning') : '') },
+    ], d.obrigacoesAtraso || [], 'Nenhuma obrigação em atraso', 'Todas as obrigações estão dentro do prazo.', 'Obrigações em atraso');
+    const ent = tab([
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Obrigação', f: (r) => esc(nomeOb(r)) }, { h: 'Resultado', f: (r) => tone(r.estado, r.estado === 'Concluída' ? 'success' : 'info') }, { h: 'Por', f: (r) => esc(r.por) },
+    ], d.entregas, 'Sem entregas', 'Nenhuma obrigação foi submetida ou concluída nesta semana.', 'Entregas da semana');
+    const tkAtraso = tab([
+      { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Tarefa', f: (r) => esc(r.titulo) }, { h: 'Responsável', f: (r) => esc(r.responsavel) }, { h: 'Prazo', f: (r) => diaCurto(r.prazo) }, { h: 'Atraso', f: (r) => tone(atrasoTxt(r.diasAtraso), 'danger') },
+    ], d.tarefasAtraso, 'Nenhuma tarefa em atraso', 'Todas as tarefas abertas estão dentro do prazo.', 'Tarefas em atraso');
+    const tkFeitas = tab([
+      { h: 'Dia', f: (r) => diaCurto(r.dia) }, { h: 'Cliente', f: (r) => esc(r.cliente) }, { h: 'Tarefa', f: (r) => esc(r.titulo) }, { h: 'Fechada por', f: (r) => esc(r.por) }, { h: 'Responsável', f: (r) => esc(r.responsavel) },
+    ], d.tarefasConcluidas || [], 'Sem tarefas concluídas', 'Nenhuma tarefa foi concluída nesta semana.', 'Tarefas concluídas na semana');
+    const movimentos = (d.recente || []).filter(eventoOperacional);
+    const recente = movimentos.length ? movimentosHtml(movimentos) : '<p class="muted">Sem movimentos de trabalho recentes. Entradas e saídas de sessão não são apresentadas aqui.</p>';
+    const lim = d.limite || 500;
+    // Zero Scroll: três vistas, atrasos primeiro; cada lista rola dentro do seu painel.
+    const v = acomp.vista || 'atraso';
+    const abas = [['atraso', 'Em atraso hoje', t.documentosEmAtraso + t.obrigacoesAtrasadas + t.tarefasAtrasadas], ['semana', 'Semana', docsSemana + t.entregasSemana + t.tarefasConcluidasSemana], ['equipa', 'Equipa e movimentos', null]];
+    const tabs = `<div class="seg acomp-abas" role="group" aria-label="Vista do acompanhamento">${abas.map(([id, nomeV, nV]) => `<button type="button" data-acomp-vista="${id}" aria-pressed="${v === id}">${nomeV}${nV === null ? '' : ` <span class="n">${nV}</span>`}</button>`).join('')}</div>`;
+    return `${nav}${kpis}${tabs}
+      <div class="acomp-vistas" data-vista="${v}">
+      <div class="acomp-g acomp-g3" data-g="atraso">${sec('ac-doc-atraso', 'Documentos em atraso hoje (' + t.documentosEmAtraso + ')', atraso, link('#/s18-pedidos-documentos', 'Pedidos', 'btn btn-ghost btn-sm'), t.documentosEmAtraso, d.docsAtraso)}${sec('ac-obr-atraso', 'Obrigações em atraso hoje (' + t.obrigacoesAtrasadas + ')', obrAtraso, link('#/s08-mapa-mensal', 'Mapa mensal', 'btn btn-ghost btn-sm'), t.obrigacoesAtrasadas, d.obrigacoesAtraso || [])}${sec('ac-tk-atraso', 'Tarefas em atraso hoje (' + t.tarefasAtrasadas + ')', tkAtraso, link('#/s11-tarefas-lista', 'Tarefas', 'btn btn-ghost btn-sm'), t.tarefasAtrasadas, d.tarefasAtraso)}</div>
+      <div class="acomp-g acomp-g3" data-g="semana">${sec('ac-doc-semana', 'Documentos da semana (' + docsSemana + ')', semanaDocs, '', docsSemana, linhasDocs)}${sec('ac-entregas', 'Entregas da semana (' + t.entregasSemana + ')', ent, '', t.entregasSemana, d.entregas)}${sec('ac-tk-feitas', 'Tarefas concluídas na semana (' + t.tarefasConcluidasSemana + ')', tkFeitas, '', t.tarefasConcluidasSemana, d.tarefasConcluidas || [])}</div>
+      <div class="acomp-g acomp-g2" data-g="equipa">${sec('ac-colab', 'Atividade por colaborador', colab, '', 0, [])}${panel('Movimentos recentes', recente, podeP('auditoria.consultar') ? link('#/s25-auditoria', 'Ver registo completo', 'btn btn-ghost btn-sm') : '')}</div>
+      </div>
+      <p class="muted">Atualizado em ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}. Contagens a partir dos registos do ERP; as horas só incluem o que a equipa registou. A conclusão de uma tarefa conta na data em que foi fechada no histórico${d.tarefasSemDataConclusao ? '; ' + d.tarefasSemDataConclusao + (d.tarefasSemDataConclusao === 1 ? ' tarefa concluída sem data no histórico não entra' : ' tarefas concluídas sem data no histórico não entram') + ' na contagem' : ''}. Listas até ${lim} linhas.</p>`;
+  }
+  // Em ecrãs estreitos cada linha vira um cartão: cada célula leva o nome da coluna.
+  function rotularTabelasAcomp(alvo) {
+    alvo.querySelectorAll('table.dt').forEach((tb) => {
+      const nomes = [...tb.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+      tb.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((c, i) => { if (nomes[i]) c.setAttribute('data-label', nomes[i]); }));
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const aba = e.target.closest('[data-acomp-vista]');
+    const b = aba || e.target.closest('[data-acomp-ir]'); if (!b) return;
+    const MAPA = { 'ac-doc-atraso': 'atraso', 'ac-obr-atraso': 'atraso', 'ac-tk-atraso': 'atraso', 'ac-doc-semana': 'semana', 'ac-entregas': 'semana', 'ac-colab': 'equipa' };
+    const vista = aba ? aba.dataset.acompVista : MAPA[b.dataset.acompIr]; if (!vista) return;
+    acomp.vista = vista;
+    const raiz = b.closest('[data-acomp]'); const vistas = raiz && raiz.querySelector('.acomp-vistas'); if (vistas) vistas.dataset.vista = vista;
+    raiz && raiz.querySelectorAll('[data-acomp-vista]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.acompVista === vista)));
+    const alvo = aba ? null : document.getElementById(b.dataset.acompIr); if (alvo) alvo.focus({ preventScroll: true });
+  });
+  async function carregarAcompanhamento() {
+    const alvo = document.querySelector('[data-acomp]'); if (!alvo || !app.real) return;
+    try { acomp.dados = await pedir('acompanhamento' + (acomp.semana ? '?semana=' + acomp.semana : '')); acomp.erro = false; alvo.innerHTML = acompHtml(acomp.dados); rotularTabelasAcomp(alvo); }
+    catch (x) { alvo.innerHTML = x.status === 403 ? stateBox('denied', { title: 'Sem permissão', text: 'O seu cargo não inclui o acompanhamento da produção.', actions: '' }) : stateBox('error', { title: 'Acompanhamento indisponível', text: 'O servidor não respondeu. Tente novamente.', actions: btn('Tentar novamente', { cls: 'btn-primary', icon: 'i-refresh', action: 'recarregar-acompanhamento' }) }); }
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-action="recarregar-acompanhamento"]')) carregarAcompanhamento(); });
   S['s25-auditoria'] = (q) => app.real ? page('Auditoria', 'Ninguém edita nem apaga eventos.', '',
-    superficie(`<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['cofre', 'Consultas e alertas do cofre'], ['login', 'Sessões'], ['reautenticacao', 'Confirmações de palavra-passe'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button>${q.acao || q.de || q.ate ? link('#/s25-auditoria', 'Limpar filtros', 'btn-ghost') : ''}</form>`, `<div data-auditoria-lista>${stateBox('loading')}</div>`))
+    superficie(`<form class="toolbar" data-auditoria-filtro><select class="select" name="acao" aria-label="Tipo de ação">${[['', 'Todas as ações'], ['cliente', 'Clientes'], ['obrigacoes', 'Obrigações'], ['tarefa', 'Tarefas'], ['horas', 'Horas'], ['acesso', 'Cofre e acessos'], ['cofre', 'Consultas e alertas do cofre'], ['login', 'Sessões'], ['reautenticacao', 'Confirmações de palavra-passe'], ['utilizador', 'Equipa'], ['palavra', 'Palavras-passe']].map(([v, t]) => `<option value="${v}"${(q.acao || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select><select class="select" name="cliente" aria-label="Cliente"><option value="">Todos os clientes</option>${carteiraVisivel().slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-PT')).map((c) => `<option value="${esc(c.id)}"${(q.cliente || '') === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select><input class="input" type="date" name="de" value="${esc(q.de || '')}" aria-label="Desde"><input class="input" type="date" name="ate" value="${esc(q.ate || '')}" aria-label="Até"><button class="btn" type="submit">Filtrar</button>${q.acao || q.de || q.ate || q.cliente ? link('#/s25-auditoria', 'Limpar filtros', 'btn-ghost') : ''}</form>`, `<div data-auditoria-lista>${stateBox('loading')}</div>`))
   : page('Auditoria', 'Registo imutável de eventos. Ninguém edita ou apaga registos, incluindo o administrador.', btn('Exportar', { icon: 'i-download', action: 'toast', attrs: 'data-msg="Exportação simulada (fica registada)."' }),
     `<div class="toolbar"><span class="search-input">${ic('i-search', 'i-sm')}<input class="input" type="search" placeholder="Utilizador, cliente ou ação" aria-label="Pesquisar eventos"></span><select class="select" aria-label="Tipo de evento"><option>Todos os eventos</option><option>Revelações de acesso</option><option>Alterações de estado</option><option>Exportações</option><option>Sessões</option></select><input class="input" type="date" value="2026-12-09" aria-label="Data"></div>
     ${table([{ h: 'Data e hora', f: (a) => a.at.toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) }, { h: 'Utilizador', f: (a) => avatar(a.user, true) }, { h: 'Ação', f: (a) => esc(a.action) }, { h: 'Cliente', f: (a) => clientLink(C(a.client)) }, { h: 'IP', f: (a) => a.ip }, { h: 'Detalhe', f: (a) => `<span class="muted">${esc(a.detail)}</span>` }], R.audit, { sticky: true, label: 'Eventos de auditoria' })}`);
@@ -2641,18 +2896,132 @@
     const t = { 'Confirmada': ['success', 'i-check'], 'Tecnicamente possível por validar': ['info', 'st-rv'], 'Dependente de autorização': ['warning', 'st-ad'], 'Dependente de fornecedor': ['warning', 'st-ad'], 'Indisponível': ['danger', 'st-bl'], 'Fora do âmbito inicial': ['neutral', 'st-na'] };
     return page('Integrações', 'Classificação M21. Não se assumem APIs públicas sem confirmação.', '', table([{ h: 'Integração', f: (i) => `<strong>${esc(i.name)}</strong>` }, { h: 'Classificação', f: (i) => tone(i.cls, t[i.cls][0], t[i.cls][1]) }, { h: 'Nota', f: (i) => `<span class="muted">${esc(i.note)}</span>` }], R.integrations, { label: 'Integrações' }));
   };
+  const ROTULO_EMAIL = { pendente: 'Pendente', simulado: 'Simulado (não enviado)', enviado: 'Enviado', falhou: 'Falhou', cancelado: 'Cancelado' };
+  const ROTULO_TIPO = { alerta_prazos: 'Alerta de prazos', alerta_documentos: 'Alerta de documentos', pedido_documentos: 'Pedido de documentos', recuperacao: 'Recuperação de palavra-passe' };
+  async function cfgCarregar() {
+    if (app.cfgA) return; app.cfgA = true;
+    try {
+      const { configuracoes } = await pedir('configuracoes'); app.cfg = configuracoes;
+      app.filaEmails = podeP('equipa.gerir') ? await pedir('emails').catch(() => null) : null;
+      app.priv = podeP('equipa.gerir') ? await pedir('privacidade').catch(() => null) : null;
+    } catch { app.cfg = 'erro'; }
+    app.cfgA = false; if (parse().slug === 's27-configuracoes') render();
+  }
+  function cfgFilaPainel() {
+    const q = app.filaEmails; if (!q) return '';
+    const resumo = Object.entries(q.resumo).map(([e, n]) => `${ROTULO_EMAIL[e] || e}: ${n}`).join(' · ') || 'Fila vazia';
+    const aviso = q.modo === 'ensaio' ? `<div class="alert a-warn">${ic('i-alert')}<p><strong>Modo de ensaio.</strong> Nenhum e-mail sai do sistema: ficam como "Simulado". Para enviar a sério é preciso configurar o fornecedor de e-mail no servidor.</p></div>` : '';
+    const linhas = table([{ h: 'Quando', f: (e) => quando(e.criadoEm) }, { h: 'Tipo', f: (e) => esc(ROTULO_TIPO[e.tipo] || e.tipo) }, { h: 'Para', f: (e) => esc(e.para) }, { h: 'Assunto', f: (e) => esc(e.assunto) },
+      { h: 'Estado', f: (e) => esc(ROTULO_EMAIL[e.estado] || e.estado) + (e.erro ? `<div class="sub">${esc(e.erro)}</div>` : '') },
+      { h: '<span class="sr-only">Ações</span>', f: (e) => e.estado === 'pendente' ? btn('Cancelar', { cls: 'btn-sm', attrs: `data-cfg="cancelar" data-id="${esc(e.id)}"` }) : '' }], q.emails, { label: 'Fila de e-mails', emptyTitle: 'Fila vazia', empty: 'Ainda não há e-mails na fila.' });
+    return '<div class="mt-4">' + panel('Fila de e-mails', `${aviso}<p class="muted">${esc(resumo)}</p>${linhas}`, btn('Processar fila agora', { attrs: 'data-cfg="processar"' })) + '</div>';
+  }
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('[data-cfg]'); if (!a) return;
+    if (a.dataset.cfg === 'recarregar') { app.cfg = null; render(); return; }
+    a.disabled = true;
+    try {
+      await pedir('emails', a.dataset.cfg === 'processar' ? { acao: 'processar' } : { acao: 'cancelar', id: a.dataset.id });
+      app.filaEmails = await pedir('emails'); toast(a.dataset.cfg === 'processar' ? 'Fila processada.' : 'E-mail cancelado.'); render();
+    } catch (x) { toast(x.status ? x.message : 'Servidor indisponível.', { error: true }); a.disabled = false; }
+  });
+  /* Privacidade do cliente (RGPD): só o Administrador. Pedido, prévia de impacto, confirmação e execução (desligada por omissão). */
+  const ROTULO_PRIV = { pedido: 'Pedido criado', previsto: 'Prévia feita', executado: 'Executado', cancelado: 'Cancelado' };
+  function privLista(titulo, itens, comQtd = true) {
+    if (!itens.length) return '';
+    return '<h4 class="mt-4">' + esc(titulo) + '</h4><ul>' + itens.map((i) => '<li>' + esc(typeof i === 'string' ? i : i.rotulo) + (comQtd && i.quantidade != null ? ' <strong>(' + i.quantidade + ')</strong>' : '') + (i.motivo ? '<div class="sub">' + esc(i.motivo) + '</div>' : '') + '</li>').join('') + '</ul>';
+  }
+  function privPainel() {
+    const q = app.priv; if (!q) return '';
+    const ex = q.execucao;
+    const aviso = ex.ativo
+      ? '<div class="alert a-warn">' + ic('i-alert') + '<p><strong>Modo ' + esc(ex.modo === 'real' ? 'real' : 'de ensaio') + '.</strong> ' + (ex.modo === 'ensaio' ? 'A execução só deve ser usada em bases fictícias.' : 'A execução altera dados reais e não se desfaz.') + '</p></div>'
+      : '<div class="alert a-info">' + ic('i-lock') + '<p><strong>Execução desligada.</strong> ' + esc(ex.motivo || '') + ' Pode pedir e ver a prévia de impacto, mas nada é alterado.</p></div>';
+    const opcoes = R.clients.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
+    const novo = '<div class="field"><label for="priv-cliente">Cliente</label><select class="select" id="priv-cliente">' + opcoes + '</select></div>'
+      + '<div class="field"><label for="priv-motivo">Motivo do pedido (opcional)</label><input class="input" id="priv-motivo" maxlength="300"></div>'
+      + '<label class="check" style="display:flex;margin:6px 0"><input type="checkbox" id="priv-nif"> Substituir também o NIF por um número de substituição</label>'
+      + '<p class="sub">Por omissão o NIF fica, por obrigação de conservação fiscal.</p>';
+    const tabela = table([{ h: 'Cliente', f: (p) => esc(p.clienteNome || '') }, { h: 'Estado', f: (p) => esc(ROTULO_PRIV[p.estado] || p.estado) + (p.modo ? ' (' + esc(p.modo) + ')' : '') }, { h: 'Criado', f: (p) => quando(p.criadoEm) },
+      { h: '<span class="sr-only">Ações</span>', f: (p) => (p.estado === 'executado' ? btn('Ver resultado', { cls: 'btn-sm', attrs: 'data-priv="ver" data-id="' + esc(p.id) + '"' }) : p.estado === 'cancelado' ? '' : btn(p.estado === 'previsto' ? 'Ver prévia' : 'Fazer prévia de impacto', { cls: 'btn-sm', attrs: 'data-priv="previa" data-id="' + esc(p.id) + '"' }) + ' ' + btn('Cancelar pedido', { cls: 'btn-sm', attrs: 'data-priv="cancelar" data-id="' + esc(p.id) + '"' })) }],
+      q.pedidos, { label: 'Pedidos de privacidade', emptyTitle: 'Sem pedidos', empty: 'Ainda não há pedidos de privacidade.' });
+    return '<div class="mt-4">' + panel('Privacidade do cliente (RGPD)', aviso + '<p class="muted">Desidentifica os dados autorizados do cliente, revoga acessos e cancela e-mails pendentes. É uma desidentificação parcial: o histórico protegido e os dados sujeitos a conservação ficam, e os ficheiros no armazenamento externo não são tocados.</p>' + novo + '<div class="mt-2">' + btn('Criar pedido', { cls: 'btn-primary', attrs: 'data-priv="criar"' }) + '</div><div class="mt-4">' + tabela + '</div>') + '</div>';
+  }
+  function privModal(p, q) {
+    const pv = p.previa, rs = p.resultado;
+    let corpo;
+    if (rs) corpo = '<div class="alert a-info">' + ic('i-info') + '<p>' + esc(rs.aviso) + ' Execução em modo ' + esc(rs.modo) + '.</p></div>' + privLista('Desidentificado', rs.desidentificado) + privLista('Revogado', rs.revogado) + privLista('Cancelado', rs.cancelado) + privLista('Preservado', rs.preservado) + privLista('Pendências', rs.pendencias, false);
+    else if (pv) corpo = '<p><strong>' + esc(pv.cliente.nome) + '</strong> (NIF a terminar em ' + esc(pv.cliente.nifTermina) + ')</p><div class="alert a-warn">' + ic('i-alert') + '<p>' + esc(pv.aviso) + '</p></div>'
+      + privLista('Vai ser desidentificado', pv.desidentificar) + privLista('Vai ser revogado', pv.revogar) + privLista('Vai ser cancelado', pv.cancelar) + privLista('Fica preservado', pv.preservar) + privLista('Pendências (não tratadas por este fluxo)', pv.pendencias, false)
+      + (q.execucao.ativo ? '<div class="field mt-4"><label for="priv-texto">Para confirmar, escreva ' + esc(q.frase) + '</label><input class="input" id="priv-texto" autocomplete="off"></div>' : '');
+    else corpo = '<p>Sem prévia.</p>';
+    const exec = !rs && pv && q.execucao.ativo;
+    openLayer('modal', rs ? 'Resultado da desidentificação' : 'Prévia de impacto', corpo + '<p role="alert" class="err" data-priv-erro hidden></p>',
+      btn('Fechar', { action: 'close-layer' }) + (exec ? btn('Executar desidentificação', { cls: 'btn-primary', attrs: 'data-priv-exec="' + esc(p.id) + '" data-hash="' + esc(p.previaHash || '') + '"' }) : ''));
+  }
+  async function privRecarregar() { app.priv = await pedir('privacidade'); render(); }
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('[data-priv],[data-priv-exec]'); if (!a) return;
+    const erro = (x) => { const m = x.status ? x.message : 'Servidor indisponível.'; const c = $('[data-priv-erro]'); if (c) { c.textContent = m; c.hidden = false; } else toast(m, { error: true }); };
+    a.disabled = true;
+    try {
+      if (a.dataset.privExec) {
+        const r = await pedirC1('privacidade', { acao: 'executar', id: a.dataset.privExec, confirmar: true, texto: ($('#priv-texto') || {}).value || '', previaHash: a.dataset.hash }, 'Para executar a desidentificação, confirme a sua palavra-passe.');
+        app.priv = await pedir('privacidade'); closeLayer(); render(); privModal(r.pedido, app.priv); return;
+      }
+      const acao = a.dataset.priv, id = a.dataset.id;
+      if (acao === 'criar') {
+        const r = await pedir('privacidade', { acao: 'criar', cliente: $('#priv-cliente').value, motivo: $('#priv-motivo').value.trim(), substituirNif: $('#priv-nif').checked });
+        toast(r.repetido ? 'Já existia um pedido em curso para este cliente.' : 'Pedido criado.'); await privRecarregar(); return;
+      }
+      if (acao === 'cancelar') { await pedir('privacidade', { acao: 'cancelar', id }); toast('Pedido cancelado.'); await privRecarregar(); return; }
+      let p = app.priv.pedidos.find((x) => x.id === id);
+      if (acao === 'previa') p = (await pedir('privacidade', { acao: 'previa', id })).pedido;
+      app.priv = await pedir('privacidade'); render(); privModal(app.priv.pedidos.find((x) => x.id === id) || p, app.priv);
+    } catch (x) { erro(x); a.disabled = false; }
+  });
+  // Pedido de documentos por e-mail: prévia (nada é enviado) e depois confirmação explícita.
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('[data-b-email]'); if (!a) return;
+    const id = a.dataset.bEmail;
+    try {
+      const pv = await pedir('pedidos/email-previa', { pedido: id });
+      const hist = pv.historico.length ? `<p class="sub">Envios anteriores: ${pv.historico.map((h) => esc(ROTULO_EMAIL[h.estado] || h.estado) + ' em ' + esc(quando(h.em))).join('; ')}</p>` : '';
+      openLayer('modal', 'Enviar pedido por e-mail', `<dl class="dl"><dt>Para</dt><dd>${esc(pv.para)}</dd><dt>Assunto</dt><dd>${esc(pv.assunto)}</dd><dt>Anexos</dt><dd>Nenhum</dd></dl>
+        <pre class="pre-wrap" style="white-space:pre-wrap;margin:12px 0;font:inherit">${esc(pv.corpo)}</pre>${hist}
+        ${pv.modo === 'ensaio' ? `<div class="alert a-warn">${ic('i-alert')}<p>Modo de ensaio: o e-mail <strong>não</strong> será enviado ao cliente, apenas registado como simulado.</p></div>` : ''}
+        <p role="alert" class="err" data-email-erro hidden></p>`,
+        `${btn('Cancelar', { action: 'close-layer' })}${btn('Confirmar e enviar', { cls: 'btn-primary', attrs: `data-b-email-ok="${esc(id)}"` })}`);
+    } catch (x) { toast(x.status ? x.message : 'Servidor indisponível.', { error: true }); }
+  });
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('[data-b-email-ok]'); if (!a) return;
+    a.disabled = true;
+    try {
+      const r = await pedir('pedidos/email-enviar', { pedido: a.dataset.bEmailOk, confirmar: true });
+      closeLayer();
+      toast({ simulado: 'Modo de ensaio: o e-mail NÃO foi enviado (registado como simulado).', enviado: 'E-mail enviado.', pendente: 'E-mail em fila: será enviado no próximo processamento.', falhou: 'O envio falhou. Veja a fila de e-mails nas Configurações.' }[r.estado] || 'Pedido registado.', { error: r.estado === 'falhou' });
+    } catch (x) { const c = $('[data-email-erro]'); if (c) { c.textContent = x.status ? x.message : 'Servidor indisponível.'; c.hidden = false; } a.disabled = false; }
+  });
   S['s27-configuracoes'] = () => {
     // Sem endpoint de configurações no servidor: em modo real não há gravação, por isso só consulta.
     const ro = !GESTAO.includes(app.role) || app.real;
-    // B34: em modo real só valores em vigor (worker/auth.mjs e worker/obrigacoes.mjs), sem campos que pareçam gravar.
     if (app.real) {
       const dl = (linhas) => `<dl class="dl">${linhas.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`;
-      return page('Configurações', '', '',
-        `<div class="alert a-info">${ic('i-lock')}<p><strong>Só consulta.</strong> Nesta versão as configurações não se alteram a partir da aplicação. Para mudar um valor, fale com o administrador técnico.</p></div>
-        <div class="grid g-2 mt-4 cfg-grelha"><div class="cfg-col">${panel('Gabinete', dl([['Nome', 'Razão Dinâmica'], ['Fuso horário', 'Lisboa (Europe/Lisbon)']]))}
-        ${panel('Prazos', dl([['Prazo legal', 'Passa para o dia útil seguinte em fins de semana e feriados nacionais'], ['Prazo interno', '3 dias antes do prazo legal'], ['Feriados municipais', 'Não considerados nesta versão']]))}</div>
-        <div class="cfg-col">${panel('Segurança', dl([['Duração da sessão', '8 horas a contar da entrada'], ['Tentativas de entrada', '5 falhadas bloqueiam a conta durante 15 minutos']]) + link('#/s02-alterar-palavra', 'Alterar a minha palavra-passe', 'mt-4'))}
-        ${panel('Notificações', dl([['Por email', 'Não enviadas nesta versão'], ['Alertas', 'No Painel e em O meu trabalho']]))}</div></div>`);
+      const admin = podeP('equipa.gerir');
+      if (!app.cfg) { cfgCarregar(); return page('Configurações', '', '', stateBox('loading')); }
+      if (app.cfg === 'erro') return page('Configurações', '', '', stateBox('error', { text: 'Não foi possível carregar as configurações.', actions: btn('Tentar novamente', { cls: 'btn-primary', attrs: 'data-cfg="recarregar"' }) }));
+      const c = app.cfg, d = admin ? '' : 'disabled';
+      const campo = (k, rotulo, tipo, extra = '') => `<div class="field"><label for="cfg-${k}">${rotulo}</label><input class="input" id="cfg-${k}" data-cfg-chave="${k}" type="${tipo}" value="${esc(String(c[k]))}" ${extra} ${d}></div>`;
+      const marca = (k, rotulo) => `<label class="check" style="display:flex;margin:6px 0"><input type="checkbox" data-cfg-chave="${k}" ${c[k] ? 'checked' : ''} ${d}> ${rotulo}</label>`;
+      const formulario = `<form data-form="cfg-gravar" novalidate>
+        <div class="grid g-2 cfg-grelha"><div class="cfg-col">${panel('Gabinete', campo('gabinete.nome', 'Nome do gabinete', 'text', 'maxlength="120" required') + campo('gabinete.email', 'E-mail de contacto', 'email', 'maxlength="200"') + campo('gabinete.telefone', 'Telefone de contacto', 'tel', 'maxlength="30"'))}</div>
+        <div class="cfg-col">${panel('Alertas por e-mail', marca('alertas.prazos_ativo', 'Avisar cada responsável das obrigações com prazo próximo') + campo('alertas.prazos_dias', 'Avisar com quantos dias de antecedência (1 a 30)', 'number', 'min="1" max="30"') + marca('alertas.documentos_ativo', 'Avisar sobre pedidos de documentos pendentes') + campo('alertas.documentos_dias', 'Pendentes há mais de (dias, 1 a 60)', 'number', 'min="1" max="60"'))}</div></div>
+        <span class="err" id="cfg-err" role="alert" hidden></span>${admin ? '<div class="mt-4"><button class="btn btn-primary" type="submit">Guardar configurações</button></div>' : ''}</form>`;
+      const aviso = admin ? `<div class="alert a-info">${ic('i-info')}<p>As alterações ficam guardadas e registadas na auditoria. Políticas de segurança (sessão, bloqueios, palavras-passe) não se alteram aqui.</p></div>` : `<div class="alert a-info">${ic('i-lock')}<p><strong>Só consulta.</strong> As configurações só podem ser alteradas pelo Administrador.</p></div>`;
+      const fila = admin ? cfgFilaPainel() + privPainel() : '';
+      return page('Configurações', '', '', aviso + '<div class="mt-4">' + formulario + '</div>' + fila + `<div class="grid g-2 mt-4 cfg-grelha"><div class="cfg-col">${panel('Prazos', dl([['Prazo legal', 'Passa para o dia útil seguinte em fins de semana e feriados nacionais'], ['Prazo interno', '3 dias antes do prazo legal'], ['Fuso horário', 'Lisboa (Europe/Lisbon)']]))}</div>
+        <div class="cfg-col">${panel('Segurança (só consulta)', dl([['Duração da sessão', '8 horas a contar da entrada'], ['Tentativas de entrada', '5 falhadas bloqueiam a conta durante 15 minutos']]) + link('#/s02-alterar-palavra', 'Alterar a minha palavra-passe', 'mt-4'))}</div></div>`);
     }
     return page('Configurações', app.real ? 'Consulta. A gravação de configurações ainda não está disponível.' : ro ? 'Só leitura para o seu papel.' : 'Parâmetros do gabinete. Alterações registadas na auditoria.', ro ? '' : btn('Guardar alterações', { cls: 'btn-primary', action: 'toast', attrs: 'data-msg="Configurações guardadas (simulação)."' }),
       `<div class="grid g-2">${panel('Gabinete', `<div class="field"><label for="cf1">Nome</label><input class="input" id="cf1" value="Razão Dinâmica" ${ro ? 'disabled' : ''}></div><div class="field"><label for="cf2">Prazo interno por defeito</label><select class="select" id="cf2" ${ro ? 'disabled' : ''}><option>3 dias antes do prazo legal</option><option>5 dias antes</option></select></div>`)}
@@ -2739,10 +3108,10 @@
     `<div class="grid g-2">${['loading', 'empty', 'error', 'denied', 'confirm', 'success', 'unavailable', 'expired'].map((k, i) => panel(['1. A carregar', '2. Vazio', '3. Erro', '4. Sem permissões', '5. Confirmação', '6. Sucesso', '7. Dados indisponíveis', '8. Sessão expirada'][i], k === 'confirm' ? stateBox('confirm', { actions: `${btn('Cancelar')}${btn('Reabrir novembro de Padaria Lumivale', { cls: 'btn-danger', action: 'demo-confirm' })}` }) : stateBox(k))).join('')}</div>`);
   const SCREENS = [
     ['Autenticação', [['s01-login', 'Iniciar sessão'], ['s02-recuperacao-acesso', 'Recuperar acesso']]],
-    ['Operação fiscal', [['s03-dashboard', 'Painel'], ['s08-mapa-mensal', 'Mapa mensal de obrigações'], ['s09-detalhe-obrigacao', 'Detalhe da obrigação'], ['s10-calendario-fiscal', 'Calendário fiscal'], ['s11-tarefas-lista', 'Tarefas em lista'], ['s12-tarefas-kanban', 'Tarefas em Kanban'], ['s13-detalhe-tarefa', 'Detalhe de tarefa'], ['s14-fecho-mensal', 'Fecho mensal']]],
+    ['Operação fiscal', [['s03-dashboard', 'Painel'], ['acompanhamento-producao', 'Acompanhamento da produção'], ['s08-mapa-mensal', 'Mapa mensal de obrigações'], ['s09-detalhe-obrigacao', 'Detalhe da obrigação'], ['s10-calendario-fiscal', 'Calendário fiscal'], ['s11-tarefas-lista', 'Tarefas em lista'], ['s12-tarefas-kanban', 'Tarefas em Kanban'], ['s13-detalhe-tarefa', 'Detalhe de tarefa'], ['s14-fecho-mensal', 'Fecho mensal']]],
     ['Clientes e documentos', [['s04-clientes', 'Clientes'], ['s05-novo-cliente', 'Novo cliente e onboarding'], ['s06-ficha-cliente', 'Ficha 360 do cliente'], ['s07-cofre-acessos', 'Cofre de acessos'], ['s07-cofre-acessos?pedido=1', 'Pedido de acesso'], ['s17-documentos', 'Documentos'], ['s18-pedidos-documentos', 'Pedidos de documentos'], ['s21-leads', 'Leads e onboarding']]],
     ['Financeiro', [['s15-contratos', 'Contratos e avenças'], ['s16-honorarios', 'Honorários e cobranças'], ['s19-registo-horas', 'Registo de horas'], ['s20-rentabilidade', 'Rentabilidade']]],
-    ['Equipa e administração', [['s27-configuracoes?sec=regras', 'Motor de obrigações'], ['s22-equipa', 'Equipa e carga'], ['s23-permissoes', 'Equipa e permissões'], ['s24-relatorios', 'Relatórios'], ['s25-auditoria', 'Auditoria'], ['s26-integracoes', 'Integrações'], ['s27-configuracoes', 'Configurações']]],
+    ['Equipa e administração', [['s22-equipa', 'Equipa e carga'], ['s23-permissoes', 'Utilizadores e permissões'], ['s24-relatorios', 'Relatórios'], ['s25-auditoria', 'Auditoria'], ['s26-integracoes', 'Integrações'], ['s27-configuracoes', 'Configurações']]],
     ['Portal do cliente', [['s28-portal-dashboard', 'Início do portal'], ['s29-portal-documentos', 'Documentos e pedidos'], ['s30-portal-obrigacoes', 'Obrigações e pagamentos'], ['s31-portal-honorarios', 'Honorários'], ['s32-portal-comunicacoes', 'Mensagens']]],
     ['Referência', [['navegacao', 'Mapa de navegação e correspondência S01 a S32'], ['guia-estilo', 'Guia de estilo e componentes'], ['estados', 'Estados de sistema']]]
   ];
@@ -2831,7 +3200,7 @@
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
     const q = Object.fromEntries(new URLSearchParams(qs));
-    return { slug: path || UI.inicio(app.role), q };
+    return { slug: path || entrada(), q };
   }
   function crumbsFor(slug, q) {
     const base = [['Razão Dinâmica', inicio()]];
@@ -2842,7 +3211,7 @@
     if (slug === 's09-detalhe-obrigacao') return base.concat([['Mapa mensal', linkMapa()], ['Detalhe da obrigação']]);
     if (slug === 's05-novo-cliente') return base.concat([['Carteira de clientes', destinoCarteira()], [q.id ? 'Editar cliente' : 'Novo cliente']]);
     if (slug === 's13-detalhe-tarefa') return base.concat([['Tarefas', '#/s12-tarefas-kanban'], ['Detalhe de tarefa']]);
-    if (slug === 's23-permissoes' && q.cargo) return base.concat([['Permissões', '#/s23-permissoes'], [q.cargo === 'novo' ? 'Novo cargo' : 'Cargo']]);
+    if (slug === 's23-permissoes' && q.cargo) return base.concat([['Utilizadores e permissões', '#/s23-permissoes'], [q.cargo === 'novo' ? 'Novo cargo' : 'Cargo']]);
     if (slug === cofreSlug && (q.pedido === '1' || q.detalhe === '1')) {
       return base.concat([['Cofre de acessos', url(cofreSlug, cofreContexto(q))],
         [q.pedido === '1' ? 'Pedido de acesso' : 'Detalhes do acesso']]);
@@ -2900,7 +3269,7 @@
     const { slug, q } = parse();
     if (app.real && app.falhaArranque) { $('#app').innerHTML = dErroArranque(); document.title = 'Erro ao carregar | Razão Dinâmica ERP'; $('#app h2')?.setAttribute('tabindex', '-1'); $('#app h2')?.focus(); return; }
     if (app.real) {
-      const aberta = ['s01-login','s02-legal'].includes(slug); // C2: o portal tem sessão própria
+      const aberta = ['s01-login','s02-legal','s02-recuperacao-acesso','s02-redefinir-palavra','portal-entrar'].includes(slug); // C2: o portal tem sessão própria
       if (!app.me && !aberta) { location.hash = '#/s01-login'; return; }
       if (app.me && app.deveMudarPw && slug !== 's02-alterar-palavra') { location.hash = '#/s02-alterar-palavra'; return; }
       if (app.me && !app.deveMudarPw && slug === 's01-login') { location.hash = inicio(); return; }
@@ -2936,15 +3305,83 @@
     if (slug === 's04-clientes' && allowed(slug)) clientsTable();
     if (app.real) setTimeout(preencherCofre, 0); // cofre e ficha do cliente; sai logo se não houver linhas
     if (slug === 's05-novo-cliente' && q.modelo === '1' && wizStep === 2) wizPreview();
-    const t = $('#ptitle'); if (t && app.navigated) t.focus({ preventScroll: true });
+    const t = $('#ptitle'); if (t && (app.navigated || slug === 's13-detalhe-tarefa')) t.focus({ preventScroll: true });
     app.navigated = true;
     const pos = lerPreferencia(mapPositionKey, {});
     window.scrollTo(0, slug === 's08-mapa-mensal' && pos.key === chavePosicao() ? pos.page : 0);
     if (slug === 'meu-trabalho') postoRepor(postoAntes);
     if (app.aviso) { toast(app.aviso); app.aviso = null; }
+    // RC2 (UX): redirecionamentos e filtros de endereço inválidos deixam um aviso visível na página, não só um aviso passageiro.
+    const semCli = app.real && app.me && q.cliente && !['s25-auditoria'].includes(slug) && !carteiraVisivel().some((c) => c.id === q.cliente);
+    const msgPagina = app.avisoPagina || (semCli ? 'O cliente indicado no endereço não existe ou não está na sua carteira. O filtro foi ignorado.' : '');
+    app.avisoPagina = null;
+    if (msgPagina && $('#conteudo')) $('#conteudo').insertAdjacentHTML('afterbegin', `<div class="alert a-info" role="status" data-aviso-pagina>${ic('i-info')}<p>${esc(msgPagina)}</p></div>`);
     window.RDAjuda?.melhorar(document);
     cronoSincronizar(); bcSincronizar();
+    ajustarCanalComunicacao();
+    if (slug === 's13-detalhe-tarefa') requestAnimationFrame(() => { if (parse().slug === slug) document.getElementById('ptitle')?.focus({preventScroll:true}); });
   }
+  // A11Y-01 (WCAG 1.3.1 / técnica H42): os títulos não saltam níveis. Estados vazios e colunas usam h3 mesmo quando o ecrã só tem h1;
+  // em vez de reescrever cada ecrã, o nível exposto (aria-level) nunca passa o do título anterior + 1. Corre uma vez por alteração do conteúdo.
+  const niveisTitulos = () => {
+    const raiz = document.getElementById('conteudo') || document.querySelector('main'); if (!raiz) return;
+    let ant = 1;
+    for (const h of raiz.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+      const nat = Number(h.tagName[1]);
+      if (nat === 1) { ant = 1; continue; }
+      const nivel = Math.min(nat, ant + 1);
+      if (nivel !== nat) h.setAttribute('aria-level', String(nivel)); else if (h.hasAttribute('aria-level')) h.removeAttribute('aria-level');
+      ant = nivel;
+    }
+  };
+  let niveisPendente = 0;
+  new MutationObserver(() => { if (niveisPendente) return; niveisPendente = requestAnimationFrame(() => { niveisPendente = 0; niveisTitulos(); }); }).observe(document.body, { childList: true, subtree: true });
+  // UX-014 / A11Y-05 (WCAG 3.3.1, 3.3.3; padrão GOV.UK/W3C): em vez do balão nativo, resumo de erros no topo do formulário,
+  // com ligações para cada campo, foco no resumo e aria-invalid nos campos. Serve todos os formulários com validação HTML.
+  const rotuloCampo = (el) => {
+    const l = el.labels?.[0] || el.closest('label'); if (!l) return el.getAttribute('aria-label') || el.name || 'Campo';
+    const c = l.cloneNode(true); c.querySelectorAll('input,select,textarea,.sub,.sr-only,option').forEach((n) => n.remove());
+    return c.textContent.replace(/\s+/g, ' ').replace(/\(obrigatório\)/i, '').trim() || el.name || 'Campo';
+  };
+  const mensagemCampo = (el) => {
+    if (el.validity.valueMissing) return el.tagName === 'SELECT' ? 'escolha uma opção da lista.' : el.type === 'checkbox' ? 'marque esta opção.' : 'preencha este campo.';
+    return (el.validationMessage || 'valor inválido.').replace(/^./, (x) => x.toLowerCase());
+  };
+  const tituloErros = (n) => n === 1 ? 'Há 1 campo por corrigir' : 'Há ' + n + ' campos por corrigir';
+  // REV-01: o mesmo resumo serve formulários com validação própria (novalidate), como o login.
+  const montarResumo = (form, itens) => {
+    form.querySelectorAll(':scope > .resumo-erros').forEach((n) => n.remove());
+    if (!itens.length) return;
+    const caixa = document.createElement('div'); caixa.className = 'resumo-erros'; caixa.setAttribute('role', 'alert'); caixa.tabIndex = -1;
+    const lis = itens.map(({ el: x, texto }, i) => { x.id ||= 'campo-' + Date.now().toString(36) + i; x.setAttribute('aria-invalid', 'true'); return '<li><a href="#" data-campo="' + x.id + '">' + esc(texto) + '</a></li>'; }).join('');
+    caixa.innerHTML = '<h2>' + tituloErros(itens.length) + '</h2><ul>' + lis + '</ul>';
+    caixa.addEventListener('click', (ev) => { const a = ev.target.closest('a[data-campo]'); if (!a) return; ev.preventDefault(); document.getElementById(a.dataset.campo)?.focus(); });
+    form.prepend(caixa); caixa.focus();
+  };
+  let resumoPendente = null;
+  document.addEventListener('invalid', (e) => {
+    const el = e.target, form = el.form; if (!form || el.type === 'hidden') return;
+    e.preventDefault();
+    const mais = el.closest('details'); if (mais && !mais.open) mais.open = true; // campo opcional inválido dentro de «Mais dados»
+    (form._invalidos ||= new Set()).add(el);
+    if (resumoPendente) return;
+    resumoPendente = setTimeout(() => {
+      resumoPendente = null;
+      const itens = [...form._invalidos].filter((x) => x.isConnected && !x.validity.valid); form._invalidos = null;
+      form.querySelectorAll(':scope > .resumo-erros').forEach((n) => n.remove());
+      if (!itens.length) return;
+      montarResumo(form, itens.map((x) => ({ el: x, texto: rotuloCampo(x) + ': ' + mensagemCampo(x) })));
+    }, 0);
+  }, true);
+  const limparInvalido = (e) => {
+    const el = e.target; if (!el.hasAttribute?.('aria-invalid') || !el.validity?.valid) return;
+    el.removeAttribute('aria-invalid');
+    const caixa = el.form?.querySelector(':scope > .resumo-erros'); if (!caixa) return;
+    caixa.querySelector('a[data-campo="' + el.id + '"]')?.parentElement.remove();
+    const n = caixa.querySelectorAll('li').length;
+    if (!n) caixa.remove(); else caixa.querySelector('h2').textContent = tituloErros(n);
+  };
+  document.addEventListener('input', limparInvalido); document.addEventListener('change', limparInvalido);
   window.addEventListener('hashchange', () => { wizStep = /s06/.test(location.hash) ? wizStep : 1; revStep = 1; render(); });
 
   function closeNavigation() {
@@ -2962,11 +3399,13 @@
     const a = e.target.closest('[data-action]'); if (!a) return;
     const act = a.dataset.action; const f = app.map;
     switch (act) {
-      case 'close-layer': closeLayer(); break;
+      case 'close-layer': closeLayer(); if (tarefasDesatualizadas) { tarefasDesatualizadas = false; const { slug, q: { acao, ...resto } } = parse(); if (acao === 'nova') history.replaceState(null, '', url(slug, resto)); render(); } break;
+      case 'recarregar-lead': { const id = a.dataset.id; a.disabled = true; recarregarDoServidor('leads', 'clientes').then(() => { const l = R.leads.find((x) => x.id === id); avisoLead = { id, tipo: l?.cliente ? 'success' : 'info', texto: l?.cliente ? 'O lead já está Ganho e ligado a um cliente. A conversão foi concluída.' : 'Lead recarregado com os dados atuais. Nada foi criado.' }; location.hash = url('s21-leads', { id }); render(); }).catch(() => { a.disabled = false; toast('Ainda sem ligação ao servidor. Tente de novo dentro de instantes.', { error: true }); }); break; }
       case 'pop-close': closePop(true); break;
       case 'toast': toast(a.dataset.msg); break;
       case 'fc-copy': navigator.clipboard?.writeText(a.dataset.v).then(() => toast('Copiado.'), () => toast('Não foi possível copiar.')); break;
       case 'fc-scroll': document.getElementById(a.dataset.t)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
+      case 'lead-permissoes': configurarEdicaoLeads(); break;
       case 'nav-open': {
         const sidebar = $('#sidebar');
         sidebar.classList.add('open');
@@ -2987,6 +3426,7 @@
       case 'cmdk': openCmdk(); break;
       case 'month-atual': { f.y = referencia.y; f.m = referencia.m; f.sel.clear(); $('.m-label').textContent = MONTHS[f.m] + ' ' + f.y; renderMap(); $('.m-label')?.focus(); break; }
       case 'month': { const d = new Date(f.y, f.m + +a.dataset.d, 1); f.y = d.getFullYear(); f.m = d.getMonth(); f.sel.clear(); $('.m-label').textContent = MONTHS[f.m] + ' ' + f.y; renderMap(); break; }
+      case 'map-vista': f.vista = a.dataset.v; $$('[data-action="map-vista"]').forEach(b => b.setAttribute('aria-pressed', String(b === a))); renderMap(); break;
       case 'map-st': f.st = f.st === a.dataset.st ? null : a.dataset.st; renderMap(); { const b = $(`[data-action="map-st"][data-st="${a.dataset.st}"]`); if (b) b.focus(); } break;
       case 'map-remove-filter': {
         const filtro = a.dataset.filter;
@@ -3035,6 +3475,7 @@
       case 'cl-sort': { const k = a.dataset.k; const g = app.clients; if ((g.sort || 'name') === k) g.dir = -(g.dir || 1); else { g.sort = k; g.dir = 1; } clientsTable(); break; }
       case 'cl-filtros': { const box = $('#cl-filtros'); if (box) { box.hidden = !box.hidden; a.setAttribute('aria-expanded', String(!box.hidden)); } break; }
       case 'fc-tk': { const k = a.dataset.k; const cardEl = a.closest('.fc-card'); cardEl.querySelectorAll('[data-action="fc-tk"]').forEach((b) => b.setAttribute('aria-pressed', String(b === a))); cardEl.querySelectorAll('.fc-tk li[data-col]').forEach((li) => { li.hidden = (k === 'open' && li.dataset.col === 'done') || (k === 'done' && li.dataset.col === 'open'); }); { const vis = [...cardEl.querySelectorAll('.fc-tk li[data-col]')].some((li) => !li.hidden); const em = cardEl.querySelector('.fc-empty'); em.hidden = vis; em.textContent = k === 'done' ? 'Sem tarefas concluídas.' : 'Sem tarefas em aberto.'; } break; }
+      case 'cl-vista': app.clients.vista = a.dataset.v || ''; app.clients.page = 1; history.replaceState(null, '', destinoCarteira()); render(); break;
       case 'limpar-carteira': for (const k of filtrosClientes) app.clients[k] = ''; app.clients.page = 1; history.replaceState(null, '', destinoCarteira()); render(); break;
       case 'wiz-next': wizStep = Math.min(6, wizStep + 1); render(); break;
       case 'wiz-prev': wizStep = Math.max(1, wizStep - 1); render(); break;
@@ -3067,6 +3508,8 @@
       case 'posto-ajuda': ajudaPainel(); break;
       case 'mudar-tarefa': mudarTarefa(a); break;
       case 'regras-validar': abrirValidacaoRegras(); break;
+      case 'mais-pagina': carregarMais(a.dataset.tipo, a); break;
+      case 'atualizar-listas': atualizarListas(a); break;
       case 'recarregar-dados': falhados.clear(); Promise.all(refPeriodos().map(([y, m]) => carregarPeriodo(y, m))).then(render, () => { render(); toast('Continua sem ligação ao servidor.', { error: true }); }); break;
       case 'notas-rapidas': notasRapidas(); break;
       case 'crono': if (pip) pipParaPagina(); else if (!cronoPainel().hidden) cronoFechar(); else cronoAbrir(true); break;
@@ -3108,6 +3551,7 @@
     if (!grupo) return;
     navState.manualmente ||= {};
     navState.manualmente[grupo.dataset.navGroup] = !grupo.open;
+    if (!grupo.open) document.querySelectorAll('.sidebar .nav-group[open]').forEach((o) => { if (o !== grupo && !o.querySelector('[aria-current="page"]')) { o.open = false; navState.manualmente[o.dataset.navGroup] = false; } });
     guardarPreferencia(navStateKey, navState);
   });
   document.addEventListener('change', async (e) => {
@@ -3139,7 +3583,58 @@
     acertarListas();
   }
   // Listas que rolam dentro do cartão: a altura acaba numa linha inteira, para nenhuma ficar cortada a meio.
+  // Mantém a ordem dos cartões. Em ecrãs baixos, cada coluna tem páginas próprias.
+  function ajustarPainel() {
+    const grid = document.querySelector('.dash-colunas');
+    if (!grid) return;
+    const desktop = matchMedia('(min-width:1180px) and (min-height:680px)').matches;
+    const limite = innerHeight - 18;
+    for (const col of grid.querySelectorAll('.dash-col')) {
+      const cards = [...col.children].filter(c => c.matches('.card'));
+      if (!cards.length) continue;
+      let nav = col.querySelector('.rd-pages');
+      if (!nav) {
+        nav = document.createElement('div');
+        nav.className = 'rd-pages';
+        nav.setAttribute('role','group');
+        nav.setAttribute('aria-label','Secções do painel');
+        col.prepend(nav);
+        for (const card of cards) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = card.querySelector('h2')?.textContent || 'Resumo';
+          btn.addEventListener('click', () => { col.dataset.pagina = String(cards.indexOf(card)); ajustarPainel(); });
+          nav.append(btn);
+        }
+      }
+      const idx = Number(col.dataset.pagina) || 0;
+      nav.hidden = true;
+      for (const c of cards) {
+        c.hidden = false;
+        c.querySelectorAll('[data-restantes]').forEach(a => { a.textContent = a.textContent.replace(/^Mais [0-9]+/, 'Mais ' + a.dataset.restantes); });
+        c.querySelectorAll('[data-rd-resumo]').forEach(row => { row.hidden = false; row.removeAttribute('data-rd-resumo'); });
+      }
+      if (!desktop || cards.at(-1).getBoundingClientRect().bottom <= limite) continue;
+      nav.hidden = cards.length === 1;
+      cards.forEach((card,i) => {
+        card.hidden = i !== idx;
+        nav.children[i].setAttribute('aria-pressed',String(i === idx));
+      });
+      const current = cards[idx];
+      if (!current || !current.querySelector('.more')) continue;
+      const rows = [...current.querySelectorAll('.rd-map-preview tbody tr, .rd-lista-curta:not([hidden]) > li:not(.rd-mais), .rd-resp-wrap tbody tr, .od-prazos.rola > li, .rd-movimentos > li')].filter(el => el.getClientRects().length);
+      for (let i=rows.length-1; i>0 && current.getBoundingClientRect().bottom > limite; i--) {
+        rows[i].dataset.rdResumo = '';
+        rows[i].hidden = true;
+      }
+      current.querySelectorAll('[data-restantes]').forEach(a => {
+        const n = Number(a.dataset.restantes) + a.closest('ul,ol').querySelectorAll('[data-rd-resumo]').length;
+        a.textContent = a.textContent.replace(/^Mais [0-9]+/, 'Mais ' + n);
+      });
+    }
+  }
   function acertarListas() {
+    ajustarPainel();
     // Em ecrã estreito os separadores da ficha deslizam: o ativo fica sempre à vista.
     const sep = document.querySelector('.fc-tabs [aria-current="page"]'); if (sep) sep.parentElement.scrollLeft = sep.offsetLeft - sep.parentElement.offsetLeft - 48;
     const caixas = [...document.querySelectorAll(':is(.dash, .extra, .fc-grelha, .posto-apoio) .rola')]; caixas.forEach((b) => { b.style.maxHeight = ''; });
@@ -3150,7 +3645,7 @@
       return fins.length ? [b, fins.at(-1)] : null;
     }).forEach((x) => { if (x) x[0].style.maxHeight = Math.ceil(x[1]) + 'px'; });
   }
-  new MutationObserver(() => requestAnimationFrame(fitDash)).observe(document.getElementById('app'), { childList: true });
+  new MutationObserver(() => requestAnimationFrame(fitDash)).observe(document.getElementById('app') || document.body, { childList: true });
   window.__fitDash = fitDash;
   window.addEventListener('resize', () => requestAnimationFrame(fitDash));
   window.addEventListener('load', () => requestAnimationFrame(fitDash));
@@ -3178,6 +3673,7 @@
     dica.textContent = t; const r = el.getBoundingClientRect(), w = dica.offsetWidth, h = dica.offsetHeight;
     dica.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + (r.width - w) / 2)) + 'px'; dica.style.top = (r.bottom + 6 + h <= innerHeight ? r.bottom + 6 : r.top - h - 6) + 'px';
   }
+  document.addEventListener('focusin', (e) => { const cb = e.target.closest?.('.cellbtn[data-cell]'); if (cb) faixaCelula(cb); });
   document.addEventListener('focusin', (e) => { if (e.target.matches('button, a, summary') && e.target.matches(':focus-visible')) dicaMostrar(e.target); else dica.hidden = true; });
   document.addEventListener('focusout', () => { dica.hidden = true; });
   document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = e.target.closest?.('button, a, summary'); if (b && !b.title && !b.textContent.trim()) dicaMostrar(b); else dica.hidden = true; });
@@ -3285,10 +3781,39 @@
     if (t.matches('[data-cl="q"]')) { app.clients.q = t.value; app.clients.page = 1; clientsTable(); }
     if (t.matches('[data-action="wiz-preview"]')) wizPreview();
   });
+  // RD-REMEDIATION-001 (J13): o servidor converte de forma atómica; um 409 significa que nada foi criado.
+  let avisoLead = null; // {id, tipo, texto}: mensagem persistente na ficha do lead depois de um conflito ou de uma resposta perdida
+  async function falhaConversaoLead(erro, form, feedback) {
+    const id = form.dataset.lead;
+    const recarregarEIr = async (aviso) => {
+      await recarregarDoServidor('leads', 'clientes');
+      const l = R.leads.find((x) => x.id === id);
+      if (l?.cliente) { const c = R.clients.find((x) => x.id === l.cliente); avisoLead = { id, tipo: 'success', texto: 'O lead já está Ganho e ligado ao cliente' + (c ? ' ' + c.name : '') + '. A conversão foi concluída.' }; }
+      else avisoLead = { id, tipo: 'warn', texto: aviso };
+      location.hash = url('s21-leads', { id }); render();
+    };
+    if (erro.status === 409 && /NIF/.test(erro.message || '')) {
+      feedback.textContent = 'Já existe um cliente com este NIF. Nada foi criado e o lead não foi ligado. Confirme o NIF; ligar o lead a um cliente existente não é feito automaticamente.';
+      feedback.setAttribute('role', 'alert');
+      if (form.elements.nif) marcarInvalido(form.elements.nif);
+      return true;
+    }
+    if (erro.status === 409) {
+      try { await recarregarEIr('O lead foi alterado ou já foi convertido por outra pessoa. Nada foi criado. Estes são os dados atuais: reveja-os e, se continuar a fazer sentido, converta de novo.'); }
+      catch { feedback.textContent = 'O lead foi alterado, mas não foi possível recarregá-lo agora. Nada foi criado. Recarregue o lead antes de repetir.'; feedback.insertAdjacentHTML('beforeend', ' ' + btn('Recarregar lead', { cls: 'btn-sm', action: 'recarregar-lead', attrs: 'data-id="' + esc(id) + '"' })); }
+      return true;
+    }
+    if (!erro.status || erro.status >= 500) {
+      try { await recarregarEIr('Não foi possível confirmar a conversão, mas o lead foi recarregado e continua sem cliente: nada foi criado. Reveja os dados e tente novamente.'); }
+      catch { feedback.textContent = 'Sem ligação ao servidor: não sabemos se o cliente foi criado. Recarregue o lead antes de repetir, para não criar duplicados.'; feedback.insertAdjacentHTML('beforeend', ' ' + btn('Recarregar lead', { cls: 'btn-sm', action: 'recarregar-lead', attrs: 'data-id="' + esc(id) + '"' })); }
+      return true;
+    }
+    return false;
+  }
   function trocarLead(l) { const i = R.leads.findIndex((x) => x.id === l.id); if (i < 0) R.leads.unshift(l); else R.leads[i] = l; }
   document.addEventListener('submit', async e => {
     const form = e.target;
-    if (!form.matches('[data-leads-filtro], [data-lead-novo], [data-lead-estado], [data-lead-nota]')) return;
+    if (!form.matches('[data-leads-filtro], [data-lead-novo], [data-lead-estado], [data-lead-nota], [data-lead-conversa], [data-lead-atribuir]')) return;
     e.preventDefault();
     const f = new FormData(form);
     if (form.matches('[data-leads-filtro]')) { location.hash = url('s21-leads', { estado: f.get('estado') || '', q: String(f.get('q') || '').trim() }); return; }
@@ -3301,11 +3826,13 @@
         lead.consentimento = f.has('consentimento');
         const r = await pedir('leads', { acao: 'criar', lead });
         trocarLead(r.lead); location.hash = url('s21-leads', { id: r.lead.id }); toast('Lead registado.');
+      } else if (form.matches('[data-lead-atribuir]')) {
+        const r = await pedir('leads', {acao:'atribuir',id:form.dataset.leadAtribuir,versao:Number(form.dataset.versao),utilizador:f.get('utilizador')}); trocarLead(r.lead); render();
       } else if (form.matches('[data-lead-estado]')) {
         const r = await pedir('leads', { acao: 'estado', id: form.dataset.leadEstado, versao: Number(form.dataset.versao), estado: f.get('estado') });
         trocarLead(r.lead); render(); toast('Estado atualizado para ' + r.lead.estado + '.');
       } else {
-        const r = await pedir('leads', { acao: 'nota', id: form.dataset.leadNota, corpo: String(f.get('corpo') || '') });
+        const r = await pedir('leads', { acao: form.dataset.leadConversa ? 'conversa' : 'nota', id: form.dataset.leadConversa || form.dataset.leadNota, corpo: String(f.get('corpo') || '') });
         trocarLead(r.lead); render(); toast('Nota adicionada.');
       }
     } catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
@@ -3329,6 +3856,12 @@
         if (form.dataset.lead) {
           const r = await pedir('leads', { acao: 'converter', id: form.dataset.lead, versao: Number(form.dataset.leadVer), cliente });
           saved = r.cliente; trocarLead(r.lead);
+          // 200: o lead passou a Ganho com o cliente ligado. Mostra-se o lead, não só o cliente.
+          fluxo.clientes = carteiraVisivel().filter(c => c.id !== saved.id).concat(saved);
+          R.clients.splice(0, R.clients.length, ...fluxo.clientes); await recarregarPeriodos().catch(() => {});
+          avisoLead = { id: r.lead.id, tipo: 'success', texto: 'Lead convertido: ficou Ganho e ligado ao cliente ' + saved.name + '.' };
+          location.hash = url('s21-leads', { id: r.lead.id });
+          return;
         } else if (app.real && cliente.id) {
           const p = await pedir('clientes/previa', { cliente, mudanca: {} });
           if (Object.values(p.pede).some(Boolean)) { abrirMudanca(cliente, p); return; }
@@ -3346,6 +3879,7 @@
             { h: 'Resultado', f: l => esc(l.erro || 'Válida') }], linhas, { label: 'Resultado da prévia' });
       }
     } catch (error) {
+      if (form.dataset.lead && await falhaConversaoLead(error, form, feedback)) return;
       feedback.textContent = error.message || 'Não foi possível concluir o pedido.';
       if (/\bNIF\b/.test(feedback.textContent) && form.elements.nif) marcarInvalido(form.elements[/representante/i.test(feedback.textContent) ? 'rep_nif' : 'nif'] || form.elements.nif);
     } finally { botao.disabled = false; }
@@ -3378,15 +3912,32 @@
   document.addEventListener('submit', (e) => {
     const f = e.target.dataset.form; if (!f) return; e.preventDefault();
     if (f === 'login') {
+      if (e.target.dataset.enviando) return; // duplo envio: já há um pedido em curso
       const em = $('#em'), pw = $('#pw'); const bad = [];
-      const v1 = /.+@.+\..+/.test(em.value); em.setAttribute('aria-invalid', !v1); $('#em-err').hidden = v1; if (!v1) bad.push(em);
-      const v2 = !!pw.value; pw.setAttribute('aria-invalid', !v2); $('#pw-err').hidden = v2; if (!v2) bad.push(pw);
-      if (bad.length) { bad[0].focus(); return; }
+      const v1 = /.+@.+\..+/.test(em.value); if (v1) em.removeAttribute('aria-invalid'); else em.setAttribute('aria-invalid', 'true'); $('#em-err').hidden = v1; if (!v1) bad.push(em);
+      const v2 = !!pw.value; if (v2) pw.removeAttribute('aria-invalid'); else pw.setAttribute('aria-invalid', 'true'); $('#pw-err').hidden = v2; if (!v2) bad.push(pw);
+      if (bad.length) { $('#em-err').hidden = true; $('#pw-err').hidden = true; e.target.querySelectorAll('.resumo-erros').forEach((n) => n.remove()); montarResumo(e.target, bad.map((x) => ({ el: x, texto: (x === em ? 'Email: indique um email válido.' : 'Palavra-passe: indique a palavra-passe.') }))); const resumo = e.target.querySelector(':scope > .resumo-erros'), slot = e.target.querySelector('.auth-aviso'); if (resumo && slot) { slot.append(resumo); resumo.focus(); } return; }
+      e.target.querySelectorAll('.resumo-erros').forEach((n) => n.remove());
       if (app.real) {
         const caixa = $('#login-err'); caixa.hidden = true;
+        const botao = e.target.querySelector('button[type="submit"]');
+        const rotulo = botao.querySelector('.btn-rotulo'), textoInicial = rotulo.textContent;
+        const ocupado = (sim) => { e.target.dataset.enviando = sim ? '1' : ''; botao.classList.toggle('a-enviar', sim); botao.setAttribute('aria-busy', sim ? 'true' : 'false'); if (sim) botao.setAttribute('aria-disabled', 'true'); else botao.removeAttribute('aria-disabled'); rotulo.textContent = sim ? 'A entrar…' : textoInicial; };
+        ocupado(true);
         pedir('auth/entrar', { email: em.value.trim(), palavra: pw.value }).then(async ({ utilizador }) => {
           await arrancar(utilizador); location.hash = utilizador.deveMudarPw ? '#/s02-alterar-palavra' : inicio(); render();
-        }).catch((erro) => { caixa.textContent = erro.status ? erro.message : 'Servidor indisponível. Tente novamente.'; caixa.hidden = false; pw.value = ''; pw.focus(); });
+        }).catch((erro) => {
+          ocupado(false); caixa.textContent = erro.status ? erro.message : 'Servidor indisponível. Tente novamente.'; caixa.hidden = false; pw.value = '';
+          // Credenciais recusadas (401): ambos os campos ficam inválidos, sem indicar qual falhou. Falha de rede/servidor/bloqueio não marca campos.
+          const campos = [em, pw];
+          if (erro.status === 401) {
+            const antes = campos.map((c) => c.getAttribute('aria-describedby'));
+            campos.forEach((c) => { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', 'login-err'); });
+            const limpar = () => { campos.forEach((c, i) => { c.removeAttribute('aria-invalid'); if (antes[i]) c.setAttribute('aria-describedby', antes[i]); else c.removeAttribute('aria-describedby'); c.removeEventListener('input', limpar); }); caixa.hidden = true; };
+            campos.forEach((c) => c.addEventListener('input', limpar));
+          }
+          pw.focus();
+        });
         return;
       }
       location.hash = inicio();
@@ -3407,6 +3958,34 @@
       const erro = (t) => { caixa.textContent = t; caixa.hidden = false; };
       if (n !== r) return erro('As palavras-passe novas não coincidem.');
       pedir('auth/palavra', { atual: a, nova: n }).then(() => arrancar()).then(() => { app.aviso = 'Palavra-passe alterada.'; const antes = location.hash; location.hash = inicio(); if (location.hash === antes) render(); }).catch((x) => erro(x.status ? x.message : 'Servidor indisponível.'));
+      return;
+    }
+    if (f === 'recuperar-real') {
+      const em = $('#rem'), caixa = $('#rec-err'), tipo = e.target.dataset.tipo; caixa.hidden = true;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { caixa.textContent = 'Indique um e-mail válido.'; caixa.hidden = false; return; }
+      const botao = e.target.querySelector('button[type="submit"]'); botao.disabled = true;
+      pedir((tipo === 'portal' ? 'portal' : 'auth') + '/recuperar', { email: em.value.trim() })
+        .then(() => { e.target.hidden = true; const ok = $('#recover-ok'); ok.hidden = false; ok.focus(); })
+        .catch((x) => { caixa.textContent = x.status ? x.message : 'Servidor indisponível. Tente novamente.'; caixa.hidden = false; botao.disabled = false; });
+      return;
+    }
+    if (f === 'redefinir-real') {
+      const [a, b] = ['#rp1', '#rp2'].map((id) => $(id).value); const caixa = $('#red-err'), tipo = e.target.dataset.tipo; caixa.hidden = true;
+      const erro = (m) => { caixa.textContent = m; caixa.hidden = false; };
+      if (a !== b) return erro('As palavras-passe não coincidem.');
+      if (a.length < 12) return erro('A palavra-passe deve ter 12 ou mais caracteres.');
+      const botao = e.target.querySelector('button[type="submit"]'); botao.disabled = true;
+      pedir((tipo === 'portal' ? 'portal' : 'auth') + '/recuperar/concluir', { token: e.target.dataset.token, nova: a })
+        .then(() => { app.aviso = 'Palavra-passe alterada. Entre com a nova palavra-passe.'; history.replaceState(null, '', tipo === 'portal' ? '#/portal-entrar' : '#/s01-login'); render(); })
+        .catch((x) => { erro(x.status ? x.message : 'Servidor indisponível. Tente novamente.'); botao.disabled = false; });
+      return;
+    }
+    if (f === 'cfg-gravar') {
+      const caixa = $('#cfg-err'); caixa.hidden = true; const form = e.target;
+      const v = {}; form.querySelectorAll('[data-cfg-chave]').forEach((el) => { const k = el.dataset.cfgChave; v[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value; });
+      const botao = form.querySelector('button[type="submit"]'); botao.disabled = true;
+      pedir('configuracoes', { valores: v }).then((r) => { app.cfg = r.configuracoes; toast(r.alteradas ? 'Configurações guardadas.' : 'Sem alterações.'); render(); })
+        .catch((x) => { caixa.textContent = x.status ? x.message : 'Servidor indisponível. Tente novamente.'; caixa.hidden = false; botao.disabled = false; });
       return;
     }
     if (f === 'recover') { $('#recover-ok').hidden = false; $('#recover-ok').focus && $('#recover-ok').setAttribute('tabindex', '-1'); $('#recover-ok').focus(); }
@@ -3447,20 +4026,34 @@
     const obrigacoes = allowed('s08-mapa-mensal') ? R.OBLIGATIONS.map(o =>
       ({ label: o.name, grp: 'Obrigações', chave: o.short + ' ' + o.ref, href: url('s08-mapa-mensal', { ...(o.meses ? { y: R.TODAY.getFullYear(), m: o.meses[0] } : referencia), obligation: o.id }) })) : [];
     const acoes = atalhosPermitidos().map(([href, , label]) => ({ href, label, grp: 'Ações' }));
+    const encontrados = []; let pesquisaEm = 0; // documentos que o servidor encontra e que ainda não estão carregados
     const items = [...clientes, ...obrigacoes, ...tarefas, ...documentos, ...modulos, ...acoes];
     $('#layer').innerHTML = `<div class="scrim" aria-hidden="true"></div><div class="cmdk" role="dialog" aria-modal="true" aria-label="Procurar"><input type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" placeholder="Procurar por nome, NIF ou referência" aria-label="Procurar ecrã ou cliente"><ul id="cmdk-list" role="listbox"></ul><div class="cmdk-foot">Setas para escolher, Enter para abrir, Esc para fechar</div></div>`;
     const inp = $('.cmdk input'); const ul = $('#cmdk-list'); let sel = 0; let cur = [];
     const draw = () => {
       const q = busca(inp.value);
       const nif = /^[0-9\s.\-]+$/.test(q) ? soDigitos(q) : '';
-      cur = (q ? items.filter(i => busca(i.label + ' ' + (i.chave || '')).includes(q) || (nif && i.nif?.includes(nif))) : [...acoes, ...modulos]).slice(0, 16);
+      cur = (q ? [...items, ...encontrados].filter(i => busca(i.label + ' ' + (i.chave || '')).includes(q) || (nif && i.nif?.includes(nif)) || i.doServidor) : [...acoes, ...modulos]).filter((i, k, todos) => todos.findIndex((j) => j.href === i.href && j.label === i.label) === k).slice(0, 16);
       sel = Math.min(sel, Math.max(0, cur.length - 1));
       ul.innerHTML = cur.length ? cur.map((i, k) => `<li role="option" id="ck-${k}" aria-selected="${k === sel}" data-href="${esc(i.href)}">${esc(i.label)}<span class="grp">${esc(i.grp)}</span></li>`).join('') : '<li role="option" aria-disabled="true">Sem resultados</li>';
       if (cur.length) { inp.setAttribute('aria-activedescendant', 'ck-' + sel); ul.children[sel].scrollIntoView({ block: 'nearest' }); }
       else inp.removeAttribute('aria-activedescendant');
     };
     trap($('.cmdk')); draw(); inp.focus();
-    inp.addEventListener('input', () => { sel = 0; draw(); });
+    inp.addEventListener('input', () => {
+      sel = 0; draw();
+      const termo = inp.value.trim(); const n = ++pesquisaEm;
+      if (!app.real || termo.length < 2 || !allowed('s17-documentos')) { encontrados.length = 0; return; }
+      setTimeout(async () => { // pesquisa no servidor: acha também o que está para lá da primeira página
+        if (n !== pesquisaEm) return;
+        try {
+          const r = await pedir('pagina?tipo=documentos&q=' + encodeURIComponent(termo));
+          if (n !== pesquisaEm) return;
+          encontrados.splice(0, encontrados.length, ...r.itens.map((d) => ({ label: d.name, grp: 'Documentos', chave: '', doServidor: true, href: url('s17-documentos', { c: d.client, doc: d.id }) })));
+          draw();
+        } catch { /* a pesquisa local continua a funcionar */ }
+      }, 250);
+    });
     inp.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(cur.length - 1, sel + 1); draw(); }
       if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
@@ -3490,7 +4083,7 @@
   }
   function linhasReais(y, m) {
     const d = periodos.get(chavePer(y, m));
-    if (!d) return [];
+    if (!d) { if (!aCarregar.has(chavePer(y, m)) && !falhados.has(chavePer(y, m))) carregarPeriodo(y, m).then(render, () => toast('Não foi possível carregar o período.', { error: true })); return []; }
     const porCliente = new Map(d.linhas.map((l) => [l.c, l.celulas]));
     return R.clients.map((client) => {
       const cells = {};
@@ -3502,14 +4095,14 @@
     });
   }
   // Horas: carrega desde o início do mês anterior (cobre a semana corrente e a rentabilidade do mês).
-  const paraHora = (h) => ({ id: h.id, date: dia(h.date), user: h.user, client: h.client, task: h.task || null, activity: h.activity, h: h.h, seconds: h.seconds, billable: h.billable, note: h.note, origin: h.origin, versao: h.versao });
+  const paraHora = (h) => ({ id: h.id, date: dia(h.date), user: h.user, client: h.client, task: h.task || null, activity: h.activity, h: h.h, seconds: h.seconds, billable: h.billable, note: h.note, origin: h.origin, versao: h.versao, registadoEm: h.registadoEm || null });
   async function carregarHoras() {
     const hj = R.TODAY, de = new Date(hj.getFullYear(), hj.getMonth() - 1, 1), ate = new Date(hj.getTime() + 86400000);
     const { horas } = await pedir('horas?de=' + diaIso(de) + '&ate=' + diaIso(ate));
     R.hours.splice(0, R.hours.length, ...horas.map(paraHora));
   }
   const horasDe = (uid, a, b) => R.hours.filter((h) => h.user === uid && h.date >= a && h.date <= b).reduce((t, h) => t + h.seconds, 0);
-  const fmtHM = (seg) => { const ms = Math.round(seg * 1000); return Math.floor(ms / 3600000) + ' h ' + String(Math.floor(ms / 60000) % 60).padStart(2, '0') + ' min ' + ((ms % 60000) / 1000).toLocaleString('pt-PT', {maximumFractionDigits:3}) + ' s'; };
+  const fmtHM = (seg) => { const ms = Math.round(seg * 1000); return Math.floor(ms / 3600000) + ' h ' + String(Math.floor(ms / 60000) % 60).padStart(2, '0') + ' min' + (ms % 60000 ? ' ' + ((ms % 60000) / 1000).toLocaleString('pt-PT', {maximumFractionDigits:3}) + ' s' : ''); };
   const ATIVIDADES = ['Lançamentos', 'Reconciliação', 'Salários', 'IVA', 'Atendimento', 'Fecho', 'Formação', 'Outra'];
   // Aceita "1:30", "1h30", "1,5" (horas) ou "90m".
   function lerDuracao(t) {
@@ -3580,19 +4173,20 @@
     const rel = setInterval(() => { resto--; if (resto <= 0) fim(); else texto(); }, 1000);
     window.addEventListener('hashchange', fim); limparSegredo = fim;
   }
-  const NOMES_ACAO = { 'impedimento.aberto': 'Registou impedimento', 'impedimento.resolvido': 'Resolveu impedimento', 'obrigacao.mantida': 'Manteve obrigação', 'obrigacoes.geradas': 'Gerou obrigações', 'cliente.criado': 'Criou cliente', 'cliente.alterado': 'Alterou cliente', 'clientes.importados': 'Importou clientes', 'obrigacoes.alteradas': 'Alterou obrigações', 'obrigacoes.regra_validada': 'Validou regra', 'obrigacoes.regime_confirmado': 'Confirmou regime de IVA', 'tarefa.criada': 'Criou tarefa', 'tarefa.concluida': 'Concluiu tarefa', 'tarefa.reaberta': 'Reabriu tarefa', 'horas.registadas': 'Registou horas', 'horas.apagadas': 'Apagou horas', 'acesso.criado': 'Criou acesso', 'acesso.alterado': 'Alterou acesso', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelado': 'Carregou senha do cofre', 'cofre.consultado': 'Abriu o cofre', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'login.ok': 'Entrou', 'logout': 'Terminou sessão', 'login.falhou': 'Falhou a entrada', 'login.bloqueado': 'Conta bloqueada', 'utilizador.criado': 'Criou utilizador', 'palavra.alterada': 'Alterou a palavra-passe', 'cofre.anomalia': 'Alerta: revelações em excesso', 'reautenticacao.ok': 'Confirmou a palavra-passe', 'reautenticacao.falhou': 'Falhou a confirmação da palavra-passe', 'login.limite_ip': 'Entradas bloqueadas por IP', 'utilizador.desativado': 'Desativou utilizador', 'utilizador.reativado': 'Reativou utilizador', 'utilizador.palavra_reposta': 'Repôs palavra-passe', 'utilizador.sessoes_terminadas': 'Terminou sessões', 'utilizador.cargo_alterado': 'Mudou cargo', 'utilizador.exigencia_cofre': 'Alterou a exigência de palavra-passe',
+  const NOMES_ACAO = { 'impedimento.aberto': 'Registou impedimento', 'impedimento.resolvido': 'Resolveu impedimento', 'obrigacao.mantida': 'Manteve obrigação', 'obrigacoes.geradas': 'Gerou obrigações', 'cliente.criado': 'Criou cliente', 'cliente.alterado': 'Alterou cliente', 'clientes.importados': 'Importou clientes', 'obrigacoes.alteradas': 'Alterou obrigações', 'obrigacoes.regra_validada': 'Validou regra', 'obrigacoes.regime_confirmado': 'Confirmou regime de IVA', 'tarefa.criada': 'Criou tarefa', 'tarefa.concluida': 'Concluiu tarefa', 'tarefa.reaberta': 'Reabriu tarefa', 'horas.registadas': 'Registou horas', 'horas.apagadas': 'Apagou horas', 'acesso.criado': 'Criou acesso', 'acesso.alterado': 'Alterou acesso', 'acesso.pedido': 'Pediu acesso', 'acesso.segredo_guardado': 'Guardou credenciais', 'acesso.revelado': 'Carregou senha do cofre', 'cofre.consultado': 'Abriu o cofre', 'acesso.revelacao_bloqueada': 'Revelação bloqueada (limite/hora)', 'login.ok': 'Entrou', 'logout': 'Terminou sessão', 'login.falhou': 'Falhou a entrada', 'login.bloqueado': 'Conta bloqueada', 'utilizador.criado': 'Criou utilizador', 'palavra.alterada': 'Alterou a palavra-passe', 'cofre.anomalia': 'Alerta: revelações em excesso', 'reautenticacao.ok': 'Confirmou a palavra-passe', 'reautenticacao.falhou': 'Falhou a confirmação da palavra-passe', 'login.limite_ip': 'Entradas bloqueadas por IP', 'utilizador.desativado': 'Desativou utilizador', 'utilizador.reativado': 'Reativou utilizador', 'utilizador.desbloqueado': 'Desbloqueou conta', 'utilizador.palavra_reposta': 'Repôs palavra-passe', 'utilizador.sessoes_terminadas': 'Terminou sessões', 'utilizador.cargo_alterado': 'Mudou cargo', 'utilizador.exigencia_cofre': 'Alterou a exigência de palavra-passe',
     'cargo.criado': 'Criou cargo', 'cargo.eliminado': 'Eliminou cargo', 'cargo.permissoes_alteradas': 'Alterou permissões do cargo', 'tarefa.editada': 'Editou tarefa', 'tarefa.estado': 'Mudou estado de tarefa',
-    'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro', 'documento.carregado': 'Carregou documento', 'documento.descarregado': 'Descarregou documento',
+    'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro', 'documento.carregado': 'Carregou documento', 'documento.descarregado': 'Descarregou documento', 'documento.previsualizado': 'Pré-visualizou documento',
     'pedido.criado': 'Criou pedido de documentos', 'pedido.estado': 'Mudou estado do pedido', 'pedido.documento_ligado': 'Ligou documento ao pedido', 'pedido.concluido_sem_anexo': 'Concluiu pedido sem anexo',
     'contacto.criado': 'Registou contacto', 'contacto.estado': 'Mudou estado do contacto', 'cofre.pesquisado': 'Pesquisou credenciais', 'acessos.segredos_importados': 'Importou credenciais', 'palavra.falhou': 'Falhou a alteração da palavra-passe', 'portal.logout': 'Terminou sessão no portal',
     'portal.login.ok': 'Entrou no portal', 'portal.login.falhou': 'Falhou a entrada no portal', 'portal.login.bloqueado': 'Conta do portal bloqueada', 'portal.documento.entregue': 'Entregou documento pelo portal',
     'portal.conta.criada': 'Criou conta do portal', 'portal.conta.desativada': 'Desativou conta do portal', 'portal.conta.palavra_reposta': 'Repôs palavra-passe do portal', 'portal.palavra.alterada': 'Alterou a palavra-passe do portal', 'portal.palavra.falhou': 'Falhou a alteração da palavra-passe do portal' };
   const PERFIS_AUD = { SG: 'Administrador', AD: 'Administrador', AF: 'Administrativo', CC: 'Contabilista', TC: 'Técnico', AU: 'Auditor' };
-  const ROTULOS_AUD = { desde: 'Desde', retoma: 'Retoma', ultimo_mes: 'Último mês', periodo: 'Período', criadas: 'Obrigações criadas', nao_aplicaveis: 'Passaram a Não aplicável', transferidos: 'Trabalhos transferidos', destino: 'Recebeu o trabalho', clientes: 'Clientes', obrigacoes: 'Obrigações', tarefas: 'Tarefas', impedimentos: 'Impedimentos', de: 'De', para: 'Para', tipo: 'Tipo', plataforma: 'Plataforma', motivo: 'Motivo', dia: 'Dia', total: 'Total', cargo: 'Cargo', estado: 'Estado', nome: 'Nome', titulo: 'Título', perfil: 'Perfil', antes: 'Antes', depois: 'Depois', nota: 'Nota', versao: 'Versão', origem: 'Origem', permissoes: 'Permissões', ambito: 'Clientes visíveis', campos: 'Campos', canal: 'Canal', justificacao: 'Justificação', sessoesTerminadas: 'Sessões terminadas', exigir: 'Exigir palavra-passe', limite: 'Limite', revelacoes10min: 'Senhas em 10 min', ip: 'Origem (código)', autor_tecnico: 'Pedido por' };
-  const quemAud = (e) => /^(portal:)?pu_/.test(e.utilizador) ? 'Cliente <span class="muted">(portal)</span>' : esc(e.utilizador) + (e.perfil ? ` <span class="muted">(${esc(PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
+  const ROTULOS_AUD = { desde: 'Desde', retoma: 'Retoma', ultimo_mes: 'Último mês', periodo: 'Período', criadas: 'Obrigações criadas', nao_aplicaveis: 'Passaram a Não aplicável', transferidos: 'Trabalhos transferidos', destino: 'Recebeu o trabalho', clientes: 'Clientes', obrigacoes: 'Obrigações', tarefas: 'Tarefas', impedimentos: 'Impedimentos', de: 'De', para: 'Para', tipo: 'Tipo', plataforma: 'Plataforma', motivo: 'Motivo', dia: 'Dia', total: 'Total', cargo: 'Cargo', cargoNome: 'Cargo', email: 'Email', conta: 'Conta', estado: 'Estado', nome: 'Nome', titulo: 'Título', perfil: 'Perfil', antes: 'Antes', depois: 'Depois', nota: 'Nota', versao: 'Versão', origem: 'Origem', permissoes: 'Permissões', ambito: 'Clientes visíveis', campos: 'Campos', canal: 'Canal', justificacao: 'Justificação', sessoesTerminadas: 'Sessões terminadas', exigir: 'Exigir palavra-passe', limite: 'Limite', revelacoes10min: 'Senhas em 10 min', ip: 'Origem (código)', autor_tecnico: 'Pedido por' };
+  const cargoLegivel = (n) => /\(antigo\)\s*$/i.test(n || '') ? String(n).replace(/\s*\(antigo\)\s*$/i, '') + ' · perfil anterior' : n;
+  const quemAud = (e) => e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador) ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : esc(e.utilizador)) + ' <span class="muted">(portal)</span>' : esc(e.utilizador) + ((e.cargoNome || e.perfil) ? ` <span class="muted">(${esc(cargoLegivel(e.cargoNome) || PERFIS_AUD[e.perfil] || e.perfil)})</span>` : '');
   // Identificadores internos viram nomes ou saem do texto; o detalhe completo fica na dica da célula.
   const detalheAud = (x) => Object.entries(x || {}).map(([k, v]) => {
-    if (v == null || v === '' || k === 'cliente') return '';
+    if (v == null || v === '' || k === 'cliente' || (k === 'cargo' && x.cargoNome)) return '';
     if (k === 'segundos') return 'Duração: ' + fmtHM(v);
     if (typeof v === 'string' && /^u_/.test(v)) return (k === 'de' ? 'Colaborador' : ROTULOS_AUD[k] || k) + ': ' + (R.users.find((u) => u.id === v)?.name || 'utilizador removido');
     if (typeof v === 'string' && (/^[a-z]{1,2}_[0-9a-f]{8,}$/.test(v) || /^[A-Z]-[0-9a-f-]{30,}$/i.test(v))) return '';
@@ -3612,12 +4206,41 @@
         { h: 'Utilizador', f: quemAud },
         { h: 'Ação', f: (e) => e.acao === 'cofre.anomalia' ? tone(NOMES_ACAO[e.acao], 'danger', 'i-alert') : esc(NOMES_ACAO[e.acao] || e.acao) }, { h: 'Cliente', f: (e) => `<span class="cli-nome" title="${esc(e.cliente)}">${esc(e.cliente)}</span>` },
         { h: 'Detalhe', cls: 'col-larga', f: (e) => `<span class="muted" title="${esc(det(e))}">${esc(detalheAud(e.detalhe))}</span>` },
-      ], eventos, { sticky: true, label: 'Registo de ações (últimos 500)', ...(v.acao || v.de || v.ate ? { emptyActions: link('#/s25-auditoria', 'Limpar filtros') } : { emptyIcon: 'i-audit', emptyTitle: 'Ainda não há ações registadas', empty: 'As ações da equipa ficam aqui por ordem de data.' }) });
+      ], eventos, { sticky: true, label: 'Registo de ações (últimos 500)', ...(v.acao || v.de || v.ate || v.cliente ? { emptyActions: link('#/s25-auditoria', 'Limpar filtros') } : { emptyIcon: 'i-audit', emptyTitle: 'Ainda não há ações registadas', empty: 'As ações da equipa ficam aqui por ordem de data.' }) });
     } catch (x) { alvo.innerHTML = x.status === 403 ? stateBox('denied', { title: 'Sem permissão para ver o registo', text: 'Só o administrador consulta o registo de ações.', actions: '' }) : stateBox('error', { title: 'Registo indisponível', text: 'O servidor não respondeu. Tente novamente.', actions: '<button type="button" class="btn btn-primary" data-auditoria-repetir>Tentar novamente</button>' }); }
   }
+  const QUANDO = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : new Date(t).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' }); };
+  // RD-UX-08: início/fim de sessão e restantes eventos de autenticação não entram nos feeds operacionais.
+  // Só a apresentação muda: o registo de auditoria e a vista técnica continuam com todos os eventos.
+  const EVENTO_AUTENTICACAO = /^(?:(?:portal|utilizador|conta)\.)*(login|logout|sessao|sessoes|reautenticacao|palavra)(\.|_|$)/;
+  const eventoOperacional = (e) => !EVENTO_AUTENTICACAO.test(String(e?.acao || ''));
+  const MOV_ICONES = [[/^(tarefa)/, 'i-tasks'], [/^(obrigac|impediment)/, 'i-check-sq'], [/^(documento|pedido)/, 'i-inbox'], [/^(cliente|clientes)/, 'i-users'], [/^horas/, 'i-clock'], [/^(acesso|cofre)/, 'i-key']];
+  const iconeMov = (acao) => (MOV_ICONES.find(([re]) => re.test(String(acao || ''))) || [0, 'i-file'])[1];
+  // Componente de atividade: ícone do tipo de evento, colaborador, ação, entidade afetada, função e hora.
+  function movimentoHtml(e) {
+    const portal = e.origem === 'portal' || /^(portal:)?pu_/.test(e.utilizador);
+    const nome = portal ? (/^(portal:)?pu_/.test(e.utilizador) ? 'Cliente' : e.utilizador) : e.utilizador;
+    const funcao = portal ? 'Portal do cliente' : (cargoLegivel(e.cargoNome) || PERFIS_AUD[e.perfil] || e.perfil || '');
+    const acaoTxt = NOMES_ACAO[e.acao] || String(e.acao).replace(/[._]/g, ' ');
+    const alerta = /anomalia|falha|erro|bloque/.test(e.acao);
+    const quando = new Date(e.em);
+    return `<li class="rd-mov${alerta ? ' rd-mov-alerta' : ''}" data-acao="${esc(e.acao)}"><span class="rd-mov-icon" aria-hidden="true">${ic(alerta ? 'i-alert' : iconeMov(e.acao))}</span><div class="rd-mov-body aud-t"><p class="rd-mov-texto"><strong>${esc(nome)}</strong> ${esc(acaoTxt.charAt(0).toLocaleLowerCase('pt-PT') + acaoTxt.slice(1))}${e.cliente ? ' · <strong>' + esc(e.cliente) + '</strong>' : ''}</p>${funcao ? `<small class="rd-mov-funcao muted">${esc(funcao)}</small>` : ''}</div><time datetime="${quando.toISOString()}">${QUANDO(e.em)}</time></li>`;
+  }
+  const movimentosHtml = (lista) => `<ul class="aud-lista rd-movimentos">${lista.map(movimentoHtml).join('')}</ul>`;
+  function audFeedCard() { return app.real && podeP('auditoria.consultar') ? `<section class="card aud-feed" aria-labelledby="h-aud"><div class="card-head"><span class="ico">${ic('i-audit')}</span><div><h2 id="h-aud">Atividade do gabinete</h2></div><span class="led-vivo" title="Atualiza sozinho a cada 30 segundos"><i aria-hidden="true"></i>Ao vivo</span><a class="more" href="#/s25-auditoria">Ver tudo →</a></div><div data-aud-feed>${stateBox('loading')}</div></section>` : ''; }
+  async function carregarFeedAud() {
+    const alvo = document.querySelector('[data-aud-feed]'); if (!alvo) return;
+    try {
+      const { eventos } = await pedir('auditoria');
+      const lista = eventos.filter(eventoOperacional).slice(0, 8);
+      alvo.innerHTML = lista.length ? movimentosHtml(lista) : '<p class="muted">Ainda não há atividade de trabalho registada.</p>';
+    } catch { alvo.innerHTML = '<p class="muted">Registo indisponível neste momento.</p>'; }
+    if (alvo.isConnected) acertarListas();
+  }
+  setInterval(() => { if (!document.hidden) carregarFeedAud(); }, 30000);
   document.addEventListener('submit', (e) => { if (!e.target.matches('[data-auditoria-filtro]')) return; e.preventDefault(); location.hash = url('s25-auditoria', Object.fromEntries(new FormData(e.target))); });
   document.addEventListener('click', (e) => { if (e.target.closest('[data-auditoria-repetir]')) carregarAuditoria(); });
-  window.addEventListener('hashchange', () => setTimeout(carregarAuditoria, 0));
+  window.addEventListener('hashchange', () => { setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); });
   async function carregarRegistoCofre() {
     const alvo = document.querySelector('[data-cofre-registo]'); if (!alvo) return;
     try {
@@ -3729,7 +4352,7 @@
     if (!cell.due || !podeImpedir(cell) && !(cell.imp || []).length) return '';
     const novo = podeImpedir(cell) ? btn('Registar impedimento', { cls: 'btn-sm', icon: 'i-plus', attrs: `data-imp="novo" ${attrsCel(y, m, c, o)}` }) : '';
     return panel('Impedimentos', (cell.imp || []).length ? `<ul class="checklist">${cell.imp.map((i) => `<li>${tone(IMP_TIPOS[i.tipo], 'warning', i.tipo === 'documentos' ? 'st-ad' : 'i-lock')}<span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(i.motivo)}<span class="sub" style="display:block">Resolve ${esc(U(i.resolve).name)}, desde ${fmtD(new Date(i.desde))}</span></span>${app.real && (podeP('obrigacoes.editar') || i.resolve === ME()) ? btn('Resolver', { cls: 'btn-sm', attrs: `data-imp="resolver" data-id="${esc(i.id)}" data-y="${y}" data-m="${m}"` }) : ''}</li>`).join('')}</ul>`
-      : '<p class="muted">Nada impede esta obrigação de avançar.</p>', novo);
+      : '<p class="muted">Nada impede esta obrigação de avançar.</p>', ((cell.imp || []).length ? `<span class="muted">${cell.imp.length === 1 ? '1 aberto' : cell.imp.length + ' abertos'}</span> ` : '') + novo);
   }
   function painelDecidir(y, m, c, o, cell) {
     if (!app.real || !cell.decidir) return '';
@@ -3776,13 +4399,13 @@
   });
 
   /* Regime de IVA por confirmar (B09) */
-  const btnRegime = (c, cls = '') => UI.validaRegras(app.perm) ? btn('Confirmar', { cls, attrs: `data-regime="${esc(c)}" aria-label="Confirmar o regime de IVA de ${esc(C(c).name)}"` }) : '';
+  const btnRegime = (c, cls = '') => UI.confirmaRegime(app.perm) ? btn('Confirmar', { cls, attrs: `data-regime="${esc(c)}" aria-label="Confirmar o regime de IVA de ${esc(C(c).name)}"` }) : '';
   const regimeTxt = (c) => opcoesIva.find(([id]) => id === c.regime)?.[1] || 'Por indicar';
   function avisosCliente(c) {
     if (!app.real) return '';
     const editar = podeEditarCliente(c) ? link(esc(url('s05-novo-cliente', { id: c.id })), 'Alterar regime', 'btn-sm') : '';
     return (c.regimePending && c.status !== 'Suspenso' ? `<div class="alert a-warn">${ic('i-alert')}<div><p><strong>Confirmar regime de IVA.</strong> Está indicado «${esc(regimeTxt(c))}», mas ninguém confirmou. Até lá não são criadas obrigações de IVA.</p><span class="actions">${btnRegime(c.id, 'btn-sm')}${editar}</span></div></div>` : '') +
-      (c.status === 'Suspenso' ? `<div class="alert a-info">${ic('i-info')}<p><strong>Cliente suspenso.</strong> ${c.lastMonth ? 'Último mês a tratar: ' + esc(mesTxt(c.lastMonth).toLowerCase()) + '. ' : ''}${esc(c.suspendedWhy || '')}</p></div>` : '');
+      (c.status === 'Suspenso' ? `<div class="alert a-info">${ic('i-info')}<p><strong>Cliente inativo.</strong> Arquivado para consulta; nunca é eliminado. ${c.lastMonth ? 'Último mês a tratar: ' + esc(mesTxt(c.lastMonth).toLowerCase()) + '. ' : ''}${esc(c.suspendedWhy || '')}</p></div>` : '');
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-regime]'); if (!b) return; const c = C(b.dataset.regime);
@@ -3843,7 +4466,7 @@
     openLayer('modal', 'Confirmar alterações', `<form id="mu-form"><p>${esc(era?.name || cliente.name)}. Nada é gravado até confirmar.</p>
       ${pede.enquadramento ? mes('desde', 'O novo enquadramento vale a partir de que mês?', 'Mês de referência. Os meses anteriores ficam como estão.') : ''}
       ${pede.retoma ? mes('retoma', 'Retomar o trabalho a partir de que mês?', 'Não são criadas obrigações dos meses em que esteve suspenso.') + (p.plano.retomar.portal ? `<label class="check"><input type="checkbox" name="reabrirPortal" checked> Reabrir o portal (${contas(p.plano.retomar.portal)})</label>` : '') : ''}
-      ${pede.suspensao ? `<div class="field"><label for="mu-motivo">Motivo da suspensão</label><select class="select" id="mu-motivo" name="motivo" required><option value="">Escolher motivo</option>${opcoes(['Pausa', 'Saída do gabinete'], '')}</select></div>
+      ${pede.suspensao ? `<div class="field"><label for="mu-motivo">Motivo da inativação</label><select class="select" id="mu-motivo" name="motivo" required><option value="">Escolher motivo</option>${opcoes(['Pausa', 'Saída do gabinete'], '')}</select></div>
         <div class="field"><label for="mu-nota">Detalhe (opcional)</label><input class="input" id="mu-nota" name="nota" maxlength="300" autocomplete="off"></div>${mes('ultimoMes', 'Último mês a tratar', 'Depois deste mês não são criadas mais obrigações.')}
         ${p.plano.suspender.portal ? `<label class="check"><input type="checkbox" name="manterPortal"> Manter o portal aberto (${contas(p.plano.suspender.portal)})</label>` : ''}` : ''}
       <div data-mu-res aria-live="polite"></div><p role="alert" class="err" data-mu-erro></p></form>`,
@@ -3900,13 +4523,13 @@
     R.accesses.splice(0, R.accesses.length, ...(d.acessos || []).map(paraAcesso));
     catalogos.clear(); for (const r of d.pastas || []) catalogos.set(r.cliente,r);
     R.docs.push(...(d.documentos || []));
-    R.leads.push(...(d.leads || []));
+    R.crm = d.crm || {}; R.leads.push(...(d.leads || []));
     bArranque(d); // B: pedidos e comunicação
     fluxo.clientes = d.clientes; fluxo.eventos = []; fluxo.tarefas = d.tarefas || []; fluxo.pronto = true;
     periodos.clear(); falhados.clear();
     R.pedidos = d.pedidos || [];
     // Períodos em falha ficam em `falhados` e cada ecrã mostra o seu erro; não bloqueiam a aplicação.
-
+    await Promise.allSettled([...refPeriodos().map(([y, m]) => carregarPeriodo(y, m)), carregarHoras(), aCarregarCrono(), carregarGeracao()]);
     fict = '';
   }
   function avisoReal() {
@@ -3927,7 +4550,7 @@
     botao.disabled = true; botao.setAttribute('aria-busy', 'true'); dCarregar();
     try { await arrancar(); } catch (x) { app.falhaArranque = x.status ? x.message : 'O servidor não respondeu.'; }
     render();
-    if (!app.falhaArranque) { setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); }
+    if (!app.falhaArranque) { setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-action="repetir-arranque"]'); if (b) dRepetirArranque(b); });
   /* <<< ESTADOS DE ARRANQUE (D, B42) <<< */
@@ -3946,7 +4569,7 @@
   const dataHoraPt = (ms) => new Date(ms).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const tomPedido = (st) => { const v = PORTAL_PEDIDO[st] || [st, 'neutral']; return tone(v[0], v[1], v[2]); };
   const tomObrig = (st) => { const v = PORTAL_OBRIG[st] || ['neutral']; return tone(st, v[0], v[1]); };
-  Object.assign(TITLES, { 'portal-entrar': 'Portal do cliente', 's02-alterar-palavra': 'Alterar palavra-passe' });
+  Object.assign(TITLES, { 'portal-entrar': 'Portal do cliente', 's02-alterar-palavra': 'Alterar palavra-passe', 's02-recuperacao-acesso': 'Recuperar palavra-passe', 's02-redefinir-palavra': 'Nova palavra-passe' });
 
   function portalLimpar(fase) { Object.assign(portalEst, { fase, eu: null, dados: null, erro: '', entregas: {} }); }
   async function portalCarregar() {
@@ -3986,7 +4609,7 @@
     <form data-portal-form="entrar" novalidate>
       <div class="field"><label for="pem">Email</label><input class="input input-lg" id="pem" name="email" type="email" autocomplete="username" required></div>
       <div class="field"><label for="ppw">Palavra-passe</label><input class="input input-lg" id="ppw" name="palavra" type="password" autocomplete="current-password" required></div>
-      <p class="muted" style="font-size:13px">Esqueceu-se da palavra-passe? Contacte o gabinete.</p>
+      <p class="muted" style="font-size:13px">Esqueceu-se da palavra-passe? <a href="#/s02-recuperacao-acesso?tipo=portal">Recuperar por e-mail</a>.</p>
       <span class="err" role="alert" hidden></span>
       <button class="btn btn-primary btn-block" type="submit">Entrar</button>
     </form><p class="muted mt-4" style="font-size:13px">É da equipa do gabinete? <a href="#/s01-login">Iniciar sessão no ERP</a></p></div>`;
@@ -4010,7 +4633,7 @@
       ${panel('O que precisamos de si', abertos.length ? `<ul class="checklist">${abertos.map((p) => `<li>${tomPedido(p.semAnexo ? 'sem_anexo' : p.estado)}<span><a href="#/s29-portal-documentos?pedido=${encodeURIComponent(p.id)}">${esc(p.titulo)}</a><br><span class="muted">Até ${dataPt(p.prazo)}</span></span></li>`).join('')}</ul>${link('#/s29-portal-documentos', 'Entregar documentos', 'btn-primary mt-4')}${faltas}`
         : faltas || stateBox('empty', { compact: true, title: 'Nada em falta', text: 'Não há pedidos de documentos por entregar.', actions: '' }))}
       ${panel('Obrigações', d.obrigacoes.length ? `<ul class="checklist">${d.obrigacoes.slice(0, 8).map((o) => `<li><span style="flex:1">${esc(o.nome)}<br><span class="muted">${esc(MONTHS[o.mes] + ' de ' + o.ano)}${o.estado === PORTAL_ATRASO ? '. ' + PORTAL_TRATAR : ''}</span></span>${tomObrig(o.estado)}</li>`).join('')}</ul>${link('#/s30-portal-obrigacoes', 'Ver todas', 'mt-4')}`
-        : stateBox('empty', { compact: true, title: 'Sem obrigações a mostrar', text: 'Ainda não há obrigações registadas para os últimos períodos.', actions: '' }))}</div>`);
+        : stateBox('empty', { compact: true, title: 'Sem obrigações a mostrar', text: portalSemObrigacoes(d), actions: '' }))}</div>`);
   }
   const portalListaEntregas = (lista) => (lista.length ? `<ul class="checklist">${lista.map((x) => { const v = PORTAL_ENTREGA[x.estado]; return `<li>${tone(v[0], v[1], v[2])}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.nome)}</span>${x.msg ? `<span class="muted">${esc(x.msg)}</span>` : ''}</li>`; }).join('')}</ul>` : '');
   function portalDocumentos(q) {
@@ -4030,12 +4653,14 @@
     }
     return page('Documentos e pedidos', 'Envie os documentos pedidos pelo gabinete. O gabinete confirma a receção e a validação.', '', `<div class="grid g-main-side">${panel('Pedidos', lista)}${detalhe}</div>`);
   }
+  // Estado vazio: explica a regra (só aparecem prazos já validados pelo gabinete) sem dizer que prazos existem.
+  const portalSemObrigacoes = (d) => d.prazosEmValidacao ? 'O gabinete ainda está a confirmar os prazos fiscais deste período. Assim que estiverem confirmados, aparecem aqui. Para saber mais, contacte o gabinete.' : 'Ainda não há obrigações registadas para os últimos períodos.';
   function portalObrigacoes() {
     const d = portalEst.dados; if (!d) return '';
     const per = (o) => MONTHS[o.mes] + ' de ' + o.ano;
     return page('Obrigações', 'Estado resumido das obrigações fiscais dos últimos dois meses de referência. Os detalhes internos do gabinete não são mostrados.', '',
       table([{ h: 'Obrigação', f: (o) => esc(o.nome) }, { h: 'Período', f: (o) => esc(per(o)) }, { h: 'Prazo legal', f: (o) => dataPt(o.prazo) }, { h: 'Estado', f: (o) => tomObrig(o.estado) + (o.estado === PORTAL_ATRASO ? `<div class="sub">${PORTAL_TRATAR}</div>` : '') }], d.obrigacoes,
-        { label: 'Obrigações', emptyTitle: 'Sem obrigações a mostrar', empty: 'Ainda não há obrigações registadas para os últimos períodos.', emptyActions: '' }));
+        { label: 'Obrigações', emptyTitle: 'Sem obrigações a mostrar', empty: portalSemObrigacoes(d), emptyActions: '' }));
   }
 
   // Entrega ficheiro a ficheiro, com estado visível de cada um (a enviar, recebido, erro).
@@ -4126,9 +4751,9 @@
   const bDados = { estado: 'carregando', aCarregar: false, contactos: [] };
   const B_PEDIDO = { aberto: ['Aberto', 'warning', 'st-ad'], recebido: ['Recebido, por validar', 'info', 'i-inbox'], validado: ['Validado', 'success', 'i-check'], sem_anexo: ['Concluído sem anexo', 'success', 'i-check'], cancelado: ['Cancelado', 'neutral', 'st-na'] };
   const bEstadoPedido = (p) => (p.semAnexo ? 'sem_anexo' : p.estado);
-  const B_PROXIMOS = { aberto: [['recebido', 'Marcar como recebido'], ['cancelado', 'Cancelar pedido']], recebido: [['validado', 'Validar documentos'], ['aberto', 'Reabrir'], ['cancelado', 'Cancelar pedido']], validado: [['aberto', 'Reabrir']], cancelado: [] };
+  const B_PROXIMOS = { aberto: [['recebido', 'Marcar como recebido'], ['cancelado', 'Cancelar pedido']], recebido: [['validado', 'Validar documentos'], ['aberto', 'Rejeitar com motivo'], ['cancelado', 'Cancelar pedido']], validado: [['aberto', 'Reabrir']], cancelado: [] };
   const B_CANAIS = { telefone: 'Telefone', email: 'Email', presencial: 'Presencial', portal: 'Portal', outro: 'Outro' };
-  const B_TIPOS = { contacto: 'Contacto', solicitacao: 'Solicitação' };
+  const B_TIPOS = { nota: 'Nota', conversa: 'Conversa', contacto: 'Contacto', solicitacao: 'Solicitação' };
   const B_ESTADOS_K = { aberto: ['Aberto', 'warning'], 'em curso': ['Em curso', 'info'], resolvido: ['Resolvido', 'success'] };
   // Mesma regra do Worker (documentos.ESCRITA): o auditor só consulta; a carteira já vem filtrada do servidor.
   // Pedidos e comunicação: criar e mudar estado seguem as permissões do cargo.
@@ -4139,9 +4764,91 @@
   function bParaPedido(p) {
     return { ...p, client: p.cliente, title: p.titulo, due: dia(p.prazo), sent: new Date(p.criadoEm), status: p.estado === 'aberto' ? 'Enviado' : p.estado === 'recebido' ? POR_VALIDAR : 'Respondido', items: [p.documentos.length, p.documentos.length] };
   }
+  // M3: listas longas chegam por páginas, seguidas por posição (cursor): um registo novo a meio não repete nem omite linhas.
+  // O total vem sempre do servidor, por isso os números não dependem do que já está carregado.
+  const NOMES_LISTA = { pedidos: 'pedidos', documentos: 'documentos', contactos: 'registos de comunicação' };
+  const JA_ABERTO = (p) => p.estado === 'aberto' || p.estado === 'recebido';
+  function carregados(tipo) { return tipo === 'pedidos' ? R.requests.length : tipo === 'documentos' ? R.docs.length : bDados.contactos.length; }
+  function barraMais(tipo, rotulo) {
+    const tot = app.totais?.[tipo]?.total;
+    const nome = NOMES_LISTA[tipo] || rotulo;
+    const quantos = tot === undefined ? '' : 'A mostrar ' + carregados(tipo) + ' de ' + tot + ' ' + nome + '. ';
+    const atualizar = '<button type="button" class="btn btn-sm btn-ghost" data-action="atualizar-listas">Atualizar</button>';
+    if (!app.mais?.[tipo]) return '<p class="muted mt-4" role="status" data-lista-total="' + tipo + '">' + esc(quantos) + atualizar + '</p>';
+    const ordem = tipo === 'pedidos' ? 'Primeiro os pedidos em aberto, por prazo.' : 'Os mais recentes primeiro.';
+    return '<div class="alert a-info mt-4" role="status" data-lista-total="' + tipo + '">' + ic('i-info') + '<p>' + esc(quantos + ordem + ' Há mais para carregar.') + '</p><button type="button" class="btn btn-sm" data-action="mais-pagina" data-tipo="' + tipo + '">Carregar mais</button>' + atualizar + '</div>';
+  }
+  // Junta itens por id (sem repetidos). 'inicio' põe os novos à frente (registos criados entretanto).
+  function juntarItens(tipo, itens, inicio) {
+    const lista = tipo === 'pedidos' ? R.requests : tipo === 'documentos' ? R.docs : bDados.contactos;
+    const novos = [];
+    for (const bruto of itens) {
+      const x = tipo === 'pedidos' ? bParaPedido(bruto) : bruto; const i = lista.findIndex((y) => y.id === x.id);
+      if (i >= 0) lista[i] = x; else novos.push(x);
+    }
+    if (inicio) lista.unshift(...novos); else lista.push(...novos);
+  }
+  function guardarResumo(tipo, r) {
+    app.totais = app.totais || {}; app.totais[tipo] = { total: r.total ?? 0, ...(r.abertos !== undefined ? { abertos: r.abertos } : {}) };
+  }
+  async function carregarMais(tipo, botao) {
+    if (botao) botao.disabled = true;
+    try {
+      const r = await pedir('pagina?tipo=' + tipo + '&depois=' + encodeURIComponent(app.proximo?.[tipo] || ''));
+      app.mais[tipo] = !!r.mais; app.proximo[tipo] = r.proximo || null; guardarResumo(tipo, r);
+      juntarItens(tipo, r.itens);
+      render();
+    } catch (x) { if (botao) botao.disabled = false; toast(x.status ? x.message : 'Servidor indisponível.', { error: true }); }
+  }
+  // Os pedidos em aberto vêm primeiro: carrega páginas até estarem todos (Painel, contadores e filtros ficam certos).
+  async function carregarAbertos() {
+    try {
+      for (let n = 0; n < 40 && app.mais?.pedidos && R.requests.filter(JA_ABERTO).length < (app.totais?.pedidos?.abertos ?? 0); n++) {
+        const r = await pedir('pagina?tipo=pedidos&depois=' + encodeURIComponent(app.proximo.pedidos || ''));
+        app.mais.pedidos = !!r.mais; app.proximo.pedidos = r.proximo || null; guardarResumo('pedidos', r); juntarItens('pedidos', r.itens);
+      }
+      render();
+    } catch { /* o botão Carregar mais continua disponível */ }
+  }
+  // Novos registos: relê a primeira página de cada lista e junta só o que falta (não mexe na posição do que já está carregado).
+  async function atualizarListas(botao) {
+    if (botao) botao.disabled = true;
+    try {
+      for (const tipo of ['pedidos', 'documentos', 'contactos']) {
+        const r = await pedir('pagina?tipo=' + tipo); guardarResumo(tipo, r); juntarItens(tipo, r.itens, true);
+      }
+      app.fichaOk = {};
+      await carregarAbertos(); render(); toast('Listas atualizadas.');
+    } catch (x) { if (botao) botao.disabled = false; toast(x.status ? x.message : 'Servidor indisponível.', { error: true }); }
+  }
+  // Ficha do cliente: traz TODOS os pedidos, documentos e registos deste cliente, venham de que página vierem.
+  async function fichaCarregar(cid) {
+    app.fichaOk = app.fichaOk || {};
+    if (app.fichaOk[cid]) return;
+    app.fichaOk[cid] = 'a-carregar';
+    try {
+      for (const tipo of ['pedidos', 'documentos', 'contactos']) {
+        let depois = '';
+        for (let n = 0; n < 60; n++) {
+          const r = await pedir('pagina?tipo=' + tipo + '&cliente=' + encodeURIComponent(cid) + (depois ? '&depois=' + encodeURIComponent(depois) : ''));
+          juntarItens(tipo, r.itens);
+          if (!r.mais) break;
+          depois = r.proximo;
+        }
+      }
+      app.fichaOk[cid] = 'ok'; render();
+    } catch { app.fichaOk[cid] = null; }
+  }
+  // Na ficha, o histórico do cliente vem completo do servidor; enquanto isso não acontece, diz-se.
+  function bFichaNota(cid) {
+    const estado = app.fichaOk?.[cid];
+    return '<p class="muted mt-4" role="status">' + (estado === 'ok' ? 'Histórico completo deste cliente. ' : 'A carregar todos os registos deste cliente… ') + '<button type="button" class="btn btn-sm btn-ghost" data-action="atualizar-listas">Atualizar</button></p>';
+  }
   function bArranque(d) {
+    app.mais = d.mais || {}; app.proximo = d.proximo || {}; app.totais = d.totais || {}; app.fichaOk = {};
     R.requests.splice(0, R.requests.length, ...(d.pedidos || []).map(bParaPedido));
     bDados.contactos = d.contactos || []; bDados.estado = 'pronto';
+    setTimeout(carregarAbertos, 0);
   }
   async function bRecarregar() {
     if (bDados.aCarregar) return;
@@ -4168,6 +4875,8 @@
     if (app.real && p.obrigacao && ['aberto', 'validado', 'cancelado'].includes(p.estado)) recarregarPeriodos().then(render, () => {});
     return novo;
   }
+  // Pré-visualização de PDF e imagens antes de validar (abre noutro separador, isolada, e fica registada).
+  function bPreLink(id) { const d = R.docs.find((x) => x.id === id); return d && /\.(pdf|png|jpe?g)$/i.test(d.name || '') ? `<a class="btn btn-sm btn-ghost" href="/api/documentos/ficheiro?id=${encodeURIComponent(d.id)}&amp;inline=1" target="_blank" rel="noopener">Pré-visualizar<span class="sr-only"> ${esc(d.name)} (abre noutro separador)</span></a>` : ''; }
   function bDocLink(id) { const d = R.docs.find((x) => x.id === id); return d ? linkFicheiro(d) : '<span class="muted">Documento fora da sua carteira</span>'; }
   // Mensagem depois de navegar ou redesenhar (render limpa as notificações).
   function bAvisar(msg, destino) {
@@ -4176,7 +4885,7 @@
   }
 
   function bPedidosReal(q) {
-    const sub = 'Nada é enviado ao cliente a partir daqui.';
+    const sub = 'O envio ao cliente por e-mail é uma ação à parte, com prévia e confirmação (abra o pedido).';
     const novo = bPode() ? btn('Novo pedido', { cls: 'btn-primary', icon: 'i-plus', attrs: 'data-b="pedido-novo"' }) : '';
     if (bDados.estado !== 'pronto') return page('Pedidos de documentos', sub, '', bCarga());
     const porFechar = q.f === 'abertos';
@@ -4199,7 +4908,7 @@
       { h: 'Documentos', f: (p) => String(p.documentos.length), cls: 'num' },
       { h: '<span class="sr-only">Ações</span>', f: (p) => btn('Abrir', { cls: 'btn-sm', attrs: `data-b="pedido-ver" data-id="${esc(p.id)}" aria-label="Abrir pedido ${esc(p.title)}"` }) }
     ], lista, { label: 'Pedidos de documentos', ...(meus.length && filtrado ? { emptyActions: link('#/s18-pedidos-documentos', 'Limpar filtros') } : { emptyIcon: 'i-inbox', emptyTitle: 'Ainda não há pedidos de documentos', empty: 'Registe o que falta receber de cada cliente e acompanhe o prazo.', emptyActions: novo }) });
-    return page('Pedidos de documentos', sub, novo, kpis + chip + superficie(filtros, tabela));
+    return page('Pedidos de documentos', sub, novo, kpis + chip + superficie(filtros, tabela) + barraMais('pedidos', R.requests.length + ' pedidos'));
   }
 
   function bNovoPedido(cid, ob) {
@@ -4213,7 +4922,7 @@
       <div class="field"><label for="bp-t">Título</label><input class="input" id="bp-t" name="titulo" maxlength="160" value="${esc(ob ? 'Documentos para ' + bNomeObrigacao(ob) : '')}" required></div>
       <div class="field"><label for="bp-d">Descrição (opcional)</label><textarea class="input" id="bp-d" name="descricao" maxlength="2000" rows="4"></textarea></div>
       <div class="field"><label for="bp-p">Prazo</label><input class="input" id="bp-p" name="prazo" type="date" value="${diaIso(prazo)}" required></div>
-      <div class="alert a-info">${ic('i-info')}<p>O pedido fica registado no ERP. Nenhuma mensagem é enviada ao cliente.</p></div>
+      <div class="alert a-info">${ic('i-info')}<p>O pedido fica registado no ERP e nada é enviado ao cliente. Para avisar por e-mail, abra o pedido e use "Enviar pedido por e-mail" (com prévia e confirmação).</p></div>
       <p role="alert" class="err" data-b-erro></p></form>`,
       `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" form="b-pedido-novo" class="btn btn-primary">Criar pedido</button>`);
     // O clique que abriu a gaveta devolvia o foco ao botão (RD-QA-01 D-3).
@@ -4251,16 +4960,18 @@
     const pode = app.real && podeP('pedidos.editar'), aceita = ['aberto', 'recebido'].includes(p.estado);
     const ligados = new Set(p.documentos.map((d) => d.documento));
     const livres = R.docs.filter((d) => d.client === p.client && !ligados.has(d.id));
-    const docs = p.documentos.length ? `<ul class="checklist">${p.documentos.map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${bDocLink(d.documento)}</span><span class="spacer"></span><span class="muted">${d.origem === 'portal' ? 'Portal' : 'Equipa'}, ${fmtD(new Date(d.em))}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda sem documentos.</p>';
+    const docs = p.documentos.length ? `<ul class="checklist">${p.documentos.map((d) => `<li>${ic('i-file', 'i-sm')}<span style="min-width:0;overflow-wrap:anywhere">${bDocLink(d.documento)}</span>${bPreLink(d.documento)}<span class="spacer"></span><span class="muted">${d.origem === 'portal' ? 'Portal' : 'Equipa'}, ${fmtD(new Date(d.em))}</span></li>`).join('')}</ul>` : '<p class="muted">Ainda sem documentos.</p>';
     const carregar = pode && aceita ? `<form data-b-form="pedido-carregar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-f">Carregar ficheiro para este pedido</label><input class="input" id="bp-f" type="file" name="ficheiro" required accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.docx,.csv,.xml"><span class="sub">Até 15 MB. Fica no cliente do pedido; um nome na convenção indica a pasta e o período.</span></div><button class="btn btn-sm" type="submit">${ic('i-upload')}Carregar e ligar</button></form>` : '';
     const ligar = pode && aceita && livres.length ? `<form data-b-form="pedido-ligar" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-l">Ligar documento já carregado</label><select class="select" id="bp-l" name="documento">${opcoes(livres.map((d) => [d.id, d.name]), '')}</select></div><button class="btn btn-sm" type="submit">Ligar documento</button></form>` : '';
     // D4: validar só com documentos; sem eles, a ação explícita Concluir sem anexo.
     const prox = pode ? B_PROXIMOS[p.estado].filter(([e]) => e !== 'validado' || p.documentos.length) : [];
     const semAnexo = pode && aceita && !p.documentos.length ? `<form data-b-form="pedido-sem-anexo" data-id="${esc(p.id)}" class="mt-4"><div class="field"><label for="bp-sa">Nota para concluir sem anexo (opcional)</label><textarea class="input" id="bp-sa" name="motivo" maxlength="500" rows="2"></textarea><span class="sub">O pedido fica como "Concluído sem anexo" e a ação é registada na auditoria.</span></div><button class="btn btn-sm" type="submit">Concluir sem anexo</button></form>` : '';
-    const estado = prox.length ? `<form data-b-form="pedido-estado" data-id="${esc(p.id)}" class="mt-4">${prox.some(([e]) => e === 'aberto') ? `<div class="field"><label for="bp-m">Motivo para reabrir</label><textarea class="input" id="bp-m" name="motivo" maxlength="500" rows="2"></textarea></div>` : ''}<div class="lead-acoes">${prox.map(([e, l]) => `<button class="btn btn-sm${['validado', 'recebido'].includes(e) ? ' btn-primary' : ''}" type="submit" name="estado" value="${e}">${esc(l)}</button>`).join('')}</div></form>` : '';
+    const estado = prox.length ? `<form data-b-form="pedido-estado" data-id="${esc(p.id)}" class="mt-4">${prox.some(([e]) => e === 'aberto') ? `<div class="field"><label for="bp-m">Motivo (obrigatório para rejeitar ou reabrir)</label><textarea class="input" id="bp-m" name="motivo" maxlength="500" rows="2"></textarea></div>` : ''}<div class="lead-acoes">${prox.map(([e, l]) => `<button class="btn btn-sm${['validado', 'recebido'].includes(e) ? ' btn-primary' : ''}" type="submit" name="estado" value="${e}">${esc(l)}</button>`).join('')}</div></form>` : '';
     const c = C(p.client), obr = bLerObrigacao(p.obrigacao);
+    const emailBtn = app.real && podeP('pedidos.criar') && p.estado === 'aberto' ? `<button type="button" class="btn btn-sm mt-4" data-b-email="${esc(p.id)}">${ic('i-inbox', 'i-sm')}Enviar pedido por e-mail…</button>` : '';
+
     return `<dl class="dl"><dt>Cliente</dt><dd>${c ? clientLink(c) : ''}</dd>${obr ? `<dt>Obrigação</dt><dd><a href="${esc(url('s09-detalhe-obrigacao', obr))}">${esc(bNomeObrigacao(p.obrigacao))}</a></dd>` : ''}<dt>Prazo</dt><dd>${fmtD(p.due)}</dd><dt>Estado</dt><dd>${bTomPedido(p)}</dd><dt>Pedido por</dt><dd>${esc(U(p.criadoPor).name)}, ${fmtD(new Date(p.criadoEm))}</dd>${p.descricao ? `<dt>Descrição</dt><dd style="white-space:pre-wrap">${esc(p.descricao)}</dd>` : ''}</dl>
-      <h3 class="mt-4">Documentos recebidos</h3>${docs}${carregar}${ligar}${estado}${semAnexo}<p role="alert" class="err" data-b-erro></p>`;
+      <h3 class="mt-4">Documentos recebidos</h3>${docs}${emailBtn}${carregar}${ligar}${estado}${semAnexo}<p role="alert" class="err" data-b-erro></p>`;
   }
 
   function bPedidosFicha(cid) {
@@ -4269,39 +4980,72 @@
     return `<ul class="fc-tk fc-pedidos">${lista.length ? lista.map((p) => `<li><button type="button" class="btn btn-ghost btn-sm" data-b="pedido-ver" data-id="${esc(p.id)}" title="${esc(p.title)}">${esc(p.title)}</button>${bTomPedido(p)}<span class="d">${fmtDs(p.due)}</span></li>`).join('') : `<li class="li-vazia">${vazio('i-inbox', 'Sem pedidos em aberto', 'Os pedidos a este cliente aparecem aqui até serem validados.')}</li>`}</ul>`;
   }
 
+  function ajustarCanalComunicacao() {
+    const tipo = document.getElementById('bk-tipo'), canal = document.getElementById('bk-canal');
+    if (tipo && canal) canal.disabled = tipo.value === 'nota';
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'bk-tipo') ajustarCanalComunicacao(); });
+  async function configurarEdicaoLeads() {
+    if (!['SG','AD'].includes(app.perfil)) return;
+    try {
+      const dados = await pedir('leads', {acao:'configuracao'});
+      openLayer('drawer', 'Autorizar edição de leads',
+        '<p>A atribuição define os leads que cada pessoa consulta. Esta autorização permite editar apenas os seus leads. Não concede acesso aos leads de outras pessoas. Administradores editam sem esta autorização.</p>' +
+        dados.utilizadores.map(u => `<form data-lead-permissao class="panel-body"><h3>${esc(u.nome)} (${esc(u.perfil)})</h3><input type="hidden" name="utilizador" value="${esc(u.id)}"><label class="check"><input type="checkbox" name="permitir" ${u.permitir ? 'checked' : ''}> Permitir editar os seus leads</label><p role="alert" data-feedback></p><button class="btn" type="submit">Guardar autorização</button></form>`).join(''), btn('Fechar', {action:'close-layer'}), () => {
+          document.querySelectorAll('[data-lead-permissao]').forEach(form => form.addEventListener('submit',async e => {
+            e.preventDefault(); const bot=form.querySelector('button'), msg=form.querySelector('[data-feedback]'); bot.disabled=true; msg.textContent='';
+            try { await pedir('leads',{acao:'permissao',utilizador:form.elements.utilizador.value,permitir:form.elements.permitir.checked}); msg.textContent='Autorização guardada.'; }
+            catch(x) { msg.textContent=x.message; } finally { bot.disabled=false; }
+          }));
+        });
+    } catch(x) { toast(x.message,{error:true}); }
+  }
   function bComunicacaoTab(c) {
-    const cab = '<h2 class="sr-only">Comunicação</h2>';
+    const cab = '<h2 class="sr-only">Comunicação</h2><p class="muted">O histórico do CRM depende do seu acesso ao lead de origem, mesmo depois da conversão em empresa.</p>';
     if (!app.real) return cab + '<div class="panel"><div class="panel-body"><p class="muted">O registo de comunicação está disponível na versão ligada ao servidor.</p></div></div>';
     if (bDados.estado !== 'pronto') return cab + bCarga();
     const lista = bContactosDe(c.id).slice().sort((a, b) => b.em - a.em);
     const pedidos = R.requests.filter((p) => p.client === c.id);
     const form = app.real && podeP('comunicacao.criar') ? `<form data-b-form="contacto-novo" data-c="${esc(c.id)}" novalidate>
-      <div class="grid g-2"><div class="field"><label for="bk-canal">Canal</label><select class="select" id="bk-canal" name="canal">${opcoes(Object.entries(B_CANAIS), 'telefone')}</select></div>
-      <div class="field"><label for="bk-tipo">Tipo</label><select class="select" id="bk-tipo" name="tipo">${opcoes(Object.entries(B_TIPOS), 'contacto')}</select></div></div>
+      <div class="grid g-2"><div class="field"><label for="bk-canal">Canal</label><select class="select" id="bk-canal" name="canal" disabled>${opcoes(Object.entries(B_CANAIS), 'telefone')}</select></div>
+      <div class="field"><label for="bk-tipo">Tipo de registo</label><select class="select" id="bk-tipo" name="tipo">${opcoes(Object.entries(B_TIPOS).filter(([k]) => k !== 'contacto'), 'nota')}</select></div></div>
       <div class="field"><label for="bk-ass">Assunto</label><input class="input" id="bk-ass" name="assunto" maxlength="160" required></div>
-      <div class="field"><label for="bk-nota">Nota (opcional)</label><textarea class="input" id="bk-nota" name="nota" maxlength="4000" rows="3"></textarea></div>
+      <div class="field"><label for="bk-nota">Texto (opcional)</label><textarea class="input" id="bk-nota" name="nota" maxlength="4000" rows="3"></textarea></div>
       ${pedidos.length ? `<div class="field"><label for="bk-ped">Pedido de documentos relacionado (opcional)</label><select class="select" id="bk-ped" name="pedido"><option value="">Nenhum</option>${opcoes(pedidos.map((p) => [p.id, p.title]), '')}</select></div>` : ''}
-      <p class="sub">Um contacto fica resolvido; uma solicitação fica em aberto até ser tratada.</p>
+      <p class="sub">Notas e conversas ficam resolvidas ao guardar. Uma solicitação fica em aberto até ser tratada.</p>
       <p role="alert" class="err" data-b-erro></p><button class="btn btn-primary" type="submit">Registar</button></form>` : '<p class="muted">O seu perfil só consulta a comunicação.</p>';
     const item = (k) => {
       const [rot, t] = B_ESTADOS_K[k.estado] || [k.estado, 'neutral'];
       const ped = k.pedido ? R.requests.find((p) => p.id === k.pedido) : null;
       const mudar = app.real && podeP('comunicacao.editar') ? `<form data-b-form="contacto-estado" data-id="${esc(k.id)}" class="lead-acoes"><label class="sr-only" for="bk-e-${esc(k.id)}">Estado de ${esc(k.assunto)}</label><select class="select" id="bk-e-${esc(k.id)}" name="estado" style="width:auto">${opcoes(Object.entries(B_ESTADOS_K).map(([v, [l]]) => [v, l]), k.estado)}</select><button class="btn btn-sm" type="submit">Atualizar estado</button></form>` : '';
-      return `<li class="bk-item"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.tipo] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
+      return `<li class="bk-item"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>${esc(k.assunto)}</b>${tone(rot, t)}</div><div class="sub">${esc(dataEvento({ at: k.em }))}, ${esc(U(k.autor).name)}, ${esc(B_CANAIS[k.canal] || k.canal)}, ${esc(B_TIPOS[k.categoria === 'legado' || !k.categoria ? k.tipo : k.categoria] || k.tipo)}${ped ? ', pedido: ' + esc(ped.title) : ''}</div>${k.nota ? `<p style="white-space:pre-wrap;margin:6px 0 0">${esc(k.nota)}</p>` : ''}${mudar}</li>`;
     };
-    const hist = lista.length ? `<ul class="bk-lista">${lista.map(item).join('')}</ul>` : vazio('i-msg', 'Ainda não há contactos registados', podeP('comunicacao.criar') ? 'Registe o primeiro no formulário Registo rápido.' : 'Os contactos com este cliente aparecem aqui.');
+    const hist = lista.length ? `<ul class="bk-lista">${lista.map(item).join('')}</ul>${bFichaNota(c.id)}` : vazio('i-msg', 'Ainda não há contactos registados', podeP('comunicacao.criar') ? 'Registe o primeiro no formulário Registo rápido.' : 'Os contactos com este cliente aparecem aqui.');
     return cab + `<div class="fc-grelha oito-quatro">${panel('Histórico de comunicação', hist, '<span class="muted">Registo interno: nada é enviado ao cliente</span>')}${panel('Registo rápido', form)}</div>`;
   }
 
   // Entradas do histórico da ficha além das obrigações: pedidos, documentos e comunicação.
   function bHistorico(cid) {
     const out = [];
+    for (const l of (R.leads || []).filter(l => l.cliente === cid)) {
+      for (const n of l.notas || []) out.push({em:new Date(n.em),t:'Nota do lead: '+n.corpo,a:n.autor});
+      for (const n of l.registos || []) out.push({em:new Date(n.criado_em),t:(n.tipo === 'conversa' ? 'Conversa simulada do lead (sem envio): ' : 'Evento do lead: ')+n.corpo,a:U(n.autor).name});
+    }
     for (const p of R.requests.filter((x) => x.client === cid)) {
       out.push({ em: new Date(p.criadoEm), t: 'Pedido de documentos criado: ' + p.title, a: U(p.criadoPor).name });
       for (const d of p.documentos) out.push({ em: new Date(d.em), t: 'Documento recebido para o pedido: ' + p.title, a: d.origem === 'portal' ? 'Portal do cliente' : 'Equipa' });
     }
+    // F-E: validação/receção de pedidos, tarefas criadas e horas registadas também contam para o histórico do cliente.
+    for (const p of R.requests.filter((x) => x.client === cid && x.estado && x.estado !== 'aberto' && x.atualizadoEm && x.atualizadoEm !== x.criadoEm)) {
+      const [verbo] = { recebido: ['Pedido recebido'], validado: ['Pedido validado'], cancelado: ['Pedido cancelado'] }[p.estado] || ['Pedido atualizado'];
+      out.push({ em: new Date(p.atualizadoEm), t: verbo + ': ' + p.title, a: 'Equipa' });
+    }
+    for (const t of (fluxo.tarefas || []).filter((x) => x.client === cid && x.criadaEm)) out.push({ em: new Date(t.criadaEm), t: 'Tarefa criada: ' + t.title + ' (prazo ' + fmtD(dia(t.due)) + ')', a: U(t.author).name });
+    // RC2: edição ou mudança de estado de tarefa (a data vem da última atualização gravada).
+    for (const t of (fluxo.tarefas || []).filter((x) => x.client === cid && x.atualizadaEm && x.criadaEm && x.atualizadaEm > x.criadaEm)) out.push({ em: new Date(t.atualizadaEm), t: 'Tarefa atualizada: ' + t.title + ' (' + String(t.col).toLowerCase() + ', prazo ' + fmtD(dia(t.due)) + ')', a: 'Equipa' });
+    for (const h of R.hours.filter((x) => x.client === cid)) out.push({ em: h.registadoEm ? new Date(h.registadoEm) : h.date, t: 'Horas registadas: ' + fmtHM(h.seconds) + (h.note ? ' · ' + h.note : ''), a: U(h.user).name });
     for (const d of R.docs.filter((x) => x.client === cid)) out.push({ em: new Date(d.at), t: 'Documento carregado: ' + d.name, a: U(d.by).name });
-    for (const k of bContactosDe(cid)) out.push({ em: new Date(k.em), t: (B_TIPOS[k.tipo] || 'Contacto') + ' por ' + (B_CANAIS[k.canal] || k.canal).toLowerCase() + ': ' + k.assunto + ' (' + (B_ESTADOS_K[k.estado]?.[0] || k.estado).toLowerCase() + ')', a: U(k.autor).name });
+    for (const k of bContactosDe(cid)) out.push({ em: new Date(k.em), t: (B_TIPOS[k.categoria === 'legado' || !k.categoria ? k.tipo : k.categoria] || 'Contacto') + ' por ' + (B_CANAIS[k.canal] || k.canal).toLowerCase() + ': ' + k.assunto + ' (' + (B_ESTADOS_K[k.estado]?.[0] || k.estado).toLowerCase() + ')', a: U(k.autor).name });
     return out;
   }
 
@@ -4321,8 +5065,7 @@
   }, true);
   function baixarCsv(nome, linhas) {
     // Fórmulas em folhas de cálculo: prefixo ' em células que começam por = + - @ e não são só números (telefones mantêm-se).
-    const cel = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^[+\d ().-]+$/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const csv = '\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n');
+    const csv = UI.csvDeLinhas(linhas);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = nome;
@@ -4344,15 +5087,13 @@
   function bExportarCarteira() {
     const lista = clientesFiltrados();
     if (!lista.length) { toast('Não há clientes na lista para exportar.', { error: true }); return; }
-    const quem = (id) => { const u = R.users.find((x) => x.id === id); return u ? (u.email || u.name) : ''; };
-    const linhas = [['nome', 'nif', 'tipo', 'estado', 'regime', 'cc', 'tecnico', 'cae', 'email', 'telefone', 'servicos'],
-      ...lista.map((c) => [c.name, soDigitos(c.nif), c.type, c.status, c.regime, quem(c.cc), quem(c.tc), c.cae || '', c.email || '', c.phone || '', (c.tags || []).join('|')])];
+    const linhas = UI.linhasCarteira(lista, R.users, !!app.real);
     baixarCsv('carteira-clientes-' + diaIso(R.TODAY) + '.csv', linhas);
     toast(`${lista.length} cliente${lista.length > 1 ? 's' : ''} exportado${lista.length > 1 ? 's' : ''} para CSV.`);
   }
 
   // Cofre: após cancelar a confirmação, o botão volta a pedi-la sem recarregar (RD-QA-01 D-4).
-  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-cv-confirmar]')) { cvUtilRecusado = false; preencherCofre(); } });
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-cv-confirmar]')) { cvUtilRecusado = false; cvUtilForcar = true; preencherCofre(); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-b]'); if (!a) return;
     if (a.dataset.b === 'cl-exportar') bExportarCarteira();
@@ -4387,10 +5128,10 @@
         const p = R.requests.find((x) => x.id === form.dataset.id);
         const estado = e.submitter?.value;
         const motivo = form.elements.motivo?.value || '';
-        if (estado === 'aberto' && !motivo.trim()) throw new Error('Indique o motivo para reabrir o pedido.');
+        if (estado === 'aberto' && !motivo.trim()) throw new Error('Indique o motivo para rejeitar ou reabrir o pedido.');
         const { pedido } = await pedir('pedidos', { acao: 'estado', id: p.id, estado, versao: p.versao, ...(estado === 'aberto' ? { motivo } : {}) });
         bGuardarPedido(pedido);
-        bAvisar('Pedido ' + B_PEDIDO[pedido.estado][0].toLowerCase() + '.');
+        bAvisar(estado === 'aberto' ? (p.estado === 'recebido' ? 'Documentos rejeitados. O pedido voltou a ficar aberto, com o motivo registado.' : 'Pedido reaberto, com o motivo registado.') : 'Pedido ' + B_PEDIDO[pedido.estado][0].toLowerCase() + '.');
       } else if (tipo === 'pedido-sem-anexo') {
         const p = R.requests.find((x) => x.id === form.dataset.id);
         const { pedido } = await pedir('pedidos', { acao: 'sem_anexo', id: p.id, versao: p.versao, motivo: form.elements.motivo?.value || '' });
@@ -4411,7 +5152,7 @@
       } else if (tipo === 'contacto-novo') {
         const b = Object.fromEntries(new FormData(form));
         if (!b.assunto.trim()) throw new Error('Indique o assunto.');
-        const { contacto } = await pedir('contactos', { acao: 'criar', cliente: form.dataset.c, canal: b.canal, tipo: b.tipo, assunto: b.assunto, nota: b.nota, ...(b.pedido ? { pedido: b.pedido } : {}) });
+        const { contacto } = await pedir('contactos', { acao: 'criar', cliente: form.dataset.c, canal: b.tipo === 'nota' ? 'outro' : b.canal, tipo: b.tipo, assunto: b.assunto, nota: b.nota, ...(b.pedido ? { pedido: b.pedido } : {}) });
         bDados.contactos.unshift(contacto);
         bAvisar('Registo guardado.');
       } else if (tipo === 'contacto-estado') {
@@ -4439,7 +5180,7 @@
   const aAtrasada = (t) => t.col !== 'Concluída' && t.due < R.TODAY;
   // O prazo interno "fecho" pertence ao Fecho mensal, retirado do MVP: fica fora da agenda, painel e trabalho em modo real.
   const aSemFecho = (rows) => app.real ? rows.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([o]) => o !== 'fecho')) })) : rows;
-  Object.assign(NOMES_ACAO, { 'cofre.pesquisado': 'Pesquisou credenciais', 'utilizador.exigencia_cofre': 'Alterou a exigência de palavra-passe no cofre', 'tarefa.editada': 'Editou tarefa', 'tarefa.estado': 'Mudou estado de tarefa', 'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro' });
+  Object.assign(NOMES_ACAO, { 'lead.criado': 'Criou lead', 'lead.estado': 'Mudou estado de lead', 'cofre.pesquisado': 'Pesquisou credenciais', 'utilizador.exigencia_cofre': 'Alterou a exigência de palavra-passe no cofre', 'tarefa.editada': 'Editou tarefa', 'tarefa.estado': 'Mudou estado de tarefa', 'horas.corrigidas': 'Corrigiu horas', 'cronometro.iniciado': 'Iniciou cronómetro', 'cronometro.descartado': 'Descartou cronómetro' });
 
   // Cronómetro: o servidor guarda e conta; aqui só se mostra o tempo desde a última resposta.
   const aCrono = { estado: null, recebido: 0, ocupado: false };
@@ -4470,7 +5211,7 @@
   function pgNav(box) {
     const nav = document.createElement('nav'); nav.className = 'pager pg-auto'; nav.setAttribute('aria-label', 'Paginação da lista');
     nav.innerHTML = `<span role="status"></span><span class="pages"><button type="button" data-pg="-1" aria-label="Página anterior">${ic('i-left', 'i-sm')}</button><button type="button" data-pg="1" aria-label="Página seguinte">${ic('i-right', 'i-sm')}</button></span>`;
-    const pe = box.closest('.bc')?.querySelector('.bc-pe') || box.closest(':is(.dash, .extra) .card')?.querySelector('.card-foot') || (/^[OU]L$/.test(box.tagName) && box.parentElement.querySelector(':scope > .fc-foot'));
+    const pe = box.closest('.bc')?.querySelector('.bc-pe') || (box.matches('[data-acomp] .panel > .table-wrap') ? box.parentElement : null) || box.closest(':is(.dash, .extra) .card')?.querySelector('.card-foot') || (/^[OU]L$/.test(box.tagName) && box.parentElement.querySelector(':scope > .fc-foot'));
     if (pe) pe.append(nav); else if (/^[OU]L$/.test(box.tagName)) box.after(nav); else box.append(nav);
     return nav;
   }
@@ -4533,7 +5274,7 @@
     pgObs.disconnect(); pgCaixas = [];
     PG_LISTAS.forEach(([caixa, sel], t) => $$(caixa).filter((b) => !b.parentElement.closest('.cv-registo')).forEach((b, i) => { pgAplicar(b, sel, pgChave(t, i)); if (b._pg) pgCaixas.push([b, sel]); }));
     $$('#conteudo .pg-auto').forEach((n) => { if (!pgCaixas.some(([b]) => b._pg.nav === n)) n.remove(); });
-    pgObs.observe($('#app'), { childList: true, subtree: true });
+    if ($('#app')) pgObs.observe($('#app'), { childList: true, subtree: true });
   }
   // Vai à página onde está o elemento (teclado no mapa, foco depois de repintar).
   function pgMostrar(el) {
@@ -4555,7 +5296,7 @@
   window.addEventListener('resize', () => requestAnimationFrame(paginarListas));
   window.addEventListener('load', paginarListas);
   ECRA_FIXO.addEventListener('change', () => clientsTable());
-  pgObs.observe($('#app'), { childList: true, subtree: true });
+  if ($('#app')) pgObs.observe($('#app'), { childList: true, subtree: true });
 
   // Repinta sem perder a posição nem o foco do botão usado.
   function aRepintar(foco) {
@@ -4577,7 +5318,7 @@
     try {
       const r = await pedir('cronometro', { acao, ...(aCrono.estado ? { versao: aCrono.estado.versao, registo: aCrono.estado.registo } : {}), ...extra });
       aDefinirCrono(r.cronometro);
-      if (r.registo) { R.hours.unshift(paraHora(r.registo)); aSomarTarefa(r.registo, r.registo.seconds); aCacheHoras(paraHora(r.registo)); msg = 'Tempo registado: ' + fmtHM(r.registo.seconds) + '.'; }
+      if (r.registo) { const todos = r.registos || [r.registo]; for (const x of todos) { R.hours.unshift(paraHora(x)); aSomarTarefa(x, x.seconds); aCacheHoras(paraHora(x)); } msg = 'Tempo registado: ' + fmtHM(todos.reduce((s, x) => s + x.seconds, 0)) + (todos.length > 1 ? ', repartido por ' + todos.length + ' dias.' : '.'); }
       else if (acao === 'descartar') msg = 'Cronómetro descartado. O tempo não foi registado.';
     } catch (x) {
       if (x.status === 404 || x.status === 409) await aCarregarCrono();
@@ -4594,7 +5335,7 @@
     if (!aPodeCronometrar() || !t.persisted) return '';
     const c = aCrono.estado;
     const b = (acao, rot, extra = '') => `<button type="button" class="btn btn-sm${acao === 'iniciar' || acao === 'retomar' ? '' : ' btn-ghost'}" data-a-crono="${acao}" data-tarefa="${esc(t.id)}" ${extra}>${acao === 'iniciar' ? ic('i-clock', 'i-sm') : ''}${esc(rot)}</button>`;
-    if (c && c.task === t.id) return `<span class="nowrap" data-a-crono-caixa="${esc(t.id)}"><span class="timer-face on" data-a-face role="timer" aria-live="off">${tmFmt(aCronoSeg() * 1000)}</span> ${c.running ? b('pausar', 'Pausar') : b('retomar', 'Retomar')}${b('finalizar', 'Finalizar')}</span>`;
+    if (c && c.task === t.id) return `<span class="crono-run" data-a-crono-caixa="${esc(t.id)}"><span class="timer-face on" data-a-face role="timer" aria-live="off">${tmFmt(aCronoSeg() * 1000)}</span> ${c.running ? b('pausar', 'Pausar') : b('retomar', 'Retomar')}${b('finalizar', 'Finalizar')}</span>`;
     return `<span data-a-crono-caixa="${esc(t.id)}">${b('iniciar', 'Cronometrar', c ? `disabled title="Já tem um cronómetro ativo. Finalize-o primeiro." aria-label="Cronometrar ${esc(t.title)} (indisponível: já tem um cronómetro ativo)"` : `aria-label="Cronometrar ${esc(t.title)}"`)}</span>`;
   }
   document.addEventListener('click', (e) => {
@@ -4687,7 +5428,7 @@
     { cls: curto ? 'btn-sm' : e === 'Concluída' ? 'btn-primary' : '', action: 'mudar-tarefa', attrs: `data-id="${esc(t.id)}" data-acao="estado" data-para="${esc(e)}" aria-label="${esc(t.title)}: mover para ${esc(e)}"` })).join('');
   function aQuadro(lista) {
     const dica = lista.some(podeAlterarTarefa) ? '<p class="k-dica">Arraste um cartão para outra coluna para mudar o estado, ou use os botões do cartão.</p>' : '';
-    return `${dica}<div class="kanban">${A_ESTADOS.map((col) => { const l = lista.filter((t) => t.col === col); return `<section class="k-col" aria-label="${col}" data-k-col="${col}"><h3>${col}<span class="muted">${l.length}</span></h3>${l.map((t) => `<article class="k-card"${podeAlterarTarefa(t) ? ` draggable="true" data-k-id="${esc(t.id)}"` : ''}><div><a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a></div><div class="sub muted">${esc(nomesTarefa(t))}${t.obr ? ' · ' + esc(aObrRotulo(t.obr)) : ''}</div>
+    return `${dica}<div class="kanban">${A_ESTADOS.map((col) => { const l = lista.filter((t) => t.col === col); return `<section class="k-col" aria-label="${col}" data-k-col="${col}"><h2>${col}<span class="muted">${l.length}</span></h2>${l.map((t) => `<article class="k-card"${podeAlterarTarefa(t) ? ` draggable="true" data-k-id="${esc(t.id)}"` : ''}><div><a href="#/s13-detalhe-tarefa?id=${esc(t.id)}">${esc(t.title)}</a></div><div class="sub muted">${esc(nomesTarefa(t))}${t.obr ? ' · ' + esc(aObrRotulo(t.obr)) : ''}</div>
       <div class="meta"><span class="avatar sm" title="${esc(U(t.owner).name)}">${esc(U(t.owner).initials)}</span>${ic('i-cal', 'i-sm')}${fmtDs(t.due)}${aAtrasada(t) ? ' ' + tone('Atrasada', 'danger', 'st-at') : ''}${t.seconds ? `<span title="Tempo registado">${ic('i-clock', 'i-sm')} ${fmtHM(t.seconds)}</span>` : ''}</div>
       <div class="acoes-linha mt-2">${aBotoesEstado(t, true)}</div></article>`).join('') || vazio('i-tasks', col === 'Concluída' ? 'Nada concluído' : 'Sem tarefas', { 'A fazer': 'As tarefas novas entram aqui.', 'Em curso': 'As tarefas iniciadas ficam aqui.', 'Concluída': 'As tarefas concluídas ficam aqui.' }[col])}</section>`; }).join('')}</div>`;
   }
@@ -4905,9 +5646,9 @@
     const formulario = podeP('horas.registar') && vista !== 'resumo' ? panel('Registar tempo', `<form data-a-form="a-horas-nova" class="grid g-2" novalidate>
       <div class="field"><label for="a-hn-dia">Data</label><input class="input" id="a-hn-dia" name="date" type="date" value="${diaIso(R.TODAY)}" max="${diaIso(R.TODAY)}" required></div>
       <div class="field"><label for="a-hn-tarefa">Tarefa (opcional)</label><select class="select" id="a-hn-tarefa" name="task"><option value="">Sem tarefa</option>${abertas}${feitas ? `<optgroup label="Concluídas">${feitas}</optgroup>` : ''}</select></div>
-      <div class="field"><label for="a-hn-cli">Cliente (sem tarefa)</label><select class="select" id="a-hn-cli" name="client"><option value="">Interno (sem cliente)</option>${carteiraVisivel().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><span class="hint">Com tarefa, o cliente é o da tarefa.</span></div>
+      <div class="field"><label for="a-hn-cli">Cliente (sem tarefa)</label><select class="select" id="a-hn-cli" name="client"><option value="">Interno</option>${carteiraVisivel().map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><span class="hint">Com tarefa, o cliente é o da tarefa.</span></div>
       <div class="field"><label for="a-hn-act">Atividade</label><select class="select" id="a-hn-act" name="activity">${ATIVIDADES.map((a) => `<option>${a}</option>`).join('')}</select></div>
-      <div class="field"><label for="a-hn-dur">Duração (1:30 ou 1,5 horas)</label><input class="input" id="a-hn-dur" name="dur" required></div>
+      <div class="field"><label for="a-hn-dur">Duração</label><input class="input" id="a-hn-dur" name="dur" placeholder="1:30 ou 1,5" required aria-describedby="a-hn-dur-aj"><span class="hint" id="a-hn-dur-aj">Horas e minutos (1:30) ou horas decimais (1,5).</span></div>
       <div class="field"><label for="a-hn-nota">Nota (opcional)</label><input class="input" id="a-hn-nota" name="note" maxlength="300"></div>
       <p role="alert" class="err" data-a-erro style="grid-column:1/-1"></p><div><button class="btn btn-primary" type="submit">Registar tempo</button></div></form>`) : '';
     return page('Registo de horas', '', '',
@@ -4953,7 +5694,7 @@
     if (r && (r.status === 200 || r.status === 401)) {
       app.real = true; avisoReal();
       if (r.status === 200) { try { await arrancar((await r.json()).utilizador); } catch { app.falhaArranque = 'Não foi possível carregar os dados.'; } }
-      render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); return;
+      render(); setTimeout(carregarRegistoCofre, 0); setTimeout(carregarAuditoria, 0); setTimeout(carregarFeedAud, 0); setTimeout(carregarAcompanhamento, 0); return;
     }
     app.real = true; app.falhaArranque = 'Servidor indisponível.'; render();
   })();
@@ -5088,32 +5829,36 @@
   const sessoesC1 = (n) => n === 1 ? '1 sessão terminada.' : n + ' sessões terminadas.';
   function permissoesC1() {
     const admin = geridor();
-    const tabs = [['utilizadores', 'Utilizadores'], ['cargos', 'Cargos e permissões']];
-    const acao = !admin ? '' : c1.tab === 'utilizadores' ? `<button type="button" class="btn btn-primary" data-c1="criar">${ic('i-plus')}Cadastrar colaborador</button>`
+    const tabs = [['utilizadores', 'Utilizadores'], ['desativadas', 'Desativadas'], ['cargos', 'Cargos e permissões']];
+    const acao = !admin ? '' : c1.tab === 'desativadas' ? '' : c1.tab === 'utilizadores' ? `<button type="button" class="btn btn-primary" data-c1="criar">${ic('i-plus')}Criar utilizador</button>`
       : `<button type="button" class="btn btn-primary" data-c1="cargo-novo">${ic('i-plus')}Adicionar cargo</button>`;
-    return page('Colaboradores e permissões', admin ? 'Cada alteração fica no registo de ações.' : 'Só o Administrador gere contas e cargos.', acao,
+    return page('Utilizadores e permissões', admin ? 'Cada alteração fica no registo de ações.' : 'Só o Administrador gere contas e cargos.', acao,
       `<div class="tabs" role="tablist" aria-label="Equipa e permissões">${tabs.map(([k, l]) => `<button type="button" role="tab" class="tab" id="c1-tab-${k}" aria-controls="c1-painel" aria-selected="${k === c1.tab}" tabindex="${k === c1.tab ? 0 : -1}" data-c1-tab="${k}">${l}</button>`).join('')}</div>
-      <div role="tabpanel" id="c1-painel" aria-labelledby="c1-tab-${c1.tab}">${c1.tab === 'utilizadores' ? `<div data-c1-utilizadores>${stateBox('loading')}</div>` : `<div data-c1-cargos>${stateBox('loading')}</div>`}</div>`);
+      <div role="tabpanel" id="c1-painel" aria-labelledby="c1-tab-${c1.tab}">${c1.tab === 'utilizadores' || c1.tab === 'desativadas' ? `<div data-c1-utilizadores>${stateBox('loading')}</div>` : `<div data-c1-cargos>${stateBox('loading')}</div>`}</div>`);
   }
   async function carregarUtilizadoresC1() {
     const alvo = document.querySelector('[data-c1-utilizadores]'); if (!alvo) return;
     const admin = geridor();
     try {
-      const { utilizadores } = await pedir('utilizadores'); c1.utilizadores = utilizadores;
+      const { utilizadores: todos } = await pedir('utilizadores'); c1.utilizadores = todos;
+      const naAba = c1.tab === 'desativadas';
+      const utilizadores = todos.filter((u) => naAba ? !u.ativo : u.ativo);
+      const nDes = todos.filter((u) => !u.ativo).length;
+      const tabDes = document.getElementById('c1-tab-desativadas'); if (tabDes) tabDes.innerHTML = 'Desativadas' + (nDes ? ` <span class="tab-n">${nDes}</span>` : '');
       const data = (t) => t ? new Date(t).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca';
       const estado = (u) => !u.ativo ? tone('Desativado', 'neutral', 'st-na') : u.bloqueado ? tone('Bloqueado (falhas)', 'warning', 'st-ad') : u.deve_mudar_pw ? tone('Palavra temporária', 'info', 'i-key') : tone('Ativo', 'success', 'i-check');
       const acoes = (u) => {
         const b = (acao, rot, cls = 'btn') => `<button type="button" class="${cls}" data-c1="${acao}" data-id="${esc(u.id)}" data-nome="${esc(u.nome)}" data-cargo="${esc(u.cargo || '')}">${esc(rot)}</button>`;
         if (!u.ativo) return b('configurar', 'Editar') + b('reativar', 'Reativar');
         const eu = u.id === app.me, no = (...x) => '<li>' + b(...x) + '</li>';
-        return b('configurar', 'Editar') + `<details class="cl-menu"><summary aria-label="Mais ações para ${esc(u.nome)}">${ic('i-dots')}</summary><ul>${eu ? '' : no('cargo-mudar', 'Mudar cargo', '') + no('repor', 'Repor palavra-passe', '')}${no('terminar', eu ? 'Terminar outras sessões' : 'Terminar sessões', '')}${eu ? '' : no('desativar', 'Desativar conta', 'perigo')}</ul></details>`;
+        return b('configurar', 'Editar') + `<details class="cl-menu"><summary aria-label="Mais ações para ${esc(u.nome)}">${ic('i-dots')}</summary><ul>${u.bloqueado ? no('desbloquear', 'Desbloquear conta', '') : ''}${eu ? '' : no('cargo-mudar', 'Mudar cargo', '') + no('repor', 'Repor palavra-passe', '')}${no('terminar', eu ? 'Terminar outras sessões' : 'Terminar sessões', '')}${eu ? '' : no('desativar', 'Desativar conta', 'perigo')}</ul></details>`;
       };
       alvo.innerHTML = table([
         { h: 'Nome', f: (u) => esc(u.nome) + (u.id === app.me ? ' <span class="muted">(você)</span>' : '') }, { h: 'Email', f: (u) => esc(u.email) },
-        { h: 'Cargo', f: (u) => esc(u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
+        { h: 'Cargo', f: (u) => esc((u.cargo_nome || PERFIS_C1[u.perfil] || u.perfil).replace(/\s*\(antigo\)\s*$/i, '')) }, { h: 'Último acesso', f: (u) => data(u.ultimo_acesso) },
         { h: 'Estado', f: estado },
         ...(admin ? [{ h: 'Sessões ativas', f: (u) => String(u.sessoes ?? 0), cls: 'num' }, { h: '<span class="sr-only">Ações</span>', f: (u) => `<div class="acoes-linha">${acoes(u)}</div>` }] : []),
-      ], utilizadores, { label: 'Utilizadores', empty: 'Sem utilizadores.' });
+      ], utilizadores, { label: naAba ? 'Contas desativadas' : 'Utilizadores', empty: naAba ? 'Nenhuma conta desativada. As contas desativadas ficam aqui para consulta e podem ser reativadas.' : 'Sem utilizadores.' });
     } catch (x) { alvo.innerHTML = stateBox('error', { compact: true, title: 'Lista indisponível', text: x.status === 403 ? 'Sem permissão para ver a equipa.' : 'Não foi possível carregar a equipa.', actions: '<button type="button" class="btn btn-primary" data-c1="utilizadores-repetir">Tentar novamente</button>' }); }
   }
 
@@ -5136,14 +5881,14 @@
   function desenharCargosC1(foco) {
     const alvo = document.querySelector('[data-c1-cargos]'); if (!alvo) return;
     const admin = geridor();
-    const etiqueta = (c) => esc(c.nome) + (c.sistema ? ' ' + tone('Sistema', 'info') : '') + (c.legado ? ' ' + tone('Cargo antigo', 'neutral') : '');
+    const etiqueta = (c) => esc(c.nome.replace(/\s*\(antigo\)\s*$/i, '')) + (c.sistema ? ' ' + tone('Sistema', 'info') : '') + (c.legado ? ' ' + tone('perfil anterior', 'neutral') : '');
     const lista = table([
       { h: 'Cargo', f: etiqueta }, { h: 'Clientes visíveis', f: (c) => ambitoC1(c.ambito) },
       { h: 'Permissões', f: (c) => c.sistema ? 'Todas' : `${c.permissoes.length} de ${totalC1()}`, cls: 'num' },
       { h: 'Contas ativas', f: (c) => String(c.utilizadores), cls: 'num' },
-      { h: '<span class="sr-only">Ações</span>', f: (c) => `<a class="btn btn-sm" href="${esc(url('s23-permissoes', { cargo: c.id }))}" data-c1-cargo-link="${esc(c.id)}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome)}</span></a>` },
+      { h: '<span class="sr-only">Ações</span>', f: (c) => `<a class="btn btn-sm" href="${esc(url('s23-permissoes', { cargo: c.id }))}" data-c1-cargo-link="${esc(c.id)}">${admin && !c.sistema ? 'Editar permissões' : 'Ver permissões'}<span class="sr-only"> de ${esc(c.nome.replace(/\s*\(antigo\)\s*$/i, "") + (c.legado ? " (perfil anterior)" : ""))}</span></a>` },
     ], c1.cargos, { label: 'Cargos', empty: 'Ainda não há cargos.', emptyActions: admin ? '<button type="button" class="btn btn-primary" data-c1="cargo-novo">Adicionar cargo</button>' : '' });
-    const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos antigos mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
+    const aviso = c1.cargos.some((c) => c.legado) ? '<p class="muted mt-4">Os cargos de perfil anterior mantêm o acesso que as contas de contabilista, técnico ou auditor já tinham. O destino dessas contas está por decidir.</p>' : '';
     alvo.innerHTML = lista + aviso;
     // Ao voltar da página do cargo, o foco regressa ao botão de onde se saiu.
     const alvoFoco = foco || c1.voltarFoco; c1.voltarFoco = null;
@@ -5234,7 +5979,7 @@
     }
   });
   function escolherCargoC1(titulo, texto, atual, okLabel, aoEscolher, soNovos) {
-    const opcoes = c1.cargos.filter((c) => !soNovos || !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    const opcoes = c1.cargos.filter((c) => !soNovos || !c.legado).map((c) => `<option value="${esc(c.id)}" ${c.id === atual ? 'selected' : ''}>${esc(cargoLegivel(c.nome))}</option>`).join('');
     openLayer('modal', titulo, `<form id="c1-escolher" novalidate><p>${esc(texto)}</p><div class="field"><label for="c1-escolher-cargo">Cargo</label><select class="select" id="c1-escolher-cargo" name="cargo">${opcoes}</select></div><p class="err" role="alert" data-c1-erro></p></form>`,
       `${btn('Cancelar', { action: 'close-layer' })}<button type="submit" class="btn btn-primary" form="c1-escolher">${esc(okLabel)}</button>`, (d) => {
         const form = $('#c1-escolher', d);
@@ -5274,7 +6019,7 @@
     const u = (c1.utilizadores || []).find((x) => x.id === id); if (!u) return;
     try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
     const ligado = u.exigir_palavra_cofre !== 0, eu = id === app.me;
-    const opcoesCargo = c1.cargos.filter((c) => !c.legado || c.id === u.cargo).map((c) => `<option value="${esc(c.id)}" ${c.id === u.cargo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    const opcoesCargo = c1.cargos.filter((c) => !c.legado || c.id === u.cargo).map((c) => `<option value="${esc(c.id)}" ${c.id === u.cargo ? 'selected' : ''}>${esc(c.nome.replace(/\s*\(antigo\)\s*$/i, ''))}</option>`).join('');
     openLayer('modal', 'Editar colaborador', `<form id="c1-config" novalidate>
       <h3 class="c1-sec">Perfil</h3>
       <div class="field"><label for="c1-ed-nome">Nome</label><input class="input" id="c1-ed-nome" name="nome" maxlength="120" required autocomplete="off" value="${esc(u.nome)}"></div>
@@ -5304,7 +6049,7 @@
         if (!perfilMuda && exigir === ligado) { closeLayer(); return; }
         botao.disabled = true; erro.textContent = '';
         try {
-          if (perfilMuda) await pedirC1('utilizadores/editar', dados, 'Para mudar a sua palavra-passe, confirme a atual.');
+          if (perfilMuda) await pedirC1('utilizadores/editar', dados, 'Para esta ação sensível, confirme a sua palavra-passe.');
           if (exigir !== ligado) await pedirC1('utilizadores/cofre', { id, exigir }, 'Para deixar de exigir a palavra-passe a esta conta, confirme a sua.');
           closeLayer(); toast('Dados de ' + nome + ' guardados.'); carregarUtilizadoresC1();
         } catch (x) {
@@ -5329,7 +6074,7 @@
         const v = Object.fromEntries(new FormData(form)); const erro = $('[data-c1-erro]', form); const botao = $('[form="c1-novo"]', d);
         if (!v.nome.trim() || !/.+@.+\..+/.test(v.email)) { erro.textContent = 'Indique o nome e um email válido.'; return; }
         botao.disabled = true; erro.textContent = '';
-        try { const r = await pedir('utilizadores', { nome: v.nome.trim(), email: v.email.trim(), cargo: v.cargo }); mostrarTemporariaC1(v.nome.trim(), r.palavra); carregarUtilizadoresC1(); }
+        try { const r = await pedirC1('utilizadores', { nome: v.nome.trim(), email: v.email.trim(), cargo: v.cargo }, 'Para esta ação sensível, confirme a sua palavra-passe.'); mostrarTemporariaC1(v.nome.trim(), r.palavra); carregarUtilizadoresC1(); }
         catch (x) { erro.textContent = x.status ? x.message : 'Servidor indisponível.'; botao.disabled = false; }
       });
     });
@@ -5370,14 +6115,15 @@
     if (acao === 'cargo-mudar') {
       try { await obterCargosC1(); } catch { toast('Não foi possível carregar os cargos.', { error: true }); return; }
       escolherCargoC1('Mudar cargo de ' + nome, 'As sessões abertas de ' + nome + ' terminam para o novo acesso valer já.', b.dataset.cargo, 'Mudar cargo', async (cargo) => {
-        const r = await pedir('utilizadores/cargo', { id, cargo }); closeLayer(); feito('Cargo alterado. ' + sessoesC1(r.sessoesTerminadas));
+        const r = await pedirC1('utilizadores/cargo', { id, cargo }, 'Para esta ação sensível, confirme a sua palavra-passe.'); closeLayer(); feito('Cargo alterado. ' + sessoesC1(r.sessoesTerminadas));
       }, true);
     }
     if (acao === 'desativar') { let t; try { t = (await pedir('utilizadores/trabalho', { id })).trabalho; } catch (x) { falhou(x); return; }
       if (Object.values(t).some(Boolean)) { desativarComDestinoC1(id, nome, t, feito); return; } }
     if (acao === 'desativar') confirmModal('Desativar ' + nome, 'A conta deixa de entrar e as sessões abertas terminam já. Pode reativá-la depois.', 'Desativar ' + nome, () => pedir('utilizadores/desativar', { id }).then(() => feito('Utilizador desativado.'), falhou), true);
-    if (acao === 'reativar') pedir('utilizadores/reativar', { id }).then(() => feito('Utilizador reativado.'), falhou);
+    if (acao === 'reativar') pedir('utilizadores/reativar', { id }).then((r) => feito(r && r.semCarteira ? 'Utilizador reativado, sem clientes atribuídos. A carteira anterior não é devolvida: atribua clientes em Carteira, se for preciso.' : 'Utilizador reativado.'), falhou);
+    if (acao === 'desbloquear') confirmModal('Desbloquear ' + nome, 'A conta volta a poder entrar já. A palavra-passe e as sessões não mudam. Fica no registo de ações.', 'Desbloquear conta', () => pedir('utilizadores/desbloquear', { id }).then(() => feito('Conta desbloqueada.'), falhou));
     if (acao === 'terminar') confirmModal('Terminar sessões', id === app.me ? 'As suas outras sessões terminam; esta continua.' : 'Todas as sessões de ' + nome + ' terminam já.', 'Terminar sessões', () => pedir('utilizadores/sessoes/terminar', { id }).then((r) => feito(sessoesC1(r.total)), falhou), true);
-    if (acao === 'repor') confirmModal('Repor palavra-passe de ' + nome, 'É gerada uma palavra-passe temporária e as sessões de ' + nome + ' terminam.', 'Repor palavra-passe', () => pedir('utilizadores/repor', { id }).then((r) => { mostrarTemporariaC1(nome, r.palavra); carregarUtilizadoresC1(); }, falhou), true);
+    if (acao === 'repor') confirmModal('Repor palavra-passe de ' + nome, 'É gerada uma palavra-passe temporária e as sessões de ' + nome + ' terminam.', 'Repor palavra-passe', () => pedirC1('utilizadores/repor', { id }, 'Para esta ação sensível, confirme a sua palavra-passe.').then((r) => { mostrarTemporariaC1(nome, r.palavra); carregarUtilizadoresC1(); }, falhou), true);
   });
 })();

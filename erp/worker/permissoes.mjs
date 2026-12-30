@@ -8,12 +8,15 @@ export const CATALOGO = [
     { acao: 'consultar', base: true },
     { chave: 'clientes.criar', acao: 'criar', rotulo: 'Criar clientes e importar CSV' },
     { chave: 'clientes.editar', acao: 'editar', rotulo: 'Editar dados do cliente' },
-    { chave: 'clientes.avenca', acao: 'especifica', rotulo: 'Definir a avença mensal' }] },
+    { chave: 'clientes.avenca', acao: 'especifica', rotulo: 'Ver e definir a avença mensal', soAdmin: true }] },
+  { area: 'leads', rotulo: 'Leads', acoes: [
+    { chave: 'leads.gerir', acao: 'especifica', rotulo: 'Ver e trabalhar leads' }] },
   { area: 'obrigacoes', rotulo: 'Obrigações fiscais', acoes: [
     { acao: 'consultar', base: true },
     { chave: 'obrigacoes.editar', acao: 'editar', rotulo: 'Alterar estado e comentar' },
     { chave: 'obrigacoes.concluir', acao: 'especifica', rotulo: 'Submeter, concluir ou marcar não aplicável', requer: ['obrigacoes.editar'] },
-    { chave: 'obrigacoes.regras', acao: 'especifica', rotulo: 'Validar regras e confirmar regime de IVA' }] },
+    { chave: 'obrigacoes.regras', acao: 'especifica', rotulo: 'Confirmar regime de IVA' },
+    { chave: 'obrigacoes.validar_regras', acao: 'especifica', rotulo: 'Validar regras fiscais', soAdmin: true }] },
   { area: 'tarefas', rotulo: 'Tarefas', acoes: [
     { acao: 'consultar', base: true },
     { chave: 'tarefas.criar', acao: 'criar', rotulo: 'Criar tarefas' },
@@ -49,6 +52,8 @@ export const CATALOGO = [
     { chave: 'equipa.consultar', acao: 'consultar', rotulo: 'Ver a equipa e os cargos' },
     { chave: 'equipa.gerir', acao: 'especifica', rotulo: 'Gerir contas da equipa', soAdmin: true },
     { chave: 'cargos.gerir', acao: 'especifica', rotulo: 'Criar cargos e editar permissões', soAdmin: true }] },
+  { area: 'acompanhamento', rotulo: 'Acompanhamento da produção', acoes: [
+    { chave: 'acompanhamento.consultar', acao: 'consultar', rotulo: 'Ver documentos em atraso, entregas e atividade da equipa' }] },
   { area: 'auditoria', rotulo: 'Auditoria', acoes: [
     { chave: 'auditoria.consultar', acao: 'consultar', rotulo: 'Consultar o registo de ações' }] },
 ];
@@ -63,26 +68,43 @@ export const ADMINISTRADOR = 'administrador';
 export const INICIAIS = {
   administrador: { nome: 'Administrador', sistema: 1, legado: null, ambito: 'todos', permissoes: TODAS },
   administrativo: { nome: 'Administrativo', sistema: 0, legado: null, ambito: 'todos', permissoes: [
-    'clientes.criar', 'clientes.editar', 'clientes.avenca', 'obrigacoes.editar', 'obrigacoes.concluir', 'obrigacoes.regras', 'tarefas.criar', 'tarefas.editar', 'tarefas.editar_todas',
-    'horas.registar', 'horas.consultar_equipa', 'horas.gerir_equipa', 'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar',
-    'acessos.criar', 'acessos.editar', 'cofre.revelar', 'portal.consultar', 'portal.criar', 'portal.editar', 'equipa.consultar'] },
+    'clientes.criar', 'clientes.editar', 'obrigacoes.editar', 'obrigacoes.concluir', 'obrigacoes.regras', 'tarefas.criar', 'tarefas.editar', 'tarefas.editar_todas',
+    'horas.registar', 'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar',
+    'acessos.criar', 'acessos.editar', 'cofre.revelar', 'portal.consultar', 'portal.criar', 'portal.editar'] },
+  // Cargos antigos: só para contas já existentes de instalações anteriores (a migração 0031 move-as e apaga estes cargos).
+  // Não são oferecidos a contas novas nem aparecem como cargos pré-definidos.
   'legado-cc': { nome: 'Contabilista (antigo)', sistema: 0, legado: 'CC', ambito: 'carteira', permissoes: [
     'clientes.criar', 'clientes.editar', 'obrigacoes.editar', 'obrigacoes.concluir', 'tarefas.criar', 'tarefas.editar', 'horas.registar', 'horas.consultar_equipa',
     'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar', 'portal.consultar', 'portal.criar', 'portal.editar'] },
   'legado-tc': { nome: 'Técnico (antigo)', sistema: 0, legado: 'TC', ambito: 'carteira', permissoes: [
     'obrigacoes.editar', 'tarefas.criar', 'tarefas.editar', 'horas.registar', 'documentos.criar', 'pedidos.criar', 'pedidos.editar', 'comunicacao.criar', 'comunicacao.editar'] },
-  // auditoria.consultar acrescentada pela migração 0018 (decisão de 15/12).
   'legado-au': { nome: 'Auditor (antigo)', sistema: 0, legado: 'AU', ambito: 'todos', permissoes: ['horas.consultar_equipa', 'auditoria.consultar'] },
 };
+// Cargos normais oferecidos a contas novas (sem o rótulo "antigo"). Criados na primeira utilização, sem migração, e nunca
+// alteram os existentes (INSERT OR IGNORE). O "Proprietário" é só de leitura: acompanha a produção, não altera nada.
+export const PADRAO = {
+  proprietario: { nome: 'Proprietário', ambito: 'todos', permissoes: ['acompanhamento.consultar'] },
+};
+// Instruções (não executadas) que criam os cargos padrão em falta, para entrarem no lote da ação que depende deles
+// (RD-INTEGRITY-003 F1: sem lote próprio, uma criação que falha deixava cargos sem rasto).
+export function cargosPadraoInstrucoes(db) {
+  const agora = Date.now();
+  return Object.entries(PADRAO).map(([id, c]) => db.prepare('INSERT OR IGNORE INTO cargos (id,nome,sistema,legado,ambito,permissoes,ver,criado_em,atualizado_em) VALUES (?,?,0,NULL,?,?,1,?,?)')
+    .bind(id, c.nome, c.ambito, JSON.stringify([...c.permissoes].sort()), agora, agora));
+}
+export async function garantirCargosPadrao(db) { await db.batch(cargosPadraoInstrucoes(db)); }
 export const CARGO_DO_PERFIL = { SG: 'administrador', AD: 'administrador', AF: 'administrativo', CC: 'legado-cc', TC: 'legado-tc', AU: 'legado-au' };
 // Código guardado em utilizadores.perfil (coluna antiga com CHECK) para cargos novos: AU nunca dá acesso por si, falha fechado.
 export const PERFIL_DO_CARGO = (c) => (c?.sistema ? 'AD' : c?.id === 'administrativo' ? 'AF' : c?.legado || 'AU');
 
-export async function garantirCargoInicial(db, id) {
-  const c = INICIAIS[id]; if (!c) return;
-  await db.prepare('INSERT OR IGNORE INTO cargos (id,nome,sistema,legado,ambito,permissoes,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,1,?,?)')
-    .bind(id, c.nome, c.sistema, c.legado, c.ambito, JSON.stringify(c.permissoes), Date.now(), Date.now()).run();
+export function cargoInicialInstrucao(db, id) {
+  const c = INICIAIS[id]; if (!c) return null;
+  return db.prepare('INSERT OR IGNORE INTO cargos (id,nome,sistema,legado,ambito,permissoes,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,1,?,?)')
+    .bind(id, c.nome, c.sistema, c.legado, c.ambito, JSON.stringify(c.permissoes), Date.now(), Date.now());
 }
+export async function garantirCargoInicial(db, id) { const s = cargoInicialInstrucao(db, id); if (s) await s.run(); }
+// Cargo (linha) que a criação de uma conta usaria: o existente ou, se ainda não foi semeado, a definição padrão/inicial.
+export const cargoPrevisto = (id) => (PADRAO[id] ? { id, nome: PADRAO[id].nome, sistema: 0, legado: null } : INICIAIS[id] ? { id, ...INICIAIS[id] } : null);
 
 // Acesso efetivo: cargo de sistema tem tudo; sem cargo, nada (falha fechado).
 export function acessoDe(cargo) {

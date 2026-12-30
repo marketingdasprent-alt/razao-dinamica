@@ -104,3 +104,6 @@ Pedido do Luiz: os cartões deixam de encolher até à altura do conteúdo. A á
 
 ## 2026-12-17: critério do MVP de 18/12
 Decisão do Luiz: o prazo de 18/12/2026 mantém-se e o MVP é a homologação validada por ele, com dados sintéticos. A produção com dados reais fica fora deste marco e mantém os bloqueios de `docs/PRODUCTION_GATE.md`.
+
+## 2026-12-20: correções da auditoria final RD-EXCELLENCE-001 (propostas do DEV, a confirmar pelo Luiz)
+Alterações seguras e reversíveis, sem dados reais: (1) migração 0027 com índices no registo de ações e coluna de atividade nas sessões do portal; (2) o portal passa a terminar a sessão após 60 min sem atividade (a equipa mantém 30 min) e a limitar falhas por IP como a equipa (20 em 15 min); o valor de 60 min é uma proposta, ajustável em `worker/portal.mjs`; (3) retenção do registo de ações só atua se existir `AUDITORIA_RETENCAO_DIAS` (mínimo 90); sem a variável nada é apagado, porque os prazos legais aguardam validação jurídica; (4) títulos sem saltos de nível para leitores de ecrã. Reversão: repor `worker/portal.mjs`, `worker/auditoria.mjs`, `backoffice/app.js` e os índices (`DROP INDEX auditoria_em, auditoria_util_acao_em`).

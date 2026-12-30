@@ -1,0 +1,7 @@
+{
+  "ambiente": "http://127.0.0.1:8804",
+  "segundosGuardados": 1.337,
+  "pausasExcluidas": true,
+  "tresClientesSeparados": true,
+  "novaSessaoPreservada": true
+}

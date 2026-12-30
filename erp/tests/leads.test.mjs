@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, pedido, falha } from './_helpers.mjs';
+import { ambiente, ambienteLeads, pedido, falha } from './_helpers.mjs';
 import { tratar, MODULOS_OCULTOS } from '../worker/index.mjs';
 // D03 esconde leads da API; o código continua testado com o módulo reativado só neste processo.
 MODULOS_OCULTOS.delete('leads');
@@ -14,7 +14,8 @@ const contacto = { nome: 'Rita', apelido: 'Ensaio', email: 'rita@exemplo.test', 
 const site = (env, b, extra = {}) => tratar(new Request('http://x.test/api/publico/lead', { method: 'POST', headers: { origin: 'https://www.razaodinamica.pt', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9', ...extra }, body: typeof b === 'string' ? b : JSON.stringify(b) }), env);
 
 test('leads: criar, avançar no pipeline com versão e anotar', async () => {
-  const { env, ck } = await ambiente();
+  const { env, ck, ids } = await ambienteLeads();
+  await env.DB.prepare('INSERT INTO crm_permissoes VALUES (?,1)').bind(ids.af).run();
   const { lead } = await (await post(env, ck.af, { acao: 'criar', lead: { ...contacto, consentimento: false } })).json();
   assert.equal(lead.estado, 'Novo'); assert.equal(lead.versao, 1); assert.equal(lead.origem, 'manual');
   assert.equal(await falha(post(env, ck.af, { acao: 'estado', id: lead.id, versao: 9, estado: 'Contactado' })), 409);
@@ -29,18 +30,20 @@ test('leads: criar, avançar no pipeline com versão e anotar', async () => {
 });
 
 test('leads: permissões por perfil', async () => {
-  const { env, ck } = await ambiente();
+  const { env, ck, ids } = await ambienteLeads();
+  for(const id of [ids.af,ids.cc1]) await env.DB.prepare('INSERT INTO crm_permissoes VALUES (?,1)').bind(id).run();
   assert.equal(await falha(post(env, ck.tc1, { acao: 'criar', lead: contacto })), 403);
   assert.equal(await falha(post(env, ck.au, { acao: 'criar', lead: contacto })), 403);
   await post(env, ck.cc1, { acao: 'criar', lead: contacto });
-  assert.equal((await arranque(env, ck.au)).length, 1); // auditor consulta
+  assert.equal((await arranque(env, ck.au)).length, 0); // auditor consulta
   assert.equal((await arranque(env, ck.tc1)).length, 0); // técnico não vê leads
   assert.equal(await falha(post(env, ck.af, { acao: 'criar', lead: { ...contacto, email: 'x' } })), 422);
   assert.equal(await falha(post(env, ck.af, { acao: 'estado', id: 'l_nao', versao: 1, estado: 'Novo' })), 404);
 });
 
 test('leads: converter cria o cliente na mesma base e liga-o ao lead', async () => {
-  const { env, ids, ck } = await ambiente();
+  const { env, ids, ck } = await ambienteLeads();
+  await env.DB.prepare('INSERT INTO crm_permissoes VALUES (?,1)').bind(ids.af).run();
   const { lead } = await (await post(env, ck.af, { acao: 'criar', lead: contacto })).json();
   const cliente = { id: 'c_alheio', name: 'Exemplo Beta, Lda', nif: '501442600', type: 'Coletiva', status: 'Em onboarding', regime: 'mensal', firstMonth: '2024-01', cc: ids.cc1, tc: ids.tc1, email: contacto.email, tags: ['Contabilidade'] };
   assert.equal(await falha(post(env, ck.af, { acao: 'converter', id: lead.id, versao: 1, cliente: { ...cliente, nif: '123' } })), 422);
@@ -58,7 +61,7 @@ test('leads: converter cria o cliente na mesma base e liga-o ao lead', async () 
 });
 
 test('endpoint público: cria sem sessão, sem devolver dados, com consentimento obrigatório', async () => {
-  const { env, ck } = await ambiente();
+  const { env, ck } = await ambienteLeads();
   const r = await site(env, contacto);
   assert.equal(r.status, 201); assert.deepEqual(await r.json(), { ok: true });
   assert.equal(r.headers.get('access-control-allow-origin'), 'https://www.razaodinamica.pt');
@@ -79,7 +82,7 @@ test('endpoint público: cria sem sessão, sem devolver dados, com consentimento
 });
 
 test('endpoint público: honeypot, reenvio e limite por IP', async () => {
-  const { env } = await ambiente();
+  const { env } = await ambienteLeads();
   const conta = async () => (await env.DB.prepare('SELECT count(*) n FROM leads').first()).n;
   assert.equal((await site(env, { ...contacto, website: 'http://spam.test' })).status, 201);
   assert.equal(await conta(), 0); // honeypot: mesma resposta, nada gravado
@@ -91,7 +94,7 @@ test('endpoint público: honeypot, reenvio e limite por IP', async () => {
 });
 
 test('importar-leads: gera SQL idempotente a partir do export do Supabase', async () => {
-  const { env, ck } = await ambiente();
+  const { env, ck } = await ambienteLeads();
   const leads = [
     { id: '7f9c2a10-0000-4000-8000-000000000001', nome: 'Ana', apelido: "D'Ensaio", email: 'ana@exemplo.test', empresa: null, ddi: '+351', telefone: '912000111', servico: 'IRS', mensagem: 'Olá', consentimento: true, origem: 'home', estado: 'Proposta enviada', device_type: 'desktop', criado_em: '2026-11-02T10:00:00Z' },
     { id: '7f9c2a10-0000-4000-8000-000000000002', nome: '', email: 'sem-nome@exemplo.test', estado: 'Novo', criado_em: '2026-11-03T10:00:00Z' },
@@ -100,7 +103,7 @@ test('importar-leads: gera SQL idempotente a partir do export do Supabase', asyn
   const { sql, erros } = paraSql(leads, notas);
   assert.equal(erros.length, 1); assert.match(erros[0], /sem-nome|nome/i);
   for (let i = 0; i < 2; i++) for (const s of sql.split(';\n').filter((x) => x.trim())) await env.DB.prepare(s).run();
-  const l = await arranque(env, ck.af);
+  const l = await arranque(env, ck.sg);
   assert.equal(l.length, 1); assert.equal(l[0].apelido, "D'Ensaio"); assert.equal(l[0].estado, 'Proposta enviada');
   assert.equal(l[0].criadoEm, Date.parse('2026-11-02T10:00:00Z')); assert.equal(l[0].notas[0].autor, 'CRM anterior');
 });

@@ -1,6 +1,7 @@
 // Apenas para wrangler dev --local. Armazenamento emulado no computador.
+// database_id fictício de propósito (RD-INTEGRITY-003): o de produção está só em wrangler.jsonc; este ficheiro nunca deve tocar em produção.
 {
-  "name": "rd-erp-local",
+  "name": "rd-erp",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
@@ -19,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "rd-erp",
-      "database_id": "31c4f2f6-85e3-4fd7-a239-edb74c202716",
+      "database_id": "00000000-0000-4000-8000-000000000000",
       "migrations_dir": "migrations"
     }
   ],

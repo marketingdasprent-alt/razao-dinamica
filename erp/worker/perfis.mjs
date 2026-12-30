@@ -6,7 +6,7 @@ export const PERFIS = ['SG', 'CC', 'TC', 'AF', 'AD', 'AU'];
 export const ADMINISTRA = ['SG', 'AD']; // contas, permissões, registo de ações e registo do cofre
 export const CARTEIRA_TODA = ['SG', 'AD', 'AF', 'AU']; // CC e TC só veem a sua carteira (clientes.podeLer)
 export const ESCREVE_CARTEIRA = ['SG', 'AD', 'AF', 'CC'];
-export const VE_EQUIPA = ['SG', 'AD', 'AF'];
+export const VE_EQUIPA = ['SG', 'AD'];
 export const REVELA = ['SG', 'AD', 'AF']; // ver utilizadores e senhas do cofre
 export const GUARDA_COFRE = ['SG', 'AD', 'AF']; // gravar credenciais e gerir acessos
 

@@ -1,10 +1,10 @@
 Estado: Proposto
 # Razão Dinâmica ERP
-Primeira fatia local de S04/S05 para validar o cadastro com dados fictícios.
+ERP de gestão para gabinetes de contabilidade em Portugal. **A aplicação real** é o `backoffice/` (interface sem framework) servido por um Worker Cloudflare (`worker/`) sobre D1 (`migrations/`, 0001 a 0027). `src/` (React/Vite) e `server/` são o protótipo inicial de S04/S05 e **não** são o produto; `npm run build` só compila `src/`. Ver `docs/auditoria-final/09-ARQUITETURA.md` e `DECISIONS.md`.
 
-Requer Node 24 ou superior. A partir de `erp/`, execute `npm ci`, `npm run check` e `npm run dev`. Utilize o endereço local apresentado pelo Vite.
+Requer Node 24 ou superior. A partir de `erp/`, execute `npm ci` e `npm run check` (tipos, 338 testes e build). Para trabalhar na interface real use o percurso operacional abaixo (`npm run dev:ensaio-ux`).
 
-A primeira fatia permite listar, pesquisar e criar clientes fictícios. Os registos persistem exclusivamente no armazenamento do navegador. Use um único separador para escrever dados. A autenticação, o armazenamento partilhado, o NIF, a carteira e a importação pertencem às fatias seguintes e requerem a fundação de identidade e RLS. Utilize apenas códigos, nomes e tipos fictícios neste ambiente.
+Sobre o protótipo `src/` (histórico): a primeira fatia permite listar, pesquisar e criar clientes fictícios. Os registos persistem exclusivamente no armazenamento do navegador. Use um único separador para escrever dados. A autenticação, o armazenamento partilhado, o NIF, a carteira e a importação pertencem às fatias seguintes e requerem a fundação de identidade e RLS. Utilize apenas códigos, nomes e tipos fictícios neste ambiente.
 
 ## Percurso operacional local
 

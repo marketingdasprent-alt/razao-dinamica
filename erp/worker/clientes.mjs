@@ -1,7 +1,7 @@
 import { Falha, aleatorio } from './util.mjs';
 import { planear } from './mudancas.mjs';
-import { gerar, gerarCliente, mesesDoCliente } from './geracao.mjs';
-import { auditar } from './auth.mjs';
+import { gerar, gerarCliente, mesesDoCliente, emFalta, inserir } from './geracao.mjs';
+import { auditar, registoAuditoria } from './auth.mjs';
 import { tem, exigir, podeLer as leCarteira, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 const ESTADOS = ['Ativo', 'Em onboarding', 'Suspenso'];
@@ -24,10 +24,10 @@ export const podeLer = (sessao, c) => leCarteira(sessao, c);
 const podeEditar = (sessao, c) => tem(sessao, 'clientes.editar') && podeLer(sessao, c);
 
 // Forma esperada pelo front-end (nomes curtos herdados do protótipo).
-export const paraFront = (l) => ({
+export const paraFront = (l, verAvenca = true) => ({
   id: l.id, name: l.nome, nif: l.nif.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'), type: l.tipo, status: l.estado, regime: l.regime,
   cc: l.cc, tc: l.tc, cae: l.cae, caeLabel: l.cae_label, email: l.email, phone: l.telefone, tags: JSON.parse(l.servicos),
-  workers: l.trabalhadores, contab: l.contab, intracom: !!l.intracom, selo: !!l.selo, naoRes: !!l.nao_res, fee: l.honorario, since: l.desde, firstMonth: l.primeiro_mes, lastMonth: l.ultimo_mes, suspendedWhy: l.suspenso_motivo, regimePending: !!l.regime_por_definir, debt: 0, ver: l.ver,
+  workers: l.trabalhadores, contab: l.contab, intracom: !!l.intracom, selo: !!l.selo, naoRes: !!l.nao_res, fee: verAvenca ? l.honorario : undefined, since: l.desde, firstMonth: l.primeiro_mes, lastMonth: l.ultimo_mes, suspendedWhy: l.suspenso_motivo, regimePending: !!l.regime_por_definir, debt: 0, ver: l.ver,
   extra: JSON.parse(l.dados || '{}'),
 });
 
@@ -50,7 +50,7 @@ function extra(entrada, anterior) {
 
 export async function listar(db, sessao) {
   const { results } = await db.prepare('SELECT * FROM clientes ORDER BY nome COLLATE NOCASE').all();
-  return results.filter((c) => podeLer(sessao, c)).map(paraFront);
+  return results.filter((c) => podeLer(sessao, c)).map((c) => paraFront(c, tem(sessao, 'clientes.avenca')));
 }
 
 // Primeiro mês de referência a tratar: AAAA-MM do formulário ou MM/AAAA das folhas. Devolve '' se for inválido.
@@ -80,7 +80,9 @@ async function validar(db, sessao, entrada, anterior) {
   const achar = async (v, lugar) => {
     // Responsável que não mudou: uma conta entretanto desativada não trava a edição dos outros campos.
     if (anterior && v === anterior[lugar]) return v;
-    const u = await db.prepare('SELECT id, cargo FROM utilizadores WHERE (id = ? OR email = ?) AND ativo = 1').bind(v, v.toLowerCase()).first();
+    let u = await db.prepare('SELECT id, cargo FROM utilizadores WHERE (id = ? OR email = ?) AND ativo = 1').bind(v, v.toLowerCase()).first();
+    // Folhas exportadas por quem não vê emails trazem o nome: aceita-se só se for único entre as contas ativas.
+    if (!u) { const { results: n } = await db.prepare('SELECT id, cargo FROM utilizadores WHERE nome = ? COLLATE NOCASE AND ativo = 1 LIMIT 2').bind(v.trim()).all(); if (n.length === 1) u = n[0]; }
     const l = u ? lugarResponsavel(await carregarAcesso(db, u)) : '';
     return l === 'ambos' || l === lugar ? u.id : undefined;
   };
@@ -122,7 +124,13 @@ export async function previa(db, sessao, entrada, mudanca) {
   return { pede, faltam, plano, marca };
 }
 
-export async function gravar(db, sessao, entrada, mudanca = null, marca = null) {
+// O cliente já está guardado e auditado. Gerar o plano é um passo seguinte e repetível (rotina diária e "Repetir" no Painel):
+// se falhar, isso não pode transformar um cliente criado em resposta de erro nem duplicá-lo numa repetição do utilizador.
+async function geracaoSecundaria(db, id) {
+  try { await gerarCliente(db, id); } catch (e) { console.error('geração das obrigações adiada', id, String(e?.message || e)); }
+}
+
+export async function gravar(db, sessao, entrada, mudanca = null, marca = null, conversao = null) {
   if (!entrada || typeof entrada !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
   exigir(sessao, entrada.id ? 'clientes.editar' : 'clientes.criar', 'O seu cargo tem acesso só de leitura à carteira.');
   const agora = Date.now();
@@ -141,22 +149,33 @@ export async function gravar(db, sessao, entrada, mudanca = null, marca = null) 
     // O rótulo do CAE só se mantém se o CAE não mudou. Versão diferente dá NULL em "ver" e desfaz o lote inteiro.
     const dados = db.prepare(`UPDATE clientes SET nome=?,nif=?,tipo=?,estado=?,regime=?,cc=?,tc=?,cae=?,cae_label=?,email=?,telefone=?,servicos=?,trabalhadores=?,contab=?,honorario=?,intracom=?,selo=?,nao_res=?,desde=?,primeiro_mes=?,dados=?,regime_por_definir=?,ultimo_mes=?,suspenso_motivo=?,ver=CASE WHEN ver=? THEN ver+1 END,atualizado_em=?
       WHERE id=?`).bind(c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.cae === anterior.cae ? anterior.cae_label : '', c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.primeiro_mes, c.dados, c.regime_por_definir, c.ultimo_mes, c.suspenso_motivo, anterior.ver, agora, anterior.id);
-    try { await db.batch([dados, ...p.stmts]); } catch (e) {
+    // Alteração, plano de obrigações e auditoria no mesmo lote (cobre mudança de regime e suspensão).
+    const rasto = registoAuditoria(db, sessao.id, 'cliente.alterado', 'cliente', anterior.id, { campos: Object.keys(c).filter((k) => String(c[k]) !== String(anterior[k])), ...p.resumo });
+    try { await db.batch([dados, ...p.stmts, rasto]); } catch (e) {
       if (/NOT NULL/i.test(String(e.message))) throw new Falha(409, 'O cliente foi alterado. Volte à ficha e tente novamente.', { previa: true });
       throw e;
     }
     // Sem decisões em jogo, uma falha a gerar fica registada e não impede de guardar.
-    if (!p.gerado) await gerarCliente(db, anterior.id);
-    await auditar(db, sessao.id, 'cliente.alterado', 'cliente', anterior.id, { campos: Object.keys(c).filter((k) => String(c[k]) !== String(anterior[k])), ...p.resumo });
-    return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(anterior.id).first());
+    if (!p.gerado) await geracaoSecundaria(db, anterior.id);
+    return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(anterior.id).first(), tem(sessao, 'clientes.avenca'));
   }
   const id = 'c_' + aleatorio(8);
-  await db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,dados,criado_em,atualizado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.primeiro_mes, c.dados, agora, agora).run();
-  await db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify([id])).run();
-  await auditar(db, sessao.id, 'cliente.criado', 'cliente', id);
-  await gerarCliente(db, id);
-  return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(id).first());
+  const criar = db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,dados,criado_em,atualizado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, c.desde, c.primeiro_mes, c.dados, agora, agora);
+  const enquadrar = db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify([id]));
+  if (conversao) {
+    // Cliente novo, sem histórico anterior. Gerar com as mesmas regras da admissão.
+    const novo = { ...c, id, regime_por_definir: 0, ultimo_mes: '' };
+    const linhas = emFalta(novo, [], new Set(), mesesDoCliente(novo, new Date(agora)));
+    const lote = [criar, ...conversao(id), enquadrar,
+      registoAuditoria(db, sessao.id, 'cliente.criado', 'cliente', id)];
+    for (let i = 0; i < linhas.length; i += 1000) lote.push(inserir(db, linhas.slice(i, i + 1000)));
+    await db.batch(lote);
+  } else {
+    await db.batch([criar, enquadrar, registoAuditoria(db, sessao.id, 'cliente.criado', 'cliente', id)]);
+    await geracaoSecundaria(db, id);
+  }
+  return paraFront(await db.prepare('SELECT * FROM clientes WHERE id = ?').bind(id).first(), tem(sessao, 'clientes.avenca'));
 }
 
 function lerCsv(texto) {
@@ -207,10 +226,10 @@ export async function importar(db, sessao, csv) {
   if (linhas.some((l) => l.erro)) throw new Falha(422, 'Corrija os erros da prévia antes de importar.');
   const agora = Date.now(); const ano = new Date().getFullYear();
   const ids = linhas.map(() => 'c_' + aleatorio(8));
-  await db.batch(linhas.map(({ cliente: c }, i) => db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,criado_em,atualizado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(ids[i], c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, ano, c.primeiro_mes, agora, agora)));
-  await db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify(ids)).run();
-  await auditar(db, sessao.id, 'clientes.importados', 'cliente', null, { total: linhas.length });
+  await db.batch([...linhas.map(({ cliente: c }, i) => db.prepare(`INSERT INTO clientes (id,nome,nif,tipo,estado,regime,cc,tc,cae,email,telefone,servicos,trabalhadores,contab,honorario,intracom,selo,nao_res,desde,primeiro_mes,criado_em,atualizado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(ids[i], c.nome, c.nif, c.tipo, c.estado, c.regime, c.cc, c.tc, c.cae, c.email, c.telefone, c.servicos, c.trabalhadores, c.contab, c.honorario, c.intracom, c.selo, c.nao_res, ano, c.primeiro_mes, agora, agora)),
+    db.prepare(ENQUADRAMENTO).bind(sessao.id, agora, JSON.stringify(ids)),
+    registoAuditoria(db, sessao.id, 'clientes.importados', 'cliente', null, { total: linhas.length })]);
   const { results } = await db.prepare('SELECT * FROM clientes WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all();
   await gerar(db, results, (c) => mesesDoCliente(c));
   return linhas.length;

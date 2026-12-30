@@ -20,9 +20,11 @@ async function montar() {
   const revelar = (id, k) => post('/api/cofre/revelar', { id, motivo: 'ver' }, k);
   const exigir = (k, v, por) => post('/api/utilizadores/cofre', { id: ids[k], exigir: v }, por);
   // Cargo de carteira com permissão para revelar, para testar o isolamento entre clientes.
+  await confirmar(a.env, ck.sg); // reautenticação só para montar o cenário (A1)
   const { cargo } = await (await post('/api/cargos', { nome: 'Carteira com cofre', ambito: 'carteira', permissoes: ['cofre.revelar', 'obrigacoes.editar'] }, 'sg')).json();
   await post('/api/utilizadores/cargo', { id: ids.tc1, cargo: cargo.id }, 'sg');
   ck.tc1 = (await tratar(pedido('POST', '/api/auth/entrar', { email: 'tc1@t.pt', palavra: PALAVRA }), env)).headers.get('set-cookie').split(';')[0];
+  await env.DB.prepare('UPDATE sessoes SET reautenticada_ate = NULL').run();
   return { ...a, post, c1, c2, x1, x2, procurar, revelar, exigir };
 }
 const acoes = async (env, acao) => (await env.DB.prepare('SELECT utilizador, entidade_id, detalhe FROM auditoria WHERE acao = ?').bind(acao).all()).results;
@@ -120,5 +122,5 @@ test('exigência: só quem gere contas a altera, e desligar pede a palavra-passe
   assert.equal(await falha(post('/api/utilizadores/cofre', { id: 'u_nao', exigir: true }, 'sg')), 404);
   // Quem não gere contas não vê a opção dos outros.
   const lista = async (k) => (await (await tratar(pedido('GET', '/api/utilizadores', null, ck[k]), env)).json()).utilizadores.find((u) => u.id === ids.af);
-  assert.equal((await lista('sg')).exigir_palavra_cofre, 0); assert.equal((await lista('af')).exigir_palavra_cofre, undefined);
+  assert.equal((await lista('sg')).exigir_palavra_cofre, 0); assert.equal(await falha(lista('af')), 403);
 });

@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, falha, pedido as req, origem } from './_helpers.mjs';
-import { tratar } from '../worker/rotas.mjs';
+import { tratar } from '../worker/index.mjs';
 
 const prazo = '2026-12-20';
 const PDF = new TextEncoder().encode('%PDF-1.7 teste');
 
 async function preparar() {
-  const a = await ambiente(tratar);
+  const a = await ambiente();
   const m = new Map(); a.env.DOCS = { put: async (k, v) => { m.set(k, v); }, get: async (k) => (m.has(k) ? { body: m.get(k) } : null), delete: async (k) => { m.delete(k); } };
   const okOp = async (k, b) => {
     const r = await tratar(req('POST', '/api/pedidos', b, a.ck[k]), a.env);

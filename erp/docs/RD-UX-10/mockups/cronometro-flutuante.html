@@ -1,0 +1,10 @@
+<!doctype html><html lang="pt-PT" data-theme="light"><head><meta charset="utf-8"><title>Cronómetro · janela flutuante</title><link rel="stylesheet" href="assets/mockup.css">
+<script>if (/tema=escuro/.test(location.search + location.hash)) document.documentElement.dataset.theme = 'dark';</script>
+<style>html,body{background:var(--surface)} .pip.min{width:266px;height:70px} .pip.min main{grid-template-columns:1fr auto;align-items:center;padding:6px 10px;gap:2px 8px} .pip.min .timer-face{font-size:22px;text-align:left}</style></head><body>
+<div class="pip"><div class="bar"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><span>Razão Dinâmica · Cronómetro</span><span class="spacer"></span><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+<main><div class="pip-topo"><span class="crono-estado"><span class="dot"></span>Em curso</span><span class="spacer"></span><a class="btn btn-ghost btn-sm" style="height:24px;padding:0 6px">Voltar à página</a><a class="btn btn-ghost btn-sm" style="height:24px;padding:0 6px">Reduzir</a></div>
+<div class="timer-face run">01:12:47</div>
+<div class="small ellipsis" style="text-align:center;color:var(--ink-2)">Padaria Lumivale, Lda · Preparar DMR</div>
+<span class="select" style="height:32px;font-size:13px">Salários</span>
+<div class="timer-btns"><a class="btn btn-sm btn-primary"><svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>Pausar</a><a class="btn btn-sm">Finalizar</a><a class="btn btn-sm btn-ghost">Descartar</a></div></main></div>
+</body></html>

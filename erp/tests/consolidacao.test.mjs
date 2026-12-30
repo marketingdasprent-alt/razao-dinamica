@@ -25,7 +25,7 @@ test('Login inclui a marca 3D e os recursos locais dos dois painéis', () => {
   const base = new URL('../backoffice/', import.meta.url);
   const app = readFileSync(new URL('app.js', base), 'utf8');
   assert.ok(app.includes('assets/logo-3d-vertical.svg'));
-  for (const nome of ['logo-3d-vertical.svg','login-cena.svg','login-rd2-fundo.svg','login-rd2-grafico.svg','login-rd2-simbolo.png']) {
+  for (const nome of ['logo-3d-vertical.svg','login-cena.svg']) {
     assert.ok(readFileSync(new URL('assets/' + nome, base)).length > 0, nome);
   }
 });

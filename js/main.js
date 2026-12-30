@@ -4,8 +4,7 @@ import 'intl-tel-input/styles';
 
 // CRM lead intake (Supabase REST). The anon key is public by design; the
 // `leads` table only grants it INSERT, so this is safe to ship client-side.
-var CRM_LEADS_ENDPOINT = 'https://gnrvehnisngrqttlkdts.supabase.co/rest/v1/leads';
-var CRM_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImducnZlaG5pc25ncnF0dGxrZHRzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNDI4ODYsImV4cCI6MjEwNDYxODg4Nn0.WycUgjVxRrhAUP4mlCnGnuroZ_2QZtCTXBBFsXhbvM8';
+var CRM_LEADS_ENDPOINT = 'https://app.razaodinamica.pt/api/publico/lead';
 
 function crmDeviceType(){
   var uaData = window.navigator.userAgentData;
@@ -678,7 +677,8 @@ function crmDeviceType(){
         telefone:nationalPhoneValue() || null,
         servico:value('servico') || null,
         mensagem:value('mensagem') || null,
-        consentimento: form.elements.consentimento ? value('consentimento') === 'Aceito' : null,
+        consentimento: form.elements.consentimento ? form.elements.consentimento.checked : false,
+        website:value('website'),
         origem:origem,
         device_type:crmDeviceType()
       };
@@ -691,10 +691,7 @@ function crmDeviceType(){
         var response = await fetch(CRM_LEADS_ENDPOINT, {
           method:'POST',
           headers:{
-            'Content-Type':'application/json',
-            'apikey':CRM_ANON_KEY,
-            'Authorization':'Bearer ' + CRM_ANON_KEY,
-            'Prefer':'return=minimal'
+            'Content-Type':'application/json'
           },
           body:JSON.stringify(payload),
           signal:controller.signal

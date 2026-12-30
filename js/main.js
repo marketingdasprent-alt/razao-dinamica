@@ -559,7 +559,7 @@ function crmDeviceType(){
     });
   })();
 
-  // Submit validated contact requests to the approved Google Apps Script endpoint.
+  // Envia os pedidos de contacto validados para o ERP (CRM_LEADS_ENDPOINT).
   (function(){
     var form = document.getElementById('leadForm');
     var status = document.getElementById('formStatus');
@@ -735,6 +735,10 @@ function crmDeviceType(){
         if (submitButton) submitButton.disabled = false;
       }
     });
+    // O HTML traz o botão desativado e o email de contacto, para o caso de este script não correr.
+    var readyButton = form.querySelector('[type="submit"]');
+    if (readyButton) readyButton.disabled = false;
+    status.textContent = '';
   })();
 
   // Mobile carousel for the inline hero stats band (desktop keeps all three visible side by side).

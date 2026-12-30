@@ -6009,3 +6009,11 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 :root:root .rd-map-preview .cli span { line-height:1.32; }
 
 :root:root .sidebar .nav-group ul .nav-link .count:not(.alert) { background:#13483c; color:#d5fff1; opacity:1; }
+
+/* REGRA GLOBAL — cartões de mensagem curtos (erro, resumo de validação, aviso de uma linha).
+   O cartão abraça o texto (largura = conteúdo + padding) e o texto fica centrado ao meio, nunca encostado à
+   esquerda dentro de uma caixa muito mais larga. Usar a classe .msg-card em mensagens novas.
+   Não se aplica a .alert de página (banners com ações), que continuam a ocupar a linha toda. */
+.msg-card, .resumo-erros, .auth-aviso > .err, .auth-aviso > .resumo-erros { box-sizing: border-box; width: fit-content; max-width: 100%; margin-inline: auto; justify-self: center; text-align: center; }
+.resumo-erros { border-left-width: 1px; }
+.resumo-erros ul, .auth-aviso > .resumo-erros ul { padding-left: 0; list-style-position: inside; text-align: center; }

@@ -2,8 +2,8 @@ import intlTelInput from 'intl-tel-input';
 import pt from 'intl-tel-input/i18n/pt';
 import 'intl-tel-input/styles';
 
-// CRM lead intake (Supabase REST). The anon key is public by design; the
-// `leads` table only grants it INSERT, so this is safe to ship client-side.
+// Contactos do site vão para o ERP: rota pública, só de criação, com
+// consentimento obrigatório e campo anti-robô (`website`).
 var CRM_LEADS_ENDPOINT = 'https://app.razaodinamica.pt/api/publico/lead';
 
 function crmDeviceType(){
@@ -402,6 +402,9 @@ function crmDeviceType(){
     var section = document.getElementById('processo');
     if (!section) return;
     var steps = Array.prototype.slice.call(section.querySelectorAll('.process-step'));
+    var line = section.querySelector('.process-line');
+    var vertical = window.matchMedia('(max-width: 1100px)');
+    if (!line) return;
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     var ticking = false;
 
@@ -412,11 +415,21 @@ function crmDeviceType(){
         steps.forEach(function(step){ step.classList.add('is-done'); });
         return;
       }
-      var rect = section.getBoundingClientRect();
-      var start = window.innerHeight * .74;
-      var distance = Math.max(rect.height - window.innerHeight * .34, 1);
+      // Mede a própria linha, não a secção: assim só avança quando já está visível.
+      var rect = line.getBoundingClientRect();
+      var isVertical = vertical.matches;
+      var length = Math.max(isVertical ? rect.height : rect.width, 1);
+      // Vertical: a ponta segue um ponto fixo do ecrã. Horizontal: percorre dos 85% aos 25% da altura.
+      var start = window.innerHeight * (isVertical ? .6 : .85);
+      var distance = isVertical ? length : window.innerHeight * .6;
       var progress = Math.max(0, Math.min(1, (start - rect.top) / distance));
-      var activeIndex = Math.min(steps.length - 1, Math.floor(progress * steps.length));
+      var tip = progress * length;
+      var activeIndex = 0;
+      steps.forEach(function(step, index){
+        var circle = step.querySelector('.process-num').getBoundingClientRect();
+        var offset = isVertical ? circle.top - rect.top : circle.left - rect.left;
+        if (offset <= tip) activeIndex = index;
+      });
       section.style.setProperty('--process-progress', (progress * 100).toFixed(2) + '%');
       steps.forEach(function(step, index){
         step.classList.toggle('is-active', progress > 0 && index === activeIndex);

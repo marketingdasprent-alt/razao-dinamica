@@ -1,10 +1,11 @@
 // Pedidos de documentos ao cliente: criar, mudar estado (com versão), ligar documentos e receber ficheiros (equipa e portal).
 import { Falha, aleatorio } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { registoAuditoria, registoAuditoriaSeAlterou, lote } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { classificar } from './documentos-nome.mjs';
 import { exigir } from './permissoes.mjs';
 import { impedimentoDoPedido } from './obrigacoes.mjs';
+import { paginar } from './paginas.mjs';
 import { carteira, validarFicheiro, guardar, semArmazenamento, decodificarNome, paraFront as docFront } from './documentos.mjs';
 
 export const ESTADOS = ['aberto', 'recebido', 'validado', 'cancelado'];
@@ -12,6 +13,7 @@ export const ESTADOS = ['aberto', 'recebido', 'validado', 'cancelado'];
 const TRANSICOES = { aberto: ['recebido', 'cancelado'], recebido: ['validado', 'aberto', 'cancelado'], validado: ['aberto'], cancelado: [] };
 const ACEITA_DOCUMENTOS = ['aberto', 'recebido'];
 
+const CONFLITO = () => new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
 const diaOk = (s) => typeof s === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 
 export const paraFront = (p, docs = []) => ({
@@ -36,13 +38,15 @@ async function umPedido(db, id) {
   return paraFront(p, (await documentosDe(db, [id])).get(id));
 }
 
-export async function listar(db, sessao) {
-  const ids = new Set((await carteira(db, sessao)).map((c) => c.id));
-  const { results } = await db.prepare('SELECT * FROM pedidos ORDER BY prazo, criado_em LIMIT 2000').all();
-  const vis = results.filter((p) => ids.has(p.cliente));
+// Abertos e por validar primeiro (por prazo), depois o histórico: a primeira página nunca esconde pedidos em aberto.
+const PEDIDOS = { tabela: 'pedidos', abertos: "estado IN ('aberto','recebido')", pesquisa: ['titulo', 'descricao'], ordem: [{ e: "CASE WHEN estado IN ('aberto','recebido') THEN 0 ELSE 1 END", dir: 'ASC' }, { e: 'prazo', dir: 'ASC' }, { e: 'criado_em', dir: 'ASC' }, { e: 'id', dir: 'ASC' }] };
+export async function listarPagina(db, sessao, opcoes = {}) {
+  // Carteira filtrada na própria consulta (ver paginas.mjs).
+  const { linhas: vis, mais, proximo, total, abertos } = await paginar(db, sessao, PEDIDOS, opcoes);
   const docs = await documentosDe(db, vis.map((p) => p.id));
-  return vis.map((p) => paraFront(p, docs.get(p.id)));
+  return { itens: vis.map((p) => paraFront(p, docs.get(p.id))), mais, proximo, total, abertos };
 }
+export const listar = async (db, sessao) => (await listarPagina(db, sessao)).itens;
 
 // Pedido visível e editável pela sessão (TC e CC só na carteira; AU só consulta).
 async function pedidoEditavel(db, sessao, id) {
@@ -71,10 +75,13 @@ export async function operar(db, sessao, b) {
       obrigacao = o.id;
     }
     const id = 'p_' + aleatorio(8);
-    await db.prepare('INSERT INTO pedidos (id,cliente,obrigacao,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
-      .bind(id, c.id, obrigacao, titulo, descricao, b.prazo, 'aberto', sessao.id, agora, agora).run();
-    await auditar(db, sessao.id, 'pedido.criado', 'pedido', id, { cliente: c.id, obrigacao });
-    await impedimentoDoPedido(db, sessao, { id, obrigacao, titulo, estado: 'aberto' }, true);
+    // Pedido, auditoria e (se houver obrigação) impedimento automático no mesmo lote.
+    const junto = [
+      db.prepare('INSERT INTO pedidos (id,cliente,obrigacao,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,1,?,?)')
+        .bind(id, c.id, obrigacao, titulo, descricao, b.prazo, 'aberto', sessao.id, agora, agora),
+      registoAuditoria(db, sessao.id, 'pedido.criado', 'pedido', id, { cliente: c.id, obrigacao }),
+    ];
+    if (!(await impedimentoDoPedido(db, sessao, { id, obrigacao, titulo, estado: 'aberto' }, true, junto))) await db.batch(junto);
     return umPedido(db, id);
   }
   const p = await pedidoEditavel(db, sessao, b.id);
@@ -85,11 +92,13 @@ export async function operar(db, sessao, b) {
     if (b.versao !== p.ver) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
     // D4: validar exige documentos; sem eles só pela ação explícita 'sem_anexo'.
     if (b.estado === 'validado' && !(await temDocumentos(db, p.id))) throw new Falha(422, 'O pedido não tem documentos. Use "Concluir sem anexo".');
-    const r = await db.prepare('UPDATE pedidos SET estado = ?, sem_anexo = 0, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver).run();
-    if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
-    await auditar(db, sessao.id, 'pedido.estado', 'pedido', p.id, { cliente: p.cliente, de: p.estado, para: b.estado, ...(motivo ? { motivo } : {}) });
+    const junto = [
+      db.prepare('UPDATE pedidos SET estado = ?, sem_anexo = 0, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, p.id, p.ver),
+      registoAuditoriaSeAlterou(db, sessao.id, 'pedido.estado', 'pedido', p.id, { cliente: p.cliente, de: p.estado, para: b.estado, ...(motivo ? { motivo } : {}) }),
+    ];
     // Reaberto volta a travar a obrigação; validado ou cancelado deixa de travar. 'recebido' não muda nada: falta validar.
-    if (b.estado !== 'recebido') await impedimentoDoPedido(db, sessao, { ...p, estado: b.estado }, b.estado === 'aberto');
+    // Tudo no mesmo lote: alteração, auditoria e impedimento.
+    if (b.estado === 'recebido' || !(await impedimentoDoPedido(db, sessao, { ...p, estado: b.estado }, b.estado === 'aberto', junto))) await lote(db, junto, CONFLITO);
     return umPedido(db, p.id);
   }
   if (b.acao === 'sem_anexo') {
@@ -99,10 +108,11 @@ export async function operar(db, sessao, b) {
     const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
     if (motivo.length > 500) throw new Falha(422, 'A nota tem no máximo 500 caracteres.');
     // NOT EXISTS fecha a corrida com um documento ligado entretanto.
-    const r = await db.prepare("UPDATE pedidos SET estado = 'validado', sem_anexo = 1, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND NOT EXISTS (SELECT 1 FROM pedido_documentos WHERE pedido = ?)").bind(agora, p.id, p.ver, p.id).run();
-    if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O pedido foi alterado. Atualize e tente novamente.');
-    await auditar(db, sessao.id, 'pedido.concluido_sem_anexo', 'pedido', p.id, { cliente: p.cliente, de: p.estado, ...(motivo ? { motivo } : {}) });
-    await impedimentoDoPedido(db, sessao, { ...p, estado: 'validado' }, false);
+    const junto = [
+      db.prepare("UPDATE pedidos SET estado = 'validado', sem_anexo = 1, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND NOT EXISTS (SELECT 1 FROM pedido_documentos WHERE pedido = ?)").bind(agora, p.id, p.ver, p.id),
+      registoAuditoriaSeAlterou(db, sessao.id, 'pedido.concluido_sem_anexo', 'pedido', p.id, { cliente: p.cliente, de: p.estado, ...(motivo ? { motivo } : {}) }),
+    ];
+    if (!(await impedimentoDoPedido(db, sessao, { ...p, estado: 'validado' }, false, junto))) await lote(db, junto, CONFLITO);
     return umPedido(db, p.id);
   }
   // ligar: documento já carregado do mesmo cliente.
@@ -113,9 +123,8 @@ export async function operar(db, sessao, b) {
   if (d.cliente !== p.cliente) throw new Falha(422, 'O documento é de outro cliente.');
   const ja = await db.prepare('SELECT 1 FROM pedido_documentos WHERE pedido = ? AND documento = ?').bind(p.id, d.id).first();
   if (ja) throw new Falha(409, 'O documento já está ligado a este pedido.');
-  try { await db.batch(ligacao(db, p.id, d.id, 'equipa', agora)); }
+  try { await db.batch([...ligacao(db, p.id, d.id, 'equipa', agora), registoAuditoria(db, sessao.id, 'pedido.documento_ligado', 'pedido', p.id, { cliente: p.cliente, documento: d.id, origem: 'equipa' })]); }
   catch (e) { await verificarEncerramento(db, p.id, e); }
-  await auditar(db, sessao.id, 'pedido.documento_ligado', 'pedido', p.id, { cliente: p.cliente, documento: d.id, origem: 'equipa' });
   return umPedido(db, p.id);
 }
 
@@ -136,7 +145,7 @@ async function verificarEncerramento(db, id, erro) {
    cliente vem da sessão (nunca do pedido recebido); origem 'equipa' ou 'portal'.
    Com origem 'portal', `autor` é o id do utilizador do portal: documentos.criado_por fica com o criador do pedido
    (a coluna exige um utilizador da equipa) e a auditoria regista 'portal:<autor>'. */
-export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, origem, autor }) {
+export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, origem, autor, rasto = null }) {
   semArmazenamento(env);
   if (!['equipa', 'portal'].includes(origem) || typeof autor !== 'string' || !autor) throw new Falha(400, 'Origem inválida.');
   const p = typeof pedido === 'string' ? await db.prepare('SELECT * FROM pedidos WHERE id = ?').bind(pedido).first() : null;
@@ -149,11 +158,15 @@ export async function receberDocumento(db, env, { cliente, pedido, nome, corpo, 
   const r = c.erro ? { cliente, rotulo: 'Documento entregue', pasta: 'Outros', mes: null, trimestre: null, ano: new Date().getFullYear() } : c;
   const agora = Date.now();
   let id;
-  try { id = await guardar(db, env, { f, r, criadoPor: origem === 'equipa' ? autor : p.criado_por, junto: (doc) => ligacao(db, p.id, doc, origem, agora) }); }
-  catch (e) { await verificarEncerramento(db, p.id, e); }
   const quem = origem === 'equipa' ? autor : 'portal:' + autor;
-  await auditar(db, quem, 'documento.carregado', 'documento', id, { cliente, tipo: r.rotulo, pedido: p.id, origem });
-  await auditar(db, quem, 'pedido.documento_ligado', 'pedido', p.id, { cliente, documento: id, origem });
+  try {
+    id = await guardar(db, env, { f, r, criadoPor: origem === 'equipa' ? autor : p.criado_por, junto: (doc) => [
+      ...ligacao(db, p.id, doc, origem, agora),
+      registoAuditoria(db, quem, 'documento.carregado', 'documento', doc, { cliente, tipo: r.rotulo, pedido: p.id, origem }),
+      registoAuditoria(db, quem, 'pedido.documento_ligado', 'pedido', p.id, { cliente, documento: doc, origem }),
+      ...(rasto ? rasto(doc) : []),
+    ] });
+  } catch (e) { await verificarEncerramento(db, p.id, e); }
   return { documento: id, pedido: await umPedido(db, p.id) };
 }
 

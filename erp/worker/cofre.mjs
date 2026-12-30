@@ -1,5 +1,5 @@
 import { Falha } from './util.mjs';
-import { auditar, exigirPalavraCofre } from './auth.mjs';
+import { auditar, registoAuditoria, registoAuditoriaSeAlterou, lote, exigirPalavraCofre } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { urlSegura } from './acessos.mjs';
 import { exigir } from './permissoes.mjs';
@@ -77,14 +77,16 @@ export async function guardar(db, env, sessao, p) {
   for (const k of apagados) valores[CAMPOS[k]] = '';
   const segredo = !!(extras.length || valores.k || valores.u || valores.p || valores.c);
   // A escrita só entra se a credencial ainda for a que foi lida; senão perdia-se a alteração de outra pessoa.
-  const ivAntes = antes?.iv ?? ''; let r;
+  const ivAntes = antes?.iv ?? ''; let escrita;
   if (segredo) {
     const { iv, cifra } = await cifrar(env, a.id, valores);
-    r = await db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em WHERE segredos.iv = ?')
-      .bind(a.id, iv, cifra, Date.now(), ivAntes).run();
-  } else r = await db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes).run();
-  if (!r.meta.changes && (segredo || antes)) throw new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.');
-  await auditar(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados, adicionadas: adicionar.length, removidas: remover.length });
+    escrita = db.prepare('INSERT INTO segredos (acesso,iv,cifra,atualizado_em) VALUES (?,?,?,?) ON CONFLICT(acesso) DO UPDATE SET iv=excluded.iv, cifra=excluded.cifra, atualizado_em=excluded.atualizado_em WHERE segredos.iv = ?')
+      .bind(a.id, iv, cifra, Date.now(), ivAntes);
+  } else escrita = db.prepare('DELETE FROM segredos WHERE acesso = ? AND iv = ?').bind(a.id, ivAntes);
+  // Credencial e rasto no mesmo lote. Se a credencial já não é a que foi lida, a auditoria recua tudo e responde 409.
+  const detalhe = { cliente: a.cliente, plataforma: a.plataforma, alterados, apagados, adicionadas: adicionar.length, removidas: remover.length };
+  await lote(db, [escrita, (segredo || antes ? registoAuditoriaSeAlterou : registoAuditoria)(db, sessao.id, 'acesso.segredo_guardado', 'acesso', a.id, detalhe)],
+    () => new Falha(409, 'A credencial foi alterada por outra pessoa. Tente novamente.'));
   return { ok: true, segredo };
 }
 

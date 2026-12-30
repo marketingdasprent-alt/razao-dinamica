@@ -1,5 +1,5 @@
 import { Falha } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { auditar, registoAuditoria, registoAuditoriaSeAlterou, lote } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { exigir } from './permissoes.mjs';
 
@@ -64,16 +64,19 @@ export async function gravar(db, sessao, p) {
   if (!atual) {
     const dup = await db.prepare('SELECT id FROM acessos WHERE cliente = ? AND plataforma = ?').bind(c.id, plataforma).first();
     if (dup) throw new Falha(409, 'Este cliente já tem um acesso a esta plataforma.');
-    await db.prepare('INSERT INTO acessos (id,cliente,plataforma,tipo,titular,validade,estado,referencia,link,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(p.id, c.id, plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, agora).run();
-    await auditar(db, sessao.id, 'acesso.criado', 'acesso', p.id, { cliente: c.id, plataforma });
+    await db.batch([
+      db.prepare('INSERT INTO acessos (id,cliente,plataforma,tipo,titular,validade,estado,referencia,link,criado_em,atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(p.id, c.id, plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, agora),
+      registoAuditoria(db, sessao.id, 'acesso.criado', 'acesso', p.id, { cliente: c.id, plataforma }),
+    ]);
   } else {
     if (atual.cliente !== c.id) throw new Falha(409, 'Identificador já usado por outro cliente.');
     if (!Number.isSafeInteger(p.versao)) throw new Falha(409, 'O acesso foi alterado. Atualize a página.');
-    const r = await db.prepare('UPDATE acessos SET plataforma=?,tipo=?,titular=?,validade=?,estado=?,referencia=?,link=?,ver=ver+1,atualizado_em=? WHERE id=? AND ver=?')
-      .bind(plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, p.id, p.versao).run();
-    if ((r.meta?.changes ?? 0) !== 1) throw new Falha(409, 'O acesso foi alterado. Atualize a página.');
-    await auditar(db, sessao.id, 'acesso.alterado', 'acesso', p.id, { cliente: c.id, plataforma });
+    await lote(db, [
+      db.prepare('UPDATE acessos SET plataforma=?,tipo=?,titular=?,validade=?,estado=?,referencia=?,link=?,ver=ver+1,atualizado_em=? WHERE id=? AND ver=?')
+        .bind(plataforma, p.type, t.id, p.valid || null, p.state, ref, link, agora, p.id, p.versao),
+      registoAuditoriaSeAlterou(db, sessao.id, 'acesso.alterado', 'acesso', p.id, { cliente: c.id, plataforma }),
+    ], () => new Falha(409, 'O acesso foi alterado. Atualize a página.'));
   }
   return paraFront(await db.prepare('SELECT * FROM acessos WHERE id = ?').bind(p.id).first());
 }

@@ -1,7 +1,8 @@
 // Portal do cliente: contas, sessão própria (cookie rd_portal) e rotas /api/portal/*.
 // Isolamento: todas as consultas usam o cliente da sessão do portal; nunca um id de cliente vindo do pedido.
+import * as recuperacao from './recuperacao.mjs';
 import { Falha, json, corpo, aleatorio, derivar, igual, sha256, ITERACOES } from './util.mjs';
-import { auditar, validarPalavra, MAX_FALHAS_IP } from './auth.mjs';
+import { auditar, registoAuditoria, validarPalavra, MAX_FALHAS_IP } from './auth.mjs';
 import { MAXIMO } from './documentos.mjs';
 import { receberDocumento } from './pedidos.mjs';
 import { OBRIGACOES, regrasValidadas } from './obrigacoes.mjs';
@@ -51,11 +52,12 @@ async function entrar(db, pepper, { email, palavra }, https, ip = '') {
     throw new Falha(401, 'E-mail ou palavra-passe incorretos.');
   }
   const token = aleatorio(32);
-  await db.prepare('UPDATE portal_utilizadores SET tentativas = 0, bloqueado_ate = NULL, ultimo_acesso = ? WHERE id = ?').bind(agora, u.id).run();
-  await db.prepare('DELETE FROM portal_sessoes WHERE expira_em < ? OR COALESCE(ultimo_uso, criado_em) < ?').bind(agora, agora - INATIVIDADE_MS).run();
-  await db.prepare('INSERT INTO portal_sessoes (token_hash,utilizador,criado_em,expira_em,ultimo_uso) VALUES (?,?,?,?,?)')
-    .bind(await sha256(token), u.id, agora, agora + SESSAO_MS, agora).run();
-  await auditar(db, u.id, 'portal.login.ok', 'cliente', u.cliente);
+  await db.batch([
+    db.prepare('UPDATE portal_utilizadores SET tentativas = 0, bloqueado_ate = NULL, ultimo_acesso = ? WHERE id = ?').bind(agora, u.id),
+    db.prepare('DELETE FROM portal_sessoes WHERE expira_em < ? OR COALESCE(ultimo_uso, criado_em) < ?').bind(agora, agora - INATIVIDADE_MS),
+    db.prepare('INSERT INTO portal_sessoes (token_hash,utilizador,criado_em,expira_em,ultimo_uso) VALUES (?,?,?,?,?)').bind(await sha256(token), u.id, agora, agora + SESSAO_MS, agora),
+    registoAuditoria(db, u.id, 'portal.login.ok', 'cliente', u.cliente),
+  ]);
   return { utilizador: publico(u, await cliente(db, u.cliente)), cookie: cookie(token, https, SESSAO_MS / 1000) };
 }
 
@@ -78,10 +80,12 @@ async function mudarPalavra(db, pepper, s, { atual, nova }) {
   validarPalavra(nova);
   if (nova === atual) throw new Falha(400, 'A nova palavra-passe tem de ser diferente da atual.');
   const sal = aleatorio(16);
-  await db.prepare('UPDATE portal_utilizadores SET sal=?, hash=?, iteracoes=?, deve_mudar_pw=0 WHERE id=?')
-    .bind(sal, await derivar(nova, sal, pepper), ITERACOES, s.id).run();
-  await db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ? AND token_hash <> ?').bind(s.id, await sha256(s.token)).run();
-  await auditar(db, s.id, 'portal.palavra.alterada', 'cliente', s.cliente);
+  await db.batch([
+    db.prepare('UPDATE portal_utilizadores SET sal=?, hash=?, iteracoes=?, deve_mudar_pw=0 WHERE id=?').bind(sal, await derivar(nova, sal, pepper), ITERACOES, s.id),
+    db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ? AND token_hash <> ?').bind(s.id, await sha256(s.token)),
+    db.prepare('UPDATE recuperacoes SET usado_em = ? WHERE tipo = ? AND conta = ? AND usado_em IS NULL').bind(Date.now(), 'portal', s.id),
+    registoAuditoria(db, s.id, 'portal.palavra.alterada', 'cliente', s.cliente),
+  ]);
 }
 
 const cliente = (db, id) => db.prepare('SELECT id, nome, nif FROM clientes WHERE id = ?').bind(id).first();
@@ -139,8 +143,9 @@ async function rotaEntregar(db, env, s, req) {
   let nome; try { nome = decodeURIComponent(req.headers.get('x-nome') || ''); } catch { nome = ''; }
   nome = nome.replace(/[\\/\x00-\x1f\x7f]/g, '').trim();
   if (!nome || nome.length > 160) throw new Falha(422, 'Nome de ficheiro inválido.');
-  const resultado = await receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id });
-  await auditar(db, s.id, 'portal.documento.entregue', 'documento', resultado.documento, { cliente: s.cliente, pedido: pedido.id, autor_tecnico: pedido.criado_por });
+  // A auditoria da entrega vai no mesmo lote que o documento e a ligação ao pedido.
+  const resultado = await receberDocumento(db, env, { cliente: s.cliente, pedido: pedido.id, nome, corpo: await req.arrayBuffer(), origem: 'portal', autor: s.id,
+    rasto: (doc) => [registoAuditoria(db, s.id, 'portal.documento.entregue', 'documento', doc, { cliente: s.cliente, pedido: pedido.id, autor_tecnico: pedido.criado_por })] });
   return { documento: { id: resultado.documento, nome, em: Date.now() }, pedido: { id: resultado.pedido.id, estado: resultado.pedido.estado } };
 }
 
@@ -151,12 +156,13 @@ export async function tratar(req, env, url) {
     const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('cf-connecting-ip') || '');
     return json(200, { utilizador: r.utilizador }, { 'Set-Cookie': r.cookie });
   }
+  if (rota === 'POST /api/portal/recuperar') return json(200, await recuperacao.pedir(db, env, 'portal', await corpo(req), req.headers.get('cf-connecting-ip') || ''));
+  if (rota === 'POST /api/portal/recuperar/concluir') return json(200, await recuperacao.concluir(db, env, 'portal', await corpo(req), req.headers.get('cf-connecting-ip') || ''));
   const s = await sessaoPortal(db, req);
   if (!s) throw new Falha(401, 'Sessão inválida.');
   if (rota === 'GET /api/portal/eu') return json(200, { utilizador: publico(s, await cliente(db, s.cliente)) });
   if (rota === 'POST /api/portal/sair') {
-    await db.prepare('DELETE FROM portal_sessoes WHERE token_hash = ?').bind(await sha256(s.token)).run();
-    await auditar(db, s.id, 'portal.logout', 'cliente', s.cliente);
+    await db.batch([db.prepare('DELETE FROM portal_sessoes WHERE token_hash = ?').bind(await sha256(s.token)), registoAuditoria(db, s.id, 'portal.logout', 'cliente', s.cliente)]);
     return json(200, { ok: true }, { 'Set-Cookie': cookie('', https, 0) });
   }
   if (rota === 'POST /api/portal/palavra') { await mudarPalavra(db, env.PEPPER, s, await corpo(req)); return json(200, { ok: true }); }
@@ -199,13 +205,15 @@ export async function contas(req, env, url, sessao) {
     if (!nome || nome.length > 120) throw new Falha(400, 'Nome inválido.');
     const palavra = temporaria(); const sal = aleatorio(16); const id = 'pu_' + aleatorio(8);
     try {
-      await db.prepare('INSERT INTO portal_utilizadores (id,cliente,email,nome,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,1,?)')
-        .bind(id, c.id, email, nome, sal, await derivar(palavra, sal, env.PEPPER), ITERACOES, Date.now()).run();
+      await db.batch([
+        db.prepare('INSERT INTO portal_utilizadores (id,cliente,email,nome,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,1,?)')
+          .bind(id, c.id, email, nome, sal, await derivar(palavra, sal, env.PEPPER), ITERACOES, Date.now()),
+        registoAuditoria(db, sessao.id, 'portal.conta.criada', 'portal_utilizador', id, { cliente: c.id }),
+      ]);
     } catch (e) {
       if (/UNIQUE/i.test(String(e.message))) throw new Falha(409, 'Já existe uma conta do portal com este e-mail.');
       throw e;
     }
-    await auditar(db, sessao.id, 'portal.conta.criada', 'portal_utilizador', id, { cliente: c.id });
     // A palavra temporária só é devolvida aqui, uma vez; não fica guardada em claro.
     return json(201, { id, palavra }, { 'Cache-Control': 'no-store' });
   }
@@ -220,8 +228,9 @@ export async function contas(req, env, url, sessao) {
     await db.batch([
       db.prepare('UPDATE portal_utilizadores SET sal = ?, hash = ?, iteracoes = ?, deve_mudar_pw = 1, tentativas = 0, bloqueado_ate = NULL WHERE id = ?').bind(sal, hash, ITERACOES, u.id),
       db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ?').bind(u.id),
+      db.prepare('UPDATE recuperacoes SET usado_em = ? WHERE tipo = ? AND conta = ? AND usado_em IS NULL').bind(Date.now(), 'portal', u.id),
+      registoAuditoria(db, sessao.id, 'portal.conta.palavra_reposta', 'portal_utilizador', u.id, { cliente: u.cliente }),
     ]);
-    await auditar(db, sessao.id, 'portal.conta.palavra_reposta', 'portal_utilizador', u.id, { cliente: u.cliente });
     return json(200, { palavra }, { 'Cache-Control': 'no-store' });
   }
   if (rota === 'POST /api/portal-contas/desativar') {
@@ -229,9 +238,12 @@ export async function contas(req, env, url, sessao) {
     const u = await db.prepare('SELECT id, cliente FROM portal_utilizadores WHERE id = ?').bind(String(b?.id || '')).first();
     if (!u) throw new Falha(404, 'Conta indisponível.');
     await clienteGerivel(db, sessao, u.cliente);
-    await db.prepare('UPDATE portal_utilizadores SET ativo = 0 WHERE id = ?').bind(u.id).run();
-    await db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ?').bind(u.id).run();
-    await auditar(db, sessao.id, 'portal.conta.desativada', 'portal_utilizador', u.id, { cliente: u.cliente });
+    await db.batch([
+      db.prepare('UPDATE portal_utilizadores SET ativo = 0 WHERE id = ?').bind(u.id),
+      db.prepare('DELETE FROM portal_sessoes WHERE utilizador = ?').bind(u.id),
+      db.prepare('UPDATE recuperacoes SET usado_em = ? WHERE tipo = ? AND conta = ? AND usado_em IS NULL').bind(Date.now(), 'portal', u.id),
+      registoAuditoria(db, sessao.id, 'portal.conta.desativada', 'portal_utilizador', u.id, { cliente: u.cliente }),
+    ]);
     return json(200, { ok: true });
   }
   throw new Falha(404, 'Endereço indisponível.');

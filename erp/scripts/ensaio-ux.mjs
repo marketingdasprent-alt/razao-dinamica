@@ -1,6 +1,6 @@
 // Ensaio visual isolado: Worker real sobre D1 em memória, com dados descartáveis. Nada é gravado em disco.
 // Uso: node scripts/ensaio-ux.mjs [--porta=8791] [--vazio]   (--vazio: contas sem clientes)
-// Contas: administrativo@ (AF), administrador@ (SG), contabilista@ (CC) , tecnico@ensaio.test (TC) auditor@ensaio.test (AU) e proprietario@ensaio.test (Proprietário, só leitura); palavra-passe abaixo, só para este ensaio.
+// Contas: administrativo@ (AF), administrador@ (SG), e proprietario@ensaio.test (Proprietário, só leitura); palavra-passe abaixo, só para este ensaio.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -18,7 +18,7 @@ const ORIGEM = 'http://127.0.0.1:' + PORTA; const PALAVRA = 'Ensaio-Local-2026';
 // R2 em memória para os documentos (descartável, como a D1).
 const mem = new Map();
 const DOCS = { put: async (k, v) => { mem.set(k, v); }, get: async (k) => (mem.has(k) ? { body: mem.get(k) } : null), delete: async (k) => { mem.delete(k); } };
-const env = { DB: d1(), PEPPER: 'ensaio', CHAVE_COFRE: 'cd'.repeat(32), DOCS };
+const env = { DB: d1(), PEPPER: 'ensaio', CHAVE_COFRE: 'cd'.repeat(32), DOCS, EMAIL_ENSAIO_CAIXA: '1' };
 const raiz = fileURLToPath(new URL('../backoffice/', import.meta.url));
 
 const chamar = async (m, c, b, ck) => {
@@ -32,7 +32,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const emDias = (n) => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 const ids = {};
-for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio'], ['contabilista', 'CC', 'Rita Ensaio'], ['tecnico', 'TC', 'Tomás Ensaio'], ['auditor', 'AU', 'Augusto Ensaio']]) {
+for (const [k, perfil, nome] of [['administrativo', 'AF', 'Beatriz Ensaio'], ['administrador', 'SG', 'Helena Ensaio']]) {
   ids[k] = await criarUtilizador(env.DB, env.PEPPER, { email: k + '@ensaio.test', nome, perfil, palavra: PALAVRA, deveMudar: false });
 }
 // Proprietário (só leitura), para ensaiar o acompanhamento da produção. Conta fictícia, só neste ensaio.
@@ -54,6 +54,7 @@ if (!VAZIO) {
   const salPortal = aleatorio(16);
   await env.DB.prepare('INSERT INTO portal_utilizadores (id,cliente,email,nome,sal,hash,iteracoes,deve_mudar_pw,criado_em) VALUES (?,?,?,?,?,?,?,0,?)')
     .bind('pu_ensaio', cli[0].id, 'portal@ensaio.test', 'Cliente Ensaio', salPortal, await derivar(PALAVRA, salPortal, env.PEPPER), ITERACOES, Date.now()).run();
+  await env.DB.prepare("UPDATE clientes SET email = 'cliente@ensaio.test' WHERE id = ?").bind(cli[0].id).run();
   // Regras validadas menos o SAF-T, para ver lado a lado atrasos e prazos por validar.
   for (const id of ['ivad', 'ivap', 'dmr', 'ret', 'ssdr', 'ssp']) await json('POST', '/api/obrigacoes/regras/validar', { id, nota: 'Ensaio' }, ck.administrador);
   // Regime por confirmar: sem obrigações de IVA até alguém confirmar (RD-FLUXOS-01, B09).
@@ -109,6 +110,8 @@ if (!VAZIO) {
   // Leads são semeados só quando o módulo está ativo.
   if (!MODULOS_OCULTOS.has('leads')) {
   await env.DB.prepare('INSERT OR IGNORE INTO crm_permissoes VALUES (?,1)').bind(ids.administrativo).run();
+  // Pedido do Luiz (29/12): leads só para cargos com a permissão; no ensaio o Administrativo recebe-a para se ver o módulo.
+  await env.DB.prepare("UPDATE cargos SET permissoes = json_insert(permissoes,'$[#]','leads.gerir') WHERE id = 'administrativo' AND permissoes NOT LIKE '%leads.gerir%'").run();
   for (const [nome, email, servico] of [['Marta Ensaio', 'marta@ensaio.test', 'Contabilidade'], ['Rui Teste', 'rui@ensaio.test', 'IRS']]) {
     await chamar('POST', '/api/publico/lead', { nome, email, servico, telefone: '912 000 000', mensagem: 'Pedido de proposta (ensaio).', consentimento: true, origem: 'home', device_type: 'mobile' });
   }

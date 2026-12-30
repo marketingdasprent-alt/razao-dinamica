@@ -29,7 +29,12 @@ export function decifrarBackup(buf, hex) {
 // Teste de restauro: carrega o export numa base vazia e conta linhas por tabela.
 export function testarRestauro(sql) {
   const db = new DatabaseSync(':memory:');
+  // A ordem das tabelas num export não é pai -> filho: carrega sem verificar chaves estrangeiras e verifica no fim,
+  // por isso um backup com linhas órfãs reais continua a ser recusado.
+  db.exec('PRAGMA foreign_keys = OFF');
   db.exec(sql.toString('utf8'));
+  const orfaos = db.prepare('PRAGMA foreign_key_check').all();
+  if (orfaos.length) throw new Error(`Backup com ${orfaos.length} linha(s) órfã(s) (FOREIGN KEY), por exemplo em ${orfaos[0].table} -> ${orfaos[0].parent}.`);
   const tabelas = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name").all();
   return Object.fromEntries(tabelas.map(({ name }) => [name, db.prepare(`SELECT count(*) n FROM "${name}"`).get().n]));
 }

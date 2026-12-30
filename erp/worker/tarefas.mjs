@@ -1,5 +1,5 @@
 import { Falha } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { auditar, registoAuditoria } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { tem, exigir, carregarAcesso } from './permissoes.mjs';
 
@@ -87,18 +87,27 @@ export async function operar(db, sessao, p) {
     }
     if (!prazoOk(p.due)) throw new Falha(400, 'Indique um prazo válido.');
     const obrigacao = await obrigacaoOk(db, c.id, p.obrigacao);
-    if (atual) {
-      const igual = atual.empresas_extra === extras && atual.cliente === p.client && atual.titulo === titulo && atual.responsavel === p.owner && atual.prazo === p.due && atual.prioridade === p.priority && (atual.obrigacao || null) === obrigacao;
-      if (atual.autor !== sessao.id || !igual) throw new Falha(409, 'Já existe uma tarefa com este identificador.');
-      return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id)); // repetição do mesmo pedido: idempotente
-    }
+    const repetir = async (existente) => {
+      const igual = existente.empresas_extra === extras && existente.cliente === p.client && existente.titulo === titulo && existente.responsavel === p.owner && existente.prazo === p.due && existente.prioridade === p.priority && (existente.obrigacao || null) === obrigacao;
+      if (existente.autor !== sessao.id || !igual) throw new Falha(409, 'Já existe uma tarefa com este identificador.');
+      return paraFront(await ler(db, existente.id), await segundosDe(db, existente.id)); // repetição do mesmo pedido: idempotente
+    };
+    if (atual) return repetir(atual);
     const depois = { titulo, prazo: p.due, responsavel: p.owner, prioridade: p.priority, obrigacao, estado: 'A fazer' };
-    await db.batch([
-      db.prepare('INSERT INTO tarefas (id,cliente,obrigacao,titulo,responsavel,prazo,prioridade,estado,autor,criado_em,atualizado_em,empresas_extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(p.id, p.client, obrigacao, titulo, p.owner, p.due, p.priority, 'A fazer', sessao.id, agora, agora, extras),
-      evento(db, sessao, p.id, 1, 1, 'criada', {}, depois, agora),
-    ]);
-    await auditar(db, sessao.id, 'tarefa.criada', 'tarefa', p.id, { cliente: p.client, titulo, ...(obrigacao ? { obrigacao } : {}) });
+    try {
+      await db.batch([
+        db.prepare('INSERT INTO tarefas (id,cliente,obrigacao,titulo,responsavel,prazo,prioridade,estado,autor,criado_em,atualizado_em,empresas_extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .bind(p.id, p.client, obrigacao, titulo, p.owner, p.due, p.priority, 'A fazer', sessao.id, agora, agora, extras),
+        evento(db, sessao, p.id, 1, 1, 'criada', {}, depois, agora),
+        registoAuditoria(db, sessao.id, 'tarefa.criada', 'tarefa', p.id, { cliente: p.client, titulo, ...(obrigacao ? { obrigacao } : {}) }),
+      ]);
+    } catch (e) {
+      // Outro pedido pode ter ganho entre a leitura e o lote. Não repetir escritas.
+      if (!/UNIQUE constraint failed: tarefas[.]id/i.test(String(e.message))) throw e;
+      const existente = await db.prepare('SELECT * FROM tarefas WHERE id = ?').bind(p.id).first();
+      if (!existente) throw e;
+      return repetir(existente);
+    }
     return paraFront(await ler(db, p.id));
   }
   if (!atual || !todasVisiveis(atual, vis)) throw new Falha(404, 'Tarefa indisponível.');
@@ -124,8 +133,8 @@ export async function operar(db, sessao, p) {
       evento(db, sessao, atual.id, atual.ver, atual.ver + 1, 'editada', antes, depois, agora),
       db.prepare('UPDATE tarefas SET titulo=?, prazo=?, responsavel=?, prioridade=?, obrigacao=?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?')
         .bind(titulo, prazo, responsavel, prioridade, obrigacao, agora, atual.id, atual.ver),
+      registoAuditoria(db, sessao.id, 'tarefa.editada', 'tarefa', atual.id, { cliente: atual.cliente, campos: Object.keys(depois) }),
     ]);
-    await auditar(db, sessao.id, 'tarefa.editada', 'tarefa', atual.id, { cliente: atual.cliente, campos: Object.keys(depois) });
     return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
   }
 
@@ -134,12 +143,12 @@ export async function operar(db, sessao, p) {
   if (!ESTADOS.includes(estado)) throw new Falha(400, 'Estado inválido.');
   if (atual.estado === estado) return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
   if (!Number.isSafeInteger(p.versao) || p.versao !== atual.ver) throw new Falha(409, CONFLITO);
+  const acao = estado === 'Concluída' ? 'tarefa.concluida' : atual.estado === 'Concluída' ? 'tarefa.reaberta' : 'tarefa.estado';
   await emLote(db, [
     evento(db, sessao, atual.id, atual.ver, atual.ver + 1, 'estado', { estado: atual.estado }, { estado }, agora),
     db.prepare('UPDATE tarefas SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(estado, agora, atual.id, atual.ver),
+    registoAuditoria(db, sessao.id, acao, 'tarefa', atual.id, { cliente: atual.cliente, de: atual.estado, para: estado }),
   ]);
-  const acao = estado === 'Concluída' ? 'tarefa.concluida' : atual.estado === 'Concluída' ? 'tarefa.reaberta' : 'tarefa.estado';
-  await auditar(db, sessao.id, acao, 'tarefa', atual.id, { cliente: atual.cliente, de: atual.estado, para: estado });
   return paraFront(await ler(db, atual.id), await segundosDe(db, atual.id));
 }
 

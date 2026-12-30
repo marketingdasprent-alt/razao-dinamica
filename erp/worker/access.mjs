@@ -8,8 +8,11 @@ export const limparCacheAccess = () => { cache = { url: '', chaves: null, em: 0 
 const b64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 const jsonDe = (s) => JSON.parse(new TextDecoder().decode(b64url(s)));
 
-// Rotas que não passam pelo Access da equipa: formulário do site e portal do cliente.
-export const isento = (url, metodo) => (url.pathname === '/api/publico/lead' && ['POST', 'OPTIONS'].includes(metodo)) || url.pathname.startsWith('/api/portal/');
+// Rotas que não passam pelo Access da equipa: formulário do site, portal do cliente e, B7, as páginas e ficheiros estáticos
+// (GET/HEAD fora de /api/), sem os quais o cliente do portal nem chega ao ecrã de entrada. Os dados continuam atrás da sessão
+// (equipa: Access + sessão; portal: sessão própria).
+export const isento = (url, metodo) => (url.pathname === '/api/publico/lead' && ['POST', 'OPTIONS'].includes(metodo)) || url.pathname.startsWith('/api/portal/')
+  || (['GET', 'HEAD'].includes(metodo) && !url.pathname.startsWith('/api/'));
 
 export const accessAtivo = (env) => !!(env.ACCESS_AUD && env.ACCESS_EQUIPA);
 

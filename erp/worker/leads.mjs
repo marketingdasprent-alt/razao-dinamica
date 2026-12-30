@@ -1,5 +1,5 @@
 import { Falha, json, corpo, aleatorio, sha256 } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { registoAuditoria, registoAuditoriaSeAlterou, lote } from './auth.mjs';
 import { gravar } from './clientes.mjs';
 import { tem, carregarAcesso } from './permissoes.mjs';
 
@@ -9,8 +9,8 @@ export const ESTADOS = ['Novo', 'Contactado', 'Qualificado', 'Proposta enviada',
 const eAdmin = (s) => ['SG', 'AD'].includes(s.perfil) || !!s.cargoInfo?.sistema;
 // Sessões reais trazem sempre as permissões do cargo; sem elas (simulações internas) vale o perfil antigo.
 const PERFIS_ESCRITA = ['SG', 'AD', 'AF', 'CC'];
-const escreve = (s) => eAdmin(s) || (s.permissoes ? tem(s, 'clientes.criar') : PERFIS_ESCRITA.includes(s.perfil));
-const le = (s) => escreve(s) || (s.permissoes ? tem(s, 'auditoria.consultar') : s.perfil === 'AU');
+const escreve = (s) => eAdmin(s) || (s.permissoes ? tem(s, 'leads.gerir') : PERFIS_ESCRITA.includes(s.perfil));
+const le = (s) => escreve(s);
 // Contas ativas que trabalham leads, pelo cargo atual de cada conta (soEditores: sem administradores).
 async function contasCrm(db, soEditores) {
   const { results } = await db.prepare('SELECT id,nome,perfil,cargo FROM utilizadores WHERE ativo=1 ORDER BY nome').all();
@@ -56,11 +56,12 @@ export function normalizar(e, { exigirConsentimento = false, origem = 'manual' }
   return { ...l, consentimento: consentimento ? 1 : 0, origem, dispositivo: ['mobile', 'desktop'].includes(disp) ? disp : null };
 }
 
-async function inserir(db, l, extra) {
+// Devolve o id e a instrução (ainda não executada): quem chama junta a auditoria no mesmo lote.
+function prepararLead(db, l, extra) {
   const id = 'l_' + aleatorio(8); const agora = Date.now();
-  await db.prepare(`INSERT INTO leads (id,nome,apelido,email,empresa,ddi,telefone,servico,mensagem,consentimento,origem,dispositivo,ip_hash,criado_por,criado_em,atualizado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, l.nome, l.apelido, l.email, l.empresa, l.ddi, l.telefone, l.servico, l.mensagem, l.consentimento, l.origem, l.dispositivo, extra.ip ?? null, extra.autor ?? null, agora, agora).run();
-  return id;
+  const stmt = db.prepare(`INSERT INTO leads (id,nome,apelido,email,empresa,ddi,telefone,servico,mensagem,consentimento,origem,dispositivo,ip_hash,criado_por,criado_em,atualizado_em,atribuido_a)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, l.nome, l.apelido, l.email, l.empresa, l.ddi, l.telefone, l.servico, l.mensagem, l.consentimento, l.origem, l.dispositivo, extra.ip ?? null, extra.autor ?? null, agora, agora, extra.autor ?? null);
+  return { id, stmt };
 }
 
 export async function listar(db, sessao) {
@@ -69,10 +70,13 @@ export async function listar(db, sessao) {
   const { results: notas } = await db.prepare('SELECT n.id, n.lead, n.corpo, n.criado_em, u.nome FROM lead_notas n LEFT JOIN utilizadores u ON u.id = n.autor ORDER BY n.criado_em, n.id').all();
   const por = new Map();
   for (const n of notas) (por.get(n.lead) || por.set(n.lead, []).get(n.lead)).push({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em });
+  // A3: um só pedido para todos os registos (antes: um por lead).
+  const { results: todos } = await db.prepare('SELECT * FROM lead_registos ORDER BY criado_em, id').all();
+  const regs = new Map();
+  for (const r of todos) (regs.get(r.lead) || regs.set(r.lead, []).get(r.lead)).push(r);
   const out = [];
   for (const l of results.filter(l => verLead(sessao,l))) {
-    const r = await db.prepare('SELECT * FROM lead_registos WHERE lead = ? ORDER BY criado_em,id').bind(l.id).all();
-    out.push({...paraFront(l, por.get(l.id) || []), podeEditar:await editarLead(db,sessao,l), registos:r.results});
+    out.push({...paraFront(l, por.get(l.id) || []), podeEditar:await editarLead(db,sessao,l), registos:regs.get(l.id) || []});
   }
   return out;
 }
@@ -83,7 +87,6 @@ async function devolver(db, id, sessao) {
   return {podeEditar:await editarLead(db,sessao,await ler(db,id)), ...paraFront(await ler(db, id), results.map((n) => ({ id: n.id, corpo: n.corpo, autor: n.nome || 'CRM anterior', em: n.criado_em }))), registos:(await db.prepare('SELECT * FROM lead_registos WHERE lead=? ORDER BY criado_em,id').bind(id).all()).results};
 }
 const versaoOk = (atual, v) => { if (!Number.isSafeInteger(v) || v !== atual.ver) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.'); };
-const mudou = (r) => (r.meta?.changes ?? r.changes) === 1;
 
 export async function operar(db, sessao, p) {
   if (!escreve(sessao)) throw new Falha(403, 'Sem permissão para alterar leads.');
@@ -99,15 +102,16 @@ export async function operar(db, sessao, p) {
     if (!eAdmin(sessao) || typeof p.permitir !== 'boolean') throw new Falha(403,'Apenas administradores configuram edição.');
     const u = (await contasCrm(db, true)).find((x) => x.id === p.utilizador);
     if (!u) throw new Falha(422,'Utilizador indisponível.');
-    await db.prepare('INSERT INTO crm_permissoes VALUES (?,?) ON CONFLICT(utilizador) DO UPDATE SET pode_editar_leads=excluded.pode_editar_leads').bind(u.id,Number(p.permitir)).run();
-    await auditar(db,sessao.id,'lead.permissao','utilizador',u.id,{permitir:p.permitir});
+    await db.batch([
+      db.prepare('INSERT INTO crm_permissoes VALUES (?,?) ON CONFLICT(utilizador) DO UPDATE SET pode_editar_leads=excluded.pode_editar_leads').bind(u.id,Number(p.permitir)),
+      registoAuditoria(db,sessao.id,'lead.permissao','utilizador',u.id,{permitir:p.permitir}),
+    ]);
     return {ok:true};
   }
   if (p.acao === 'criar') {
     if (!await autorizado(db,sessao)) throw new Falha(403,'Sem autorização para editar leads. Peça acesso à administração.');
-    const id = await inserir(db, normalizar(p.lead), { autor: sessao.id });
-    await db.prepare('UPDATE leads SET atribuido_a=? WHERE id=?').bind(sessao.id,id).run();
-    await auditar(db, sessao.id, 'lead.criado', 'lead', id, { origem: 'manual' });
+    const { id, stmt } = prepararLead(db, normalizar(p.lead), { autor: sessao.id });
+    await db.batch([stmt, registoAuditoria(db, sessao.id, 'lead.criado', 'lead', id, { origem: 'manual' })]);
     return { lead: await devolver(db, id, sessao) };
   }
   const atual = typeof p.id === 'string' ? await ler(db, p.id) : null;
@@ -117,9 +121,10 @@ export async function operar(db, sessao, p) {
     const u = (await contasCrm(db, false)).find((x) => x.id === p.utilizador);
     if (!u) throw new Falha(422,'Utilizador indisponível.');
     versaoOk(atual,p.versao);
-    const r = await db.prepare('UPDATE leads SET atribuido_a=?, atribuido_em=?, dono_origem=NULL, ver=ver+1 WHERE id=? AND ver=?').bind(u.id,Date.now(),atual.id,atual.ver).run();
-    if (!mudou(r)) throw new Falha(409,'O lead mudou. Atualize e tente novamente.');
-    await auditar(db,sessao.id,'lead.atribuido','lead',atual.id,{utilizador:u.id});
+    await lote(db, [
+      db.prepare('UPDATE leads SET atribuido_a=?, atribuido_em=?, dono_origem=NULL, ver=ver+1 WHERE id=? AND ver=?').bind(u.id,Date.now(),atual.id,atual.ver),
+      registoAuditoriaSeAlterou(db,sessao.id,'lead.atribuido','lead',atual.id,{utilizador:u.id}),
+    ], () => new Falha(409,'O lead mudou. Atualize e tente novamente.'));
     return {lead:await devolver(db,atual.id,sessao)};
   }
   const assumir = p.acao === 'estado' && !atual.atribuido_a && !atual.dono_origem && atual.estado === 'Novo';
@@ -128,16 +133,20 @@ export async function operar(db, sessao, p) {
   if (p.acao === 'conversa') {
     const texto = typeof p.corpo === 'string' ? p.corpo.trim() : '';
     if (!texto || texto.length > 2000) throw new Falha(422,'Indique um resumo até 2000 caracteres.');
-    await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'conversa',?,?,?)").bind('r_'+aleatorio(8),atual.id,texto,sessao.id,agora).run();
-    await auditar(db,sessao.id,'lead.conversa','lead',atual.id);
+    await db.batch([
+      db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'conversa',?,?,?)").bind('r_'+aleatorio(8),atual.id,texto,sessao.id,agora),
+      registoAuditoria(db,sessao.id,'lead.conversa','lead',atual.id),
+    ]);
     return {lead:await devolver(db,atual.id,sessao)};
   }
   if (p.acao === 'nota') {
     const texto = typeof p.corpo === 'string' ? p.corpo.trim() : '';
     if (!texto || texto.length > 2000) throw new Falha(422, 'Escreva uma nota até 2000 caracteres.');
     const id = 'n_' + aleatorio(8);
-    await db.prepare('INSERT INTO lead_notas (id,lead,corpo,autor,criado_em) VALUES (?,?,?,?,?)').bind(id, atual.id, texto, sessao.id, agora).run();
-    await auditar(db, sessao.id, 'lead.nota', 'lead', atual.id); // sem o texto: pode ter dados pessoais
+    await db.batch([
+      db.prepare('INSERT INTO lead_notas (id,lead,corpo,autor,criado_em) VALUES (?,?,?,?,?)').bind(id, atual.id, texto, sessao.id, agora),
+      registoAuditoria(db, sessao.id, 'lead.nota', 'lead', atual.id), // sem o texto: pode ter dados pessoais
+    ]);
     return { lead: await devolver(db, atual.id,sessao) };
   }
   if (atual.cliente) throw new Falha(409, 'Este lead já foi convertido em cliente.');
@@ -145,24 +154,37 @@ export async function operar(db, sessao, p) {
   if (p.acao === 'estado') {
     if (!ESTADOS.includes(p.estado)) throw new Falha(422, 'Estado inválido.');
     if (p.estado === atual.estado) return { lead: await devolver(db, atual.id,sessao) };
-    const r = await db.prepare('UPDATE leads SET atribuido_a = COALESCE(atribuido_a, ?), estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL').bind(sessao.id, p.estado, agora, atual.id, atual.ver).run();
-    if (!mudou(r)) throw new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.');
-    await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'evento',?,?,?)").bind('e_'+aleatorio(8),atual.id,p.estado,sessao.id,agora).run();
-    await auditar(db, sessao.id, 'lead.estado', 'lead', atual.id, { de: atual.estado, para: p.estado });
+    // Estado, evento e auditoria no mesmo lote; sem alteração (versão mudou) a auditoria recua tudo e responde 409.
+    await lote(db, [
+      db.prepare('UPDATE leads SET atribuido_a = COALESCE(atribuido_a, ?), estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL').bind(sessao.id, p.estado, agora, atual.id, atual.ver),
+      registoAuditoriaSeAlterou(db, sessao.id, 'lead.estado', 'lead', atual.id, { de: atual.estado, para: p.estado }),
+      db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'evento',?,?,?)").bind('e_'+aleatorio(8),atual.id,p.estado,sessao.id,agora),
+    ], () => new Falha(409, 'O lead foi alterado. Atualize a página e tente novamente.'));
     return { lead: await devolver(db, atual.id,sessao) };
   }
   // Converter: cria o cliente com as regras da carteira (sem id, nunca edita um existente) e liga-o ao lead.
   if (!p.cliente || typeof p.cliente !== 'object') throw new Falha(422, 'Indique os dados do cliente.');
   const { id: _ignorado, ver: _v, ...dados } = p.cliente;
-  const cliente = await gravar(db, sessao, dados);
-  const r = await db.prepare("UPDATE leads SET estado = 'Ganho', cliente = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL").bind(cliente.id, agora, atual.id, atual.ver).run();
-  if (!mudou(r)) {
-    // Corrida rara: o cliente ficou criado mas o lead mudou entretanto. Fica registado para correção manual.
-    await auditar(db, sessao.id, 'lead.conversao_incompleta', 'lead', atual.id, { cliente: cliente.id });
-    throw new Falha(409, 'O cliente foi criado, mas o lead foi alterado entretanto. Ligue-os manualmente a partir da ficha do lead.');
+  // Um UPDATE sem correspondência não é erro SQL. A coluna lead NOT NULL
+  // obriga o lote inteiro a recuar se o cliente novo não ficou ligado.
+  const vincular = (id) => [
+    db.prepare("UPDATE leads SET estado = 'Ganho', cliente = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ? AND cliente IS NULL")
+      .bind(id, agora, atual.id, atual.ver),
+    db.prepare(`INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em)
+      VALUES (?,(SELECT id FROM leads WHERE id=? AND cliente=? AND ver=? AND estado='Ganho'),
+        'evento','Convertido em cliente',?,?)`).bind('e_'+aleatorio(8), atual.id, id, atual.ver+1, sessao.id, agora),
+    registoAuditoria(db, sessao.id, 'lead.convertido', 'lead', atual.id, { cliente: id }),
+  ];
+  let cliente;
+  try {
+    cliente = await gravar(db, sessao, dados, null, null, vincular);
+  } catch (e) {
+    if (/NOT NULL constraint failed: lead_registos[.]lead/i.test(String(e.message)))
+      throw new Falha(409, 'O lead foi alterado. Atualize a página e reveja os dados antes de converter.');
+    if (/UNIQUE constraint failed: clientes[.]nif/i.test(String(e.message)))
+      throw new Falha(409, 'Já existe um cliente com este NIF.');
+    throw e;
   }
-  await db.prepare("INSERT INTO lead_registos (id,lead,tipo,corpo,autor,criado_em) VALUES (?,?,'evento',?,?,?)").bind('e_'+aleatorio(8),atual.id,'Convertido em cliente',sessao.id,agora).run();
-  await auditar(db, sessao.id, 'lead.convertido', 'lead', atual.id, { cliente: cliente.id });
   return { lead: await devolver(db, atual.id,sessao), cliente };
 }
 
@@ -190,8 +212,8 @@ export async function publico(req, env, url) {
     // Duplo clique ou reenvio: o mesmo email nos últimos 10 minutos não cria outro lead.
     const repetido = await db.prepare('SELECT id FROM leads WHERE email = ? AND ip_hash = ? AND criado_em > ?').bind(l.email, ip, agora - 600000).first();
     if (repetido) return responder(201, { ok: true });
-    const id = await inserir(db, l, { ip });
-    await auditar(db, null, 'lead.criado', 'lead', id, { origem: l.origem });
+    const { id, stmt } = prepararLead(db, l, { ip });
+    await db.batch([stmt, registoAuditoria(db, null, 'lead.criado', 'lead', id, { origem: l.origem })]);
     return responder(201, { ok: true });
   } catch (e) {
     if (!e.status) throw e;

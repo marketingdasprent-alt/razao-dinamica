@@ -17,6 +17,10 @@ import * as utilizadores from './utilizadores.mjs';
 import { entrar, sair, sessaoDe, mudarPalavra, confirmar, publico } from './auth.mjs';
 import { accessAtivo, isento, verificarAccess } from './access.mjs';
 import * as cargos from './cargos.mjs';
+import * as configuracoes from './configuracoes.mjs';
+import * as privacidade from './privacidade.mjs';
+import * as emails from './emails.mjs';
+import * as recuperacao from './recuperacao.mjs';
 import { tem, carregarAcesso, lugarResponsavel } from './permissoes.mjs';
 
 // D03: módulos fora do âmbito do MVP. A API responde 404 e o arranque omite-os; retirar daqui reverte.
@@ -47,6 +51,9 @@ export async function tratar(req, env) {
     const r = await entrar(db, env.PEPPER, await corpo(req), https, req.headers.get('user-agent'), req.headers.get('cf-connecting-ip') || '');
     return json(200, { utilizador: r.utilizador }, { 'Set-Cookie': r.cookie });
   }
+  // Recuperação de palavra-passe: sem sessão; resposta genérica e limites em worker/recuperacao.mjs.
+  if (rota === 'POST /api/auth/recuperar') return json(200, await recuperacao.pedir(db, env, 'equipa', await corpo(req), req.headers.get('cf-connecting-ip') || ''));
+  if (rota === 'POST /api/auth/recuperar/concluir') return json(200, await recuperacao.concluir(db, env, 'equipa', await corpo(req), req.headers.get('cf-connecting-ip') || ''));
   const prazo = rota === 'GET /api/auth/prazo';
   const sessao = await sessaoDe(db, req, prazo);
   if (!sessao) throw new Falha(401, 'Sessão inválida.');
@@ -70,7 +77,19 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/auth/palavra') { await mudarPalavra(db, env.PEPPER, sessao, await corpo(req)); return json(200, { ok: true }); }
   if (sessao.deve_mudar_pw) throw new Falha(403, 'Altere a palavra-passe temporária antes de continuar.');
   if (rota === 'POST /api/auth/confirmar') return json(200, await confirmar(db, env.PEPPER, sessao, await corpo(req)));
+  // Cargo só de Acompanhamento (Proprietário): lista fechada de endereços; tudo o resto é recusado (falha fechado).
+  const soAcomp = !sessao.cargoInfo?.sistema && [...(sessao.permissoes || [])].every((p) => p === 'acompanhamento.consultar');
+  if (soAcomp && !['GET /api/arranque', 'GET /api/acompanhamento', 'GET /api/cronometro'].includes(rota)) throw new Falha(403, 'Sem permissão para esta área.');
   // Ver a equipa: equipa.consultar; gerir contas e cargos: só o Administrador (worker/permissoes.mjs).
+  // Configurações do gabinete (leitura para todos; alterar só o Administrador) e e-mails.
+  if (rota === 'GET /api/configuracoes') return json(200, { configuracoes: await configuracoes.obter(db) });
+  if (rota === 'POST /api/configuracoes') return json(200, await configuracoes.gravar(db, sessao, await corpo(req)));
+  if (rota === 'GET /api/privacidade') return json(200, await privacidade.listar(db, env, sessao));
+  if (rota === 'POST /api/privacidade') return json(200, await privacidade.operar(db, env, sessao, await corpo(req)));
+  if (rota === 'GET /api/emails') return json(200, await emails.listarFila(db, env, sessao));
+  if (rota === 'POST /api/emails') return json(200, await emails.operarFila(db, env, sessao, await corpo(req)));
+  if (rota === 'POST /api/pedidos/email-previa') return json(200, await emails.previaPedido(db, env, sessao, await corpo(req)));
+  if (rota === 'POST /api/pedidos/email-enviar') return json(200, await emails.enviarPedido(db, env, sessao, await corpo(req)));
   if (rota === 'GET /api/cargos') return json(200, await cargos.listar(db, sessao));
   if (rota === 'POST /api/cargos') return json(201, await cargos.criar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/cargos/editar') return json(200, await cargos.editar(db, sessao, await corpo(req)));
@@ -84,14 +103,18 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/utilizadores/reativar') return json(200, await utilizadores.reativar(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/repor') return json(200, await utilizadores.repor(db, env.PEPPER, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/utilizadores/cofre') return json(200, await utilizadores.exigirNoCofre(db, sessao, await corpo(req)));
+  if (rota === 'POST /api/utilizadores/desbloquear') return json(200, await utilizadores.desbloquear(db, sessao, await corpo(req)));
   if (rota === 'POST /api/utilizadores/sessoes/terminar') return json(200, await utilizadores.terminarSessoes(db, sessao, await corpo(req)));
   if (rota === 'GET /api/arranque') {
     const { results } = await db.prepare('SELECT id,nome,perfil,email,cargo FROM utilizadores WHERE ativo = 1 ORDER BY nome').all();
     // Por pessoa, só o necessário para as listas de responsáveis (o servidor volta a validar ao gravar).
     const acc = new Map(); for (const u of results) acc.set(u.id, { id: u.id, ...(await carregarAcesso(db, u)) });
+    // Cargo só de Acompanhamento (Proprietário): o servidor não envia dados de clientes, tarefas, pedidos, documentos nem acessos.
+    const vazio = async (f, v = []) => (soAcomp ? v : f());
+    const pg = soAcomp ? {} : { pedidos: await pedidos.listarPagina(db, sessao), documentos: await documentos.listarPagina(db, sessao), contactos: await contactos.listarPagina(db, sessao) };
     const iniciais = (n) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 3).toUpperCase();
     return json(200, { eu: publico(sessao), utilizadores: results.map((u) => ({ id: u.id, name: u.nome, role: u.perfil, cargo: acc.get(u.id).cargoInfo?.nome || '', ambito: acc.get(u.id).ambito, tarefas: tem(acc.get(u.id), 'tarefas.editar'), resp: lugarResponsavel(acc.get(u.id)),
-      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await listar(db, sessao), tarefas: await tarefas.listar(db, sessao), acessos: await acessos.listar(db, sessao), documentos: await documentos.listar(db, sessao), pastas: await documentos.listarPastas(db, sessao), pedidos: await pedidos.listar(db, sessao), contactos: await contactos.listar(db, sessao), ...(MODULOS_OCULTOS.has('leads') ? {} : { crm: {criar: await leads.autorizado(db,sessao)}, leads: await leads.listar(db, sessao) }) });
+      email: tem(sessao, 'equipa.consultar') ? u.email : undefined, initials: iniciais(u.nome), cap: 0 })), clientes: await vazio(() => listar(db, sessao)), tarefas: await vazio(() => tarefas.listar(db, sessao)), acessos: await vazio(() => acessos.listar(db, sessao)), documentos: pg.documentos?.itens || [], mais: { pedidos: !!pg.pedidos?.mais, documentos: !!pg.documentos?.mais, contactos: !!pg.contactos?.mais }, proximo: { pedidos: pg.pedidos?.proximo || null, documentos: pg.documentos?.proximo || null, contactos: pg.contactos?.proximo || null }, totais: { pedidos: { total: pg.pedidos?.total ?? 0, abertos: pg.pedidos?.abertos ?? 0 }, documentos: { total: pg.documentos?.total ?? 0 }, contactos: { total: pg.contactos?.total ?? 0, abertos: pg.contactos?.abertos ?? 0 } }, pastas: await vazio(() => documentos.listarPastas(db, sessao)), pedidos: pg.pedidos?.itens || [], contactos: pg.contactos?.itens || [], ...(MODULOS_OCULTOS.has('leads') ? {} : { crm: { criar: await vazio(() => leads.autorizado(db, sessao), false) }, leads: await vazio(() => leads.listar(db, sessao)) }) });
   }
   if (rota === 'POST /api/clientes') { const b = await corpo(req); return json(200, { cliente: await gravar(db, sessao, b?.cliente, b?.mudanca, b?.marca) }); }
   if (rota === 'POST /api/clientes/previa') { const b = await corpo(req); return json(200, await previa(db, sessao, b?.cliente, b?.mudanca)); }
@@ -130,6 +153,12 @@ export async function tratar(req, env) {
   if (rota === 'POST /api/cofre/procurar') return json(200, await cofre.procurar(db, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0' });
   if (rota === 'POST /api/cofre/revelar') return json(200, await cofre.revelar(db, env, sessao, await corpo(req)), { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' });
   if (rota === 'GET /api/auditoria') { const q = url.searchParams; return json(200, await auditoria.listar(db, sessao, { utilizador: q.get('utilizador') || '', acao: q.get('acao') || '', de: q.get('de') || '', ate: q.get('ate') || '', cliente: q.get('cliente') || '' })); }
+  if (rota === 'GET /api/pagina') { // M3: páginas seguintes das listas longas
+    const tipo = url.searchParams.get('tipo'), mod = { pedidos, documentos, contactos }[tipo];
+    if (!mod || MODULOS_OCULTOS.has(tipo)) throw new Falha(400, 'Lista inválida.');
+    const q = url.searchParams; // posição (cursor) é o caminho normal; «pagina» fica por compatibilidade. Valores inválidos dão 400.
+    return json(200, await mod.listarPagina(db, sessao, { pagina: q.get('pagina'), depois: q.get('depois'), cliente: q.get('cliente'), q: q.get('q') }), { 'Cache-Control': 'no-store' });
+  }
   if (rota === 'GET /api/documentos/acompanhamento') return json(200, await documentos.acompanhamento(db, sessao, Number(url.searchParams.get('ano'))));
   if (rota === 'POST /api/documentos/classificar') return json(200, { ficheiros: await documentos.classificarNomes(db, sessao, (await corpo(req))?.nomes) });
   if (rota === 'POST /api/documentos/carregar') {
@@ -174,7 +203,15 @@ export default {
   },
   // Geração diária (triggers.crons em wrangler.jsonc). As falhas por cliente ficam na base; um erro geral fica nos registos do Worker.
   async scheduled(_evento, env) {
-    try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); throw e; }
+    // Cada tarefa é isolada: a falha da geração não impede a purga nem a reconciliação do armazenamento (0029).
+    // O erro da geração é registado e relançado no fim, para a execução continuar marcada como falhada.
+    let erroGeracao = null;
+    try { await geracao.rotinaDiaria(env.DB); } catch (e) { registarErro(e); erroGeracao = e; }
     try { await auditoria.purgar(env.DB, env); } catch (e) { registarErro(e); }
+    try { await documentos.reconciliarPendentes(env.DB, env); } catch (e) { registarErro(e); }
+    // E-mails: alertas do dia para a fila e depois entrega da fila (cada passo isolado; no modo de ensaio nada sai para fora).
+    try { await emails.gerarAlertas(env.DB, env); } catch (e) { registarErro(e); }
+    try { await emails.processarFila(env.DB, env); } catch (e) { registarErro(e); }
+    if (erroGeracao) throw erroGeracao;
   },
 };

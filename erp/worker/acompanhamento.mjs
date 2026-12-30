@@ -3,6 +3,7 @@
 import { Falha } from './util.mjs';
 import { exigir, podeLer } from './permissoes.mjs';
 import { listar as listarAuditoria } from './auditoria.mjs';
+import { regrasValidadas } from './obrigacoes.mjs';
 
 const FUSO = 'Europe/Lisbon';
 const DIA = /^20\d{2}-\d{2}-\d{2}$/;
@@ -83,13 +84,14 @@ export async function consultar(db, sessao, { semana = '' } = {}) {
 
   // Obrigações fiscais: atrasadas hoje e entregas (submetida ou concluída) feitas esta semana.
   const { results: obrAtraso } = await db.prepare("SELECT id,cliente,def,ano,mes,prazo,responsavel FROM obrigacoes WHERE estado NOT IN ('ok','na','su') AND prazo < ? ORDER BY prazo").bind(hoje).all();
-  const obrigacoesAtraso = [];
+  const obrigacoesAtraso = [], validadas = await regrasValidadas(db);
   for (const o of obrAtraso) {
     if (!visiveis.has(o.cliente)) continue;
-    const c = col.get(o.responsavel); if (c) c.obrigacoesAtrasadas++;
-    obrigacoesAtraso.push({ id: o.id, cliente: nomeCl(o.cliente), clienteId: o.cliente, obrigacao: o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, responsavel: c?.nome || '', diasAtraso: diasEntre(o.prazo, hoje) });
+    const porValidar = !validadas.has(o.def); // regra fiscal ainda não validada: não conta como atraso confirmado
+    const c = col.get(o.responsavel); if (c && !porValidar) c.obrigacoesAtrasadas++;
+    obrigacoesAtraso.push({ porValidar, id: o.id, cliente: nomeCl(o.cliente), clienteId: o.cliente, obrigacao: o.def, ano: o.ano, mes: o.mes, prazo: o.prazo, responsavel: c?.nome || '', diasAtraso: diasEntre(o.prazo, hoje) });
   }
-  const obrigacoesAtrasadas = obrigacoesAtraso.length;
+  const obrigacoesAtrasadas = obrigacoesAtraso.filter((o) => !o.porValidar).length, obrigacoesPorValidar = obrigacoesAtraso.length - obrigacoesAtrasadas;
   const { results: ev } = await db.prepare("SELECT e.em,e.utilizador,e.para,o.cliente,o.def,o.ano,o.mes FROM obrigacoes_eventos e JOIN obrigacoes o ON o.id = e.obrigacao WHERE e.tipo = 'estado' AND e.de <> e.para AND e.para IN ('su','ok') AND e.em BETWEEN ? AND ? ORDER BY e.em DESC").bind(cutoff, limite).all();
   const entregas = [];
   for (const e of ev) {
@@ -106,13 +108,13 @@ export async function consultar(db, sessao, { semana = '' } = {}) {
     .filter((c) => c.tarefasAbertas || c.tarefasConcluidasSemana || c.obrigacoesAtrasadas || c.entregasSemana || c.documentosSemana || c.horasSemana || c.ultimaAtividade || c.perfilAnterior);
 
   let recente = [];
-  try { recente = ((await listarAuditoria(db, sessao, {})).eventos || []).slice(0, 25); } catch { recente = []; }
+  try { recente = ((await listarAuditoria(db, { ...sessao, permissoes: new Set([...(sessao.permissoes || []), 'auditoria.consultar']) }, {})).eventos || []).filter((e) => !/^(login|logout|sessao|reautenticacao)/i.test(String(e.acao || ''))).slice(0, 25).map((e) => (e.detalhe && typeof e.detalhe === 'object' ? { ...e, detalhe: Object.fromEntries(Object.entries(e.detalhe).filter(([k]) => k !== 'email')) } : e)); } catch { recente = []; }
 
   return {
     hoje, semana: { de, ate }, limite: LIMITE,
     totais: {
       documentosEmAtraso: docsAtraso.length, documentosPrazoSemana: docsSemanaPrazo.length, documentosRecebidosSemana: docsRecebidos.length,
-      obrigacoesAtrasadas, entregasSemana: entregas.length, tarefasAtrasadas: tarefasAtraso.length,
+      obrigacoesAtrasadas, obrigacoesPorValidar, entregasSemana: entregas.length, tarefasAtrasadas: tarefasAtraso.length,
       tarefasConcluidasSemana: tarefasConcluidas.length,
       horasSemana: Math.round(colaboradores.reduce((n, c) => n + c.horasSemana, 0) * 10) / 10,
     },

@@ -1,7 +1,8 @@
 // Documentos dos clientes: o ficheiro vai para o R2 (env.DOCS) e é separado pelo nome (documentos-nome.mjs).
 import { Falha, aleatorio, hex } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { auditar, registoAuditoria, registoAuditoriaSeAlterou, lote } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
+import { paginar } from './paginas.mjs';
 import { exigir } from './permissoes.mjs';
 import { classificar, TIPOS } from './documentos-nome.mjs';
 import { armazenamento } from './armazenamento.mjs';
@@ -55,6 +56,37 @@ export function validarFicheiro(nomeBruto, corpo) {
 }
 
 // Grava no R2 e na D1. `junto(id)` devolve instruções D1 da mesma transação (ex.: ligar a um pedido).
+// Lacuna do armazenamento externo: o objeto não entra na transação da base de dados. Por isso a chave fica registada em
+// armazenamento_pendente antes do upload e sai no mesmo lote que cria o documento; se a limpeza falhar fica lá para reconciliar.
+// RD-INTEGRITY-003 R2: as mais antigas primeiro; as que já falharam MAX_TENTATIVAS vezes vão para o fim da fila (não bloqueiam as
+// novas), ficam visíveis (console.error e presasDoArmazenamento) e continuam a ser tentadas; objeto já inexistente conta como removido.
+export const MAX_TENTATIVAS = 5;
+const inexistente = (e) => e?.status === 404 || e?.statusCode === 404 || /not.?found|NoSuchKey/i.test(String(e?.code || e?.message || ''));
+export async function reconciliarPendentes(db, env, { idadeMinima = 15 * 60 * 1000, agora = Date.now(), limite = 200 } = {}) {
+  const { results } = await db.prepare('SELECT chave, tentativas FROM armazenamento_pendente WHERE criado_em < ? ORDER BY (tentativas >= ?), criado_em, chave LIMIT ?').bind(agora - idadeMinima, MAX_TENTATIVAS, limite).all();
+  let apagados = 0, mantidos = 0;
+  for (const { chave } of results) {
+    const emUso = await db.prepare('SELECT 1 FROM documentos WHERE chave = ?').bind(chave).first();
+    if (!emUso) {
+      try { await armazenamento(env).delete(chave); apagados++; }
+      catch (e) {
+        if (!inexistente(e)) {
+          mantidos++;
+          await db.prepare('UPDATE armazenamento_pendente SET tentativas = tentativas + 1, ultimo_erro = ? WHERE chave = ?').bind(String(e?.message || e).slice(0, 200), chave).run().catch(() => {});
+          continue;
+        }
+      }
+    }
+    await db.prepare('DELETE FROM armazenamento_pendente WHERE chave = ?').bind(chave).run();
+  }
+  const presas = await presasDoArmazenamento(db);
+  if (presas.length) console.error(`Armazenamento: ${presas.length} objeto(s) pendente(s) sem conseguir apagar após ${MAX_TENTATIVAS} tentativas.`, presas.slice(0, 5).map((p) => p.chave));
+  return { apagados, mantidos, analisados: results.length };
+}
+export async function presasDoArmazenamento(db) {
+  return (await db.prepare('SELECT chave, criado_em, tentativas, ultimo_erro FROM armazenamento_pendente WHERE tentativas >= ? ORDER BY criado_em, chave').bind(MAX_TENTATIVAS).all()).results;
+}
+
 export async function guardar(db, env, { f, r, criadoPor, junto }) {
   semArmazenamento(env);
   const sha = hex(await crypto.subtle.digest('SHA-256', f.bytes));
@@ -62,13 +94,23 @@ export async function guardar(db, env, { f, r, criadoPor, junto }) {
   if (repetido) throw new Falha(409, 'Este ficheiro já foi carregado para o cliente.');
   const id = 'd_' + aleatorio(10);
   const chave = `${r.cliente}/${r.ano}/${id}.${f.ext}`;
-  await armazenamento(env).put(chave, f.bytes, { httpMetadata: { contentType: f.formato[0] } });
+  await db.prepare('INSERT INTO armazenamento_pendente (chave, criado_em) VALUES (?,?)').bind(chave, Date.now()).run();
+  try { await armazenamento(env).put(chave, f.bytes, { httpMetadata: { contentType: f.formato[0] } }); }
+  catch (e) {
+    // O objeto pode ter sido gravado antes de se perder a confirmação.
+    try {
+      await armazenamento(env).delete(chave);
+      await db.prepare('DELETE FROM armazenamento_pendente WHERE chave = ?').bind(chave).run();
+    } catch { /* A reconciliação volta a tentar. */ }
+    throw e;
+  }
   const inserir = db.prepare(`INSERT INTO documentos (id,cliente,nome,tipo,pasta,mes,trimestre,ano,tamanho,mime,sha256,chave,criado_por,criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .bind(id, r.cliente, f.nome, r.rotulo, r.pasta, r.mes, r.trimestre, r.ano, f.bytes.length, f.formato[0], sha, chave, criadoPor, Date.now());
   try {
-    if (junto) await db.batch([inserir, ...junto(id)]); else await inserir.run();
+    await db.batch([inserir, db.prepare('DELETE FROM armazenamento_pendente WHERE chave = ?').bind(chave), ...(junto ? junto(id) : [])]);
   } catch (e) {
-    try { await armazenamento(env).delete(chave); } catch { console.error('Falha na limpeza de documento após erro na base de dados.', id, chave); }
+    try { await armazenamento(env).delete(chave); await db.prepare('DELETE FROM armazenamento_pendente WHERE chave = ?').bind(chave).run(); }
+    catch { console.error('Falha na limpeza de documento após erro na base de dados; fica para reconciliação.', id, chave); }
     throw e;
   }
   return id;
@@ -100,17 +142,20 @@ export async function carregar(db, env, sessao, nomeCodificado, corpo, meta) {
     r = classificar(f.nome, cli);
     if (r.erro) throw new Falha(422, r.erro);
   }
-  const id = await guardar(db, env, { f, r, criadoPor: sessao.id });
-  if (pastaEscolhida) await db.prepare('UPDATE documentos SET diretorio = ? WHERE id = ?').bind(pastaEscolhida, id).run();
-  await auditar(db, sessao.id, 'documento.carregado', 'documento', id, { cliente: r.cliente, tipo: r.rotulo });
+  const id = await guardar(db, env, { f, r, criadoPor: sessao.id, junto: (doc) => [
+    ...(pastaEscolhida ? [db.prepare('UPDATE documentos SET diretorio = ? WHERE id = ?').bind(pastaEscolhida, doc)] : []),
+    registoAuditoria(db, sessao.id, 'documento.carregado', 'documento', doc, { cliente: r.cliente, tipo: r.rotulo }),
+  ] });
   return paraFront(await db.prepare('SELECT * FROM documentos WHERE id = ?').bind(id).first());
 }
 
-export async function listar(db, sessao) {
-  const ids = new Set((await carteira(db, sessao)).map((c) => c.id));
-  const { results } = await db.prepare('SELECT * FROM documentos ORDER BY criado_em DESC LIMIT 2000').all();
-  return results.filter((d) => ids.has(d.cliente)).map(paraFront);
+const DOCUMENTOS = { tabela: 'documentos', pesquisa: ['nome'], ordem: [{ e: 'criado_em', dir: 'DESC' }, { e: 'id', dir: 'ASC' }] };
+export async function listarPagina(db, sessao, opcoes = {}) {
+  // Carteira filtrada na própria consulta (ver paginas.mjs).
+  const { linhas, mais, proximo, total } = await paginar(db, sessao, DOCUMENTOS, opcoes);
+  return { itens: linhas.map(paraFront), mais, proximo, total };
 }
+export const listar = async (db, sessao) => (await listarPagina(db, sessao)).itens;
 
 // Pré-visualização (F-K): só PDF e imagens simples, com isolamento (sandbox) e sem deixar o navegador adivinhar o tipo.
 const PREVISUALIZAVEIS = { 'application/pdf': /\.pdf$/i, 'image/png': /\.png$/i, 'image/jpeg': /\.jpe?g$/i };
@@ -147,9 +192,10 @@ export async function gerirPastas(db, sessao, dados) {
     const destino = pastas.find(p => p.id === dados.destino);
     if (!destino) throw new Falha(422, 'Pasta inválida.');
     const id = String(dados.documento || '');
-    const r = await db.prepare('UPDATE documentos SET diretorio=? WHERE id=? AND cliente=?').bind(destino.id,id,cliente).run();
-    if (!r.meta.changes) throw new Falha(404, 'Documento indisponível.');
-    await auditar(db,sessao.id,'documento.pasta_alterada','documento',id,{cliente,para:destino.id});
+    await lote(db, [
+      db.prepare('UPDATE documentos SET diretorio=? WHERE id=? AND cliente=?').bind(destino.id,id,cliente),
+      registoAuditoriaSeAlterou(db,sessao.id,'documento.pasta_alterada','documento',id,{cliente,para:destino.id}),
+    ], () => new Falha(404, 'Documento indisponível.'));
     return { id, pasta:destino.id };
   }
   const conflito = () => new Falha(409,'As pastas mudaram. Atualize a página antes de editar.');
@@ -162,11 +208,12 @@ export async function gerirPastas(db, sessao, dados) {
     if (n.n > 0) throw new Falha(409, 'A pasta tem documentos. Mova-os para outra pasta antes de a remover.');
     const restantes = pastas.filter(p => p.id !== alvo.id);
     const versao = dados.versao + 1;
-    const r = atual
-      ? await db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(restantes),versao,cliente,dados.versao).run()
-      : await db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(restantes)).run();
-    if (!r.meta.changes) throw conflito();
-    await auditar(db,sessao.id,'cliente.pasta_removida','cliente',cliente,{pasta:alvo.id,versao:atual ? versao : 1});
+    await lote(db, [
+      atual
+        ? db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(restantes),versao,cliente,dados.versao)
+        : db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(restantes)),
+      registoAuditoriaSeAlterou(db,sessao.id,'cliente.pasta_removida','cliente',cliente,{pasta:alvo.id,versao:atual ? versao : 1}),
+    ], conflito);
     return { cliente, pastas: restantes, versao: atual ? versao : 1 };
   }
   if (dados.versao !== (atual?.versao || 0)) throw conflito();
@@ -186,11 +233,12 @@ export async function gerirPastas(db, sessao, dados) {
     pastas[i].nome = nome;
   }
   const versao = dados.versao + 1;
-  const r = atual
-    ? await db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(pastas),versao,cliente,dados.versao).run()
-    : await db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(pastas)).run();
-  if (!r.meta.changes) throw conflito();
-  await auditar(db,sessao.id,'cliente.pastas_editadas','cliente',cliente,{versao});
+  await lote(db, [
+    atual
+      ? db.prepare('UPDATE pastas_cliente SET pastas=?, versao=? WHERE cliente=? AND versao=?').bind(JSON.stringify(pastas),versao,cliente,dados.versao)
+      : db.prepare('INSERT OR IGNORE INTO pastas_cliente(cliente,pastas,versao) VALUES(?,?,1)').bind(cliente,JSON.stringify(pastas)),
+    registoAuditoriaSeAlterou(db,sessao.id,'cliente.pastas_editadas','cliente',cliente,{versao}),
+  ], conflito);
   return { cliente, pastas, versao };
 }
 

@@ -58,7 +58,8 @@ export function armazenamento(env) {
       },
       async delete(chave) {
         const r = await pedir(origem + bucket, { method: 'DELETE', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [chave] }) });
-        if (!r.ok) { console.error('Armazenamento recusou operação:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
+        // Objeto já inexistente: o resultado pretendido (não existir) está cumprido (404 também vem como 400 com statusCode 404, ver pedir).
+        if (!r.ok && r.status !== 404) { console.error('Armazenamento recusou operação:', r.status); throw new Falha(503, 'Armazenamento de documentos indisponível.'); }
       },
     };
   }

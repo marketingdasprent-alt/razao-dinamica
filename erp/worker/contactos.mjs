@@ -1,8 +1,9 @@
 // Comunicação com o cliente (D05): registo de contactos e solicitações na ficha. Sem chat nem envio de email.
 import { Falha, aleatorio } from './util.mjs';
-import { auditar } from './auth.mjs';
+import { registoAuditoria, registoAuditoriaSeAlterou, lote } from './auth.mjs';
 import { podeLer } from './clientes.mjs';
 import { carteira } from './documentos.mjs';
+import { paginar } from './paginas.mjs';
 import { exigir } from './permissoes.mjs';
 
 export const CANAIS = ['telefone', 'email', 'presencial', 'portal', 'outro'];
@@ -14,11 +15,13 @@ export const paraFront = (c) => ({
   pedido: c.pedido, autor: c.autor, em: c.em, versao: c.ver, atualizadoEm: c.atualizado_em,
 });
 
-export async function listar(db, sessao) {
-  const ids = new Set((await carteira(db, sessao)).map((c) => c.id));
-  const { results } = await db.prepare('SELECT * FROM contactos ORDER BY em DESC LIMIT 2000').all();
-  return results.filter((c) => ids.has(c.cliente)).map(paraFront);
+const CONTACTOS = { tabela: 'contactos', abertos: "estado = 'aberto'", pesquisa: ['assunto', 'nota'], ordem: [{ e: 'em', dir: 'DESC' }, { e: 'id', dir: 'ASC' }] };
+export async function listarPagina(db, sessao, opcoes = {}) {
+  // Carteira filtrada na própria consulta (ver paginas.mjs).
+  const { linhas, mais, proximo, total, abertos } = await paginar(db, sessao, CONTACTOS, opcoes);
+  return { itens: linhas.map(paraFront), mais, proximo, total, abertos };
 }
+export const listar = async (db, sessao) => (await listarPagina(db, sessao)).itens;
 
 const texto = (v, max, msg, obrigatorio) => {
   const t = typeof v === 'string' ? v.trim() : v == null ? '' : null;
@@ -50,17 +53,20 @@ export async function operar(db, sessao, b) {
     const categoria = ['nota','conversa'].includes(b.tipo) ? b.tipo : 'legado';
     const tipo = categoria === 'legado' ? b.tipo : 'contacto';
     const id = 'k_' + aleatorio(8);
-    await db.prepare('INSERT INTO contactos (id,cliente,canal,tipo,assunto,nota,estado,pedido,autor,em,ver,atualizado_em,categoria) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)')
-      .bind(id, c.id, b.canal, tipo, assunto, nota, estado, pedido, sessao.id, agora, agora, categoria).run();
-    await auditar(db, sessao.id, 'contacto.criado', 'contacto', id, { cliente: c.id, canal: b.canal, tipo: b.tipo });
+    await db.batch([
+      db.prepare('INSERT INTO contactos (id,cliente,canal,tipo,assunto,nota,estado,pedido,autor,em,ver,atualizado_em,categoria) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)')
+        .bind(id, c.id, b.canal, tipo, assunto, nota, estado, pedido, sessao.id, agora, agora, categoria),
+      registoAuditoria(db, sessao.id, 'contacto.criado', 'contacto', id, { cliente: c.id, canal: b.canal, tipo: b.tipo }),
+    ]);
     return paraFront(await db.prepare('SELECT * FROM contactos WHERE id = ?').bind(id).first());
   }
   const k = typeof b.id === 'string' ? await db.prepare('SELECT k.*, c.cc, c.tc FROM contactos k JOIN clientes c ON c.id = k.cliente WHERE k.id = ?').bind(b.id).first() : null;
   if (!k || !podeLer(sessao, k)) throw new Falha(404, 'Registo indisponível.');
   if (!ESTADOS.includes(b.estado) || b.estado === k.estado) throw new Falha(422, 'Escolha um estado diferente do atual.');
   if (b.versao !== k.ver) throw new Falha(409, 'O registo foi alterado. Atualize e tente novamente.');
-  const r = await db.prepare('UPDATE contactos SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, k.id, k.ver).run();
-  if ((r.meta?.changes ?? r.changes) === 0) throw new Falha(409, 'O registo foi alterado. Atualize e tente novamente.');
-  await auditar(db, sessao.id, 'contacto.estado', 'contacto', k.id, { cliente: k.cliente, de: k.estado, para: b.estado });
+  await lote(db, [
+    db.prepare('UPDATE contactos SET estado = ?, ver = ver + 1, atualizado_em = ? WHERE id = ? AND ver = ?').bind(b.estado, agora, k.id, k.ver),
+    registoAuditoriaSeAlterou(db, sessao.id, 'contacto.estado', 'contacto', k.id, { cliente: k.cliente, de: k.estado, para: b.estado }),
+  ], () => new Falha(409, 'O registo foi alterado. Atualize e tente novamente.'));
   return paraFront(await db.prepare('SELECT * FROM contactos WHERE id = ?').bind(k.id).first());
 }

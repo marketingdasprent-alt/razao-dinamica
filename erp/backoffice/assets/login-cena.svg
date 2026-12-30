@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1672 941" preserveAspectRatio="xMinYMax slice" role="presentation" aria-hidden="true">
 <!-- RD-UI-LOGIN-001: cenário estático do login (vetorial, sem imagens raster). O símbolo reutiliza os caminhos oficiais do logótipo, sem alterar a forma. -->
 <defs>
-  <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062321"/><stop offset=".5" stop-color="#051A1A"/><stop offset="1" stop-color="#041314"/></linearGradient>
+  <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#081A21"/><stop offset=".5" stop-color="#061319"/><stop offset="1" stop-color="#050E13"/></linearGradient>
   <radialGradient id="luzTopo" cx=".62" cy="0" r=".55"><stop offset="0" stop-color="#32C9B5" stop-opacity=".2"/><stop offset="1" stop-color="#32C9B5" stop-opacity="0"/></radialGradient>
   <radialGradient id="luzSimbolo" cx=".26" cy=".62" r=".34"><stop offset="0" stop-color="#168F83" stop-opacity=".34"/><stop offset="1" stop-color="#168F83" stop-opacity="0"/></radialGradient>
-  <radialGradient id="luzCartao" cx=".72" cy=".52" r=".34"><stop offset="0" stop-color="#104544" stop-opacity=".55"/><stop offset="1" stop-color="#104544" stop-opacity="0"/></radialGradient>
-  <linearGradient id="arco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B3E3B" stop-opacity=".95"/><stop offset=".6" stop-color="#072B2A" stop-opacity=".85"/><stop offset="1" stop-color="#061F1F" stop-opacity=".5"/></linearGradient>
-  <linearGradient id="plano" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14625C" stop-opacity=".55"/><stop offset="1" stop-color="#082829" stop-opacity=".05"/></linearGradient>
-  <linearGradient id="planoEscuro" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0C3836" stop-opacity=".7"/><stop offset="1" stop-color="#041314" stop-opacity=".2"/></linearGradient>
+  <radialGradient id="luzCartao" cx=".72" cy=".52" r=".34"><stop offset="0" stop-color="#113D44" stop-opacity=".55"/><stop offset="1" stop-color="#113D44" stop-opacity="0"/></radialGradient>
+  <linearGradient id="arco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E2C3B" stop-opacity=".95"/><stop offset=".6" stop-color="#091E29" stop-opacity=".85"/><stop offset="1" stop-color="#07161E" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="plano" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#155B61" stop-opacity=".55"/><stop offset="1" stop-color="#092328" stop-opacity=".05"/></linearGradient>
+  <linearGradient id="planoEscuro" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E2736" stop-opacity=".7"/><stop offset="1" stop-color="#050D13" stop-opacity=".2"/></linearGradient>
   <linearGradient id="ouro" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#A67C38" stop-opacity=".35"/><stop offset=".35" stop-color="#D9B873"/><stop offset=".7" stop-color="#F5D88B"/><stop offset="1" stop-color="#D9B873" stop-opacity=".15"/></linearGradient>
   <linearGradient id="ouroH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A67C38" stop-opacity="0"/><stop offset=".4" stop-color="#F5D88B"/><stop offset="1" stop-color="#D9B873" stop-opacity="0"/></linearGradient>
   <linearGradient id="turq" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#32C9B5" stop-opacity="0"/><stop offset=".5" stop-color="#32C9B5" stop-opacity=".85"/><stop offset="1" stop-color="#168F83" stop-opacity="0"/></linearGradient>
@@ -15,11 +15,19 @@
   <linearGradient id="cetim2" gradientUnits="userSpaceOnUse" x1="550" y1="170" x2="800" y2="560"><stop offset="0" stop-color="#0B3C39"/><stop offset="1" stop-color="#061F1F"/></linearGradient>
   <linearGradient id="cetim3" gradientUnits="userSpaceOnUse" x1="360" y1="440" x2="670" y2="700"><stop offset="0" stop-color="#6E5424"/><stop offset=".5" stop-color="#9A7634"/><stop offset="1" stop-color="#3C3A24"/></linearGradient>
   <linearGradient id="barra" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#168F83" stop-opacity=".85"/><stop offset="1" stop-color="#168F83" stop-opacity=".15"/></linearGradient>
-  <linearGradient id="chao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#072725"/><stop offset=".3" stop-color="#061D1D"/><stop offset="1" stop-color="#041314"/></linearGradient>
+  <linearGradient id="chao" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#091B25" stop-opacity="0"/><stop offset=".3" stop-color="#07141C"/><stop offset="1" stop-color="#050D13"/></linearGradient>
   <radialGradient id="reflexoOuro" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F5D88B" stop-opacity=".75"/><stop offset=".45" stop-color="#D9B873" stop-opacity=".25"/><stop offset="1" stop-color="#D9B873" stop-opacity="0"/></radialGradient>
   <radialGradient id="reflexoTurq" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#32C9B5" stop-opacity=".5"/><stop offset="1" stop-color="#32C9B5" stop-opacity="0"/></radialGradient>
   <linearGradient id="desvanece" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <mask id="mCanto"><rect width="1672" height="941" fill="url(#desvanece)"/></mask>
+  <!-- RD-EXEX-LOGIN-003 etapa 02: o pontilhado desvanece até 0 em todas as arestas (antes só na vertical, com cortes secos) -->
+  <radialGradient id="fadePontosD" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1672 0) scale(492 300)"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="fadePontosE" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="scale(300 230)"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <mask id="mPontosD" maskUnits="userSpaceOnUse" x="1180" y="0" width="492" height="300"><rect x="1180" y="0" width="492" height="300" fill="url(#fadePontosD)"/></mask>
+  <mask id="mPontosE" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="230"><rect x="0" y="0" width="300" height="230" fill="url(#fadePontosE)"/></mask>
+  <!-- C1: as camadas que chegam ao piso desvanecem nos últimos 40 px, em vez de terminar contra o retângulo do piso -->
+  <linearGradient id="fadePiso" gradientUnits="userSpaceOnUse" x1="0" y1="750" x2="0" y2="800"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+  <mask id="mPiso" maskUnits="userSpaceOnUse" x="0" y="0" width="1672" height="941"><rect width="1672" height="941" fill="url(#fadePiso)" opacity="1"/><rect width="1672" height="750" fill="#fff"/></mask>
   <pattern id="pontos" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.4" cy="1.4" r=".75" fill="#9FE3D6" fill-opacity=".38"/></pattern>
   <filter id="brilho" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
   <filter id="brilhoFino" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
@@ -46,22 +54,23 @@
 <rect width="1672" height="941" fill="url(#luzSimbolo)"/>
 <rect width="1672" height="941" fill="url(#luzCartao)"/>
 <!-- pontos de textura nos cantos -->
-<rect x="1180" y="0" width="492" height="300" fill="url(#pontos)" mask="url(#mCanto)" opacity=".55"/>
-<rect x="0" y="0" width="300" height="230" fill="url(#pontos)" mask="url(#mCanto)" opacity=".4"/>
+<rect x="1180" y="0" width="492" height="300" fill="url(#pontos)" mask="url(#mPontosD)" opacity=".55"/>
+<rect x="0" y="0" width="300" height="230" fill="url(#pontos)" mask="url(#mPontosE)" opacity=".4"/>
 
 <!-- arco grande (curva orgânica superior) -->
 <path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392V0Z" fill="url(#arco)"/>
 <path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392" fill="none" stroke="#32C9B5" stroke-opacity=".55" stroke-width="2" filter="url(#brilhoFino)"/>
 <path d="M925 0C905 130 740 262 505 318C335 358 150 334 0 392" fill="none" stroke="#7FE9D9" stroke-opacity=".5" stroke-width=".9"/>
 
+<g mask="url(#mPiso)">
 <!-- planos diagonais -->
 <polygon points="0,205 120,66 300,0 0,0" fill="url(#planoEscuro)"/>
-<polygon points="150,86 300,0 215,0 100,86" fill="#14625C" fill-opacity=".45"/>
+<polygon points="150,86 300,0 215,0 100,86" fill="#155D61" fill-opacity=".45"/>
 <polygon points="888,238 556,806 1010,806 1130,420" fill="url(#plano)"/>
-<polygon points="1130,420 1672,150 1672,470 1300,560" fill="#0A3836" fill-opacity=".35"/>
-<polygon points="1672,520 1532,596 1672,715" fill="#0F4A47" fill-opacity=".55"/>
-<polygon points="700,626 1040,618 560,806" fill="#0B3C3A" fill-opacity=".55"/>
-<polygon points="1000,0 1672,0 1672,90 1150,0" fill="#0E403E" fill-opacity=".25"/>
+<polygon points="1130,420 1672,150 1672,470 1300,560" fill="#0C2936" fill-opacity=".35"/>
+<polygon points="1672,520 1532,596 1672,715" fill="#113A48" fill-opacity=".55"/>
+<polygon points="700,626 1040,618 560,806" fill="#0D2C3A" fill-opacity=".55"/>
+<polygon points="1000,0 1672,0 1672,90 1150,0" fill="#0F303F" fill-opacity=".25"/>
 
 <!-- linhas douradas (com halo) -->
 <g fill="none" stroke-linecap="round">
@@ -87,6 +96,8 @@
   <g fill="#F5D88B" fill-opacity=".55"><rect x="54" y="588" width="36" height="2"/><rect x="188" y="676" width="30" height="2"/></g>
 </g>
 <path d="M0 540C120 540 250 650 400 770C470 800 560 800 600 790" fill="none" stroke="#32C9B5" stroke-opacity=".3" stroke-width="1.3"/>
+
+</g>
 
 <!-- chão -->
 <rect x="0" y="790" width="1672" height="151" fill="url(#chao)"/>

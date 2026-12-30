@@ -5586,7 +5586,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .auth-card .sub { margin: 0 0 clamp(18px, 2.4vh, 28px); text-align: center; color: var(--lg-txt2); font-size: var(--fs-14); }
 .auth-card .field { gap: 8px; margin-bottom: clamp(12px, 1.8vh, 20px); }
 .auth-card .field label { font-size: var(--fs-14); font-weight: 600; color: var(--lg-txt); }
-.auth-card .input { height: 52px; padding-inline: 14px; font-size: var(--fs-14); color: var(--lg-txt); border: 1px solid var(--campo); border-radius: 14px; background-color: rgba(3, 20, 21, .55); transition: border-color .18s, box-shadow .18s, background-color .18s; }
+.auth-card .input { height: 48px; padding-inline: 14px; font-size: var(--fs-14); color: var(--lg-txt); border: 1px solid var(--campo); border-radius: 14px; background-color: rgba(3, 20, 21, .55); transition: border-color .18s, box-shadow .18s, background-color .18s; }
 .auth-card .input::placeholder { color: #AEC4C1; opacity: 1; }
 .auth-card .input:hover { border-color: #C4D9D5; }
 .auth-card .input:focus-visible { outline: none; border-color: var(--lg-turq); box-shadow: 0 0 0 3px rgba(50, 201, 181, .38), 0 0 22px rgba(50, 201, 181, .22); background-color: rgba(3, 24, 25, .75); }
@@ -5604,38 +5604,32 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .auth-card .field > .campo-ajuda { box-sizing: border-box; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0; border: 6px solid transparent; background-clip: padding-box; top: 0; right: 0; font-size: 12px; }
 
 /* Aviso/erro com espaço reservado: aparece sem empurrar o botão. */
-.auth-aviso { display: grid; margin: 2px 0 clamp(10px, 1.6vh, 16px); }
+.auth-aviso { display: grid; margin: 0 0 clamp(14px, 2vh, 20px); }
 .auth-aviso > * { grid-area: 1 / 1; }
 .auth-aviso .auth-dica { margin: 0; font-size: var(--fs-13); line-height: 1.4; color: var(--lg-txt2); }
-.auth-aviso { grid-template-rows: auto 58px; align-content: start; } /* 2.ª linha fixa: o erro ocupa o espaço reservado e o botão não se move */
-.auth-aviso > .err, .auth-aviso > .resumo-erros { grid-area: 2 / 1; display: block; align-self: start; min-height: 40px; max-height: 50px; overflow: auto; margin: 8px 0 0; padding: 8px 12px; border: 1px solid rgba(255, 143, 131, .55); border-radius: 10px; background: rgba(255, 110, 95, .12); color: #FFD3CD; font-size: var(--fs-13); line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
-.auth-aviso > .err[hidden] { display: block; visibility: hidden; }
+.auth-aviso { grid-template-rows: auto auto; align-content: start; } /* Etapa 04: sem linha reservada; o erro só ocupa espaço quando aparece */
+.auth-aviso > .err, .auth-aviso > .resumo-erros { grid-area: 2 / 1; display: block; align-self: start; min-height: 0; max-height: 64px; overflow: auto; margin: 8px 0 0; padding: 8px 12px; border: 1px solid rgba(255, 143, 131, .55); border-radius: 10px; background: rgba(255, 110, 95, .12); color: #FFD3CD; font-size: var(--fs-13); line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+.auth-aviso > .err[hidden] { display: none; }
 .auth-aviso > .resumo-erros h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .auth-aviso > .resumo-erros ul { padding-left: 1.1em; }
 .auth-aviso > .resumo-erros a { color: #fff; }
 .auth-aviso .row { margin: 0; }
 
 /* Botão principal */
-.auth-card form > .btn-entrar { position: relative; display: flex; width: 100%; min-width: 0; height: 54px; margin: 0; align-items: center; justify-content: center; gap: 12px; border: 1px solid #F5D88B; border-radius: 14px; font-size: var(--fs-16, 16px); font-weight: 700; letter-spacing: .02em; color: #11201F;
+.auth-card form > .btn-entrar { position: relative; display: flex; width: 65%; min-width: 0; height: 40px; margin: 0 auto; align-items: center; justify-content: center; gap: 12px; border: 1px solid #F5D88B; border-radius: 12px; font-size: var(--fs-16, 16px); font-weight: 700; letter-spacing: .02em; color: #11201F;
   background: linear-gradient(180deg, #F5D88B 0%, #E3C27C 38%, #D9B873 55%, #A67C38 140%); box-shadow: 0 10px 28px rgba(166, 124, 56, .38), 0 0 0 1px rgba(166, 124, 56, .35), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 6px rgba(120, 82, 25, .35); cursor: pointer; transition: filter .18s, transform .12s, box-shadow .18s; }
 .auth-card form > .btn-entrar:hover { filter: brightness(1.06) saturate(1.05); box-shadow: 0 12px 34px rgba(217, 184, 115, .5), 0 0 0 1px rgba(245, 216, 139, .6), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -2px 6px rgba(120, 82, 25, .3); }
 .auth-card form > .btn-entrar:active { transform: translateY(1px); filter: brightness(.96); }
 .auth-card form > .btn-entrar:focus-visible { outline: 3px solid #F4F7F6; outline-offset: 3px; }
 .auth-card form > .btn-entrar:disabled, .auth-card form > .btn-entrar[aria-disabled="true"] { filter: saturate(.7) brightness(.92); cursor: progress; }
-.btn-seta { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s; }
-.btn-entrar:hover .btn-seta { transform: translateX(3px); }
 .btn-roda { display: none; width: 18px; height: 18px; border: 2.4px solid rgba(17, 32, 31, .28); border-top-color: #11201F; border-radius: 50%; animation: lg-giro .8s linear infinite; }
 .btn-entrar.a-enviar .btn-roda { display: block; }
-.btn-entrar.a-enviar .btn-seta { display: none; }
 @keyframes lg-giro { to { transform: rotate(360deg); } }
 
 /* Rodapé do cartão */
-.auth-rodape { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: clamp(16px, 2.4vh, 26px); padding-top: clamp(14px, 2vh, 22px); border-top: 1px solid rgba(164, 186, 183, .28); text-align: center; }
+.auth-rodape { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: clamp(14px, 2vh, 20px); padding-top: clamp(12px, 1.6vh, 16px); border-top: 1px solid rgba(164, 186, 183, .28); text-align: center; }
 .auth-rodape p { margin: 0; font-size: var(--fs-13); line-height: 1.5; color: var(--lg-txt2); }
-.auth-rodape .auth-interno { order: 1; display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-13); color: #CFE0DD; }
-.auth-interno svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
 .auth-rodape .legal-login { order: 2; }
-.auth-rodape .auth-portal { order: 3; font-size: var(--fs-12); }
 .auth-card a { color: #7FE8D8; text-underline-offset: 3px; }
 .auth-card a:hover { color: #B6F5EA; }
 .auth-card a:focus-visible { outline: 2px solid var(--lg-ouro-luz); outline-offset: 2px; border-radius: 3px; }
@@ -5644,8 +5638,8 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 
 /* Ecrãs baixos: compactar o cartão */
 @media (max-height: 760px) and (min-width: 901px) {
-  .auth-card { padding-block: 22px; } .auth-card .sub { margin-bottom: 14px; } .auth-card .input { height: 48px; } .auth-card form > .btn-entrar { height: 50px; }
-  .auth-card .field { margin-bottom: 10px; }   .auth-rodape { margin-top: 12px; padding-top: 12px; gap: 6px; }
+  .auth-card { padding-block: 22px; } .auth-card .sub { margin-bottom: 14px; } .auth-card .input { height: 46px; }
+  .auth-card .field { margin-bottom: 10px; }   .auth-rodape { margin-top: 12px; padding-top: 12px; }
 }
 /* Tablet horizontal estreito */
 @media (max-width: 1100px) and (min-width: 901px) { .auth > .auth-main { width: 62%; } .auth-logo { left: 1%; width: 40%; } }
@@ -5663,7 +5657,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 @media (max-width: 400px) { .auth-card { padding: 20px 16px; border-radius: 18px; } .auth-card h1 { font-size: 21px; } }
 @media (prefers-reduced-motion: reduce) {
   .auth-card, .auth-logo { animation: none; } .btn-roda { animation: none; border-top-color: rgba(17, 32, 31, .28); }
-  .auth-card .input, .auth-card form > .btn-entrar, .btn-seta { transition: none; }
+  .auth-card .input, .auth-card form > .btn-entrar { transition: none; }
 }
 @media (forced-colors: active) { .auth-card { border: 1px solid CanvasText; background: Canvas; } .auth-card::before, .auth-card::after { display: none; } .auth-card form > .btn-entrar { border: 2px solid ButtonText; background: ButtonFace; color: ButtonText; } }
 
@@ -6015,114 +6009,3 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 :root:root .rd-map-preview .cli span { line-height:1.32; }
 
 :root:root .sidebar .nav-group ul .nav-link .count:not(.alert) { background:#13483c; color:#d5fff1; opacity:1; }
-
-/* ===== RD-EXEX-LOGIN-002: login refinado (isolado em .auth--rd2; só o S01 usa; authLayout partilhado fica igual nos outros ecrãs) =====
-   Paleta do logótipo oficial: azul #173050 (variante #193353), turquesa #1E7C85 (variante #217C84), dourado #BB964C. */
-.auth.auth--rd2 {
-  --lg-fundo: #0A1A2C; --lg-petroleo: #0B2234; --lg-inst: #173050; --lg-esm: #1E7C85; --lg-turq: #3AA4AD;
-  --lg-ouro-esc: #8E6F33; --lg-ouro: #BB964C; --lg-ouro-luz: #E0C281; --lg-txt: #F3F5F7; --lg-txt2: #B7C4CE;
-  --ink-2: #D6DEE5; --surface: #0B2234; --surface-2: #10304A;
-  --line: rgba(160, 182, 198, .30); --line-strong: rgba(160, 182, 198, .60); --campo: #9FB3C2;
-  --focus: 0 0 0 3px rgba(58, 164, 173, .55);
-  --sim: clamp(150px, min(19vw, 31vh), 460px); /* largura do símbolo: o nome e o subtítulo escalam a partir dela */
-  --aviso-min: 30px;
-  align-items: center; justify-content: center; overflow: visible; background: var(--lg-fundo);
-}
-.auth--rd2 .auth-cena { overflow: hidden; }
-.auth--rd2 .auth-cena img { object-position: center; }
-.auth--rd2 .auth-cena::after { display: none; }
-/* gráfico financeiro: peça própria no canto inferior esquerdo, sempre abaixo do bloco da marca (margem ≥ 40 px) */
-.auth--rd2 .auth-cena::before { content: ""; position: absolute; left: clamp(16px, 3vw, 72px); bottom: 0; z-index: 1; height: 20vh; aspect-ratio: 440 / 300; background: url("assets/login-rd2-grafico.svg") left bottom / contain no-repeat; pointer-events: none; }
-
-/* esquerda: identidade institucional, centrada na vertical com o painel */
-.auth--rd2 .rd2-marca { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px clamp(16px, 3vw, 56px);
-  background: radial-gradient(ellipse 46% 40% at 50% 40%, rgba(58, 164, 173, .20), rgba(58, 164, 173, 0) 100%); }
-.auth--rd2 .rd2-simbolo { display: block; width: var(--sim); height: auto;
-  filter: drop-shadow(1px 0 0 rgba(186, 208, 224, .75)) drop-shadow(-1px 0 0 rgba(186, 208, 224, .75)) drop-shadow(0 1px 0 rgba(186, 208, 224, .75)) drop-shadow(0 -1px 0 rgba(186, 208, 224, .75)) drop-shadow(0 16px 22px rgba(2, 8, 16, .6)); }
-.auth--rd2 .rd2-nome { margin: calc(var(--sim) * .08) 0 0; font-size: calc(var(--sim) * .228); font-weight: 700; letter-spacing: .005em; line-height: 1.1; color: var(--lg-txt); white-space: nowrap; }
-.auth--rd2 .rd2-lema { display: flex; align-items: center; justify-content: center; gap: .8em; margin: calc(var(--sim) * .05) 0 0; font-size: max(14px, calc(var(--sim) * .068)); font-weight: 600; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; color: #D2AC5E; }
-.auth--rd2 .rd2-lema::before, .auth--rd2 .rd2-lema::after { content: ""; width: 1.6em; height: 1px; background: linear-gradient(90deg, transparent, #D2AC5E); }
-.auth--rd2 .rd2-lema::after { transform: scaleX(-1); }
-
-/* direita: painel compacto e translúcido */
-.auth.auth--rd2 > .auth-main { position: relative; z-index: 1; width: auto; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 24px clamp(16px, 4vw, 96px) 24px 0; background: none; }
-.auth--rd2 .auth-card {
-  width: clamp(440px, 36vw, 480px); max-width: none; padding: 24px 28px; border-radius: 20px;
-  background: linear-gradient(160deg, rgba(16, 38, 60, .70), rgba(8, 22, 38, .82) 70%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
-  box-shadow: 0 24px 60px rgba(2, 8, 16, .45), inset 0 1px 0 rgba(255, 255, 255, .07);
-}
-.auth--rd2 .auth-card::before { padding: 1px; background: linear-gradient(135deg, rgba(58, 164, 173, .85), rgba(58, 164, 173, .16) 40%, rgba(187, 150, 76, .16) 62%, rgba(224, 194, 129, .85)); }
-.auth--rd2 .auth-card::after { display: none; }
-.auth--rd2 .auth-card h1 { margin: 0 0 2px; font-size: 24px; line-height: 1.25; }
-.auth--rd2 .auth-h1-ico { stroke: var(--lg-ouro-luz); }
-.auth--rd2 .auth-card .sub { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
-.auth--rd2 .auth-card .field { gap: 4px; margin-bottom: 14px; }
-.auth--rd2 .auth-card .field label { font-size: 14px; }
-/* ajuda «?» dourada: círculo visual de 20 px, alvo de 32 px dentro da linha da etiqueta (não toca no campo) */
-.auth.auth--rd2 .auth-card .rd-label-row { min-height: 32px; margin: 0; }
-.auth.auth--rd2 .auth-card .rd-label-row button.rd-field-help, .auth.auth--rd2 .auth-card .field > .campo-ajuda { box-sizing: border-box; width: 32px; height: 32px; min-width: 32px; min-height: 32px; margin: 0 -6px 0 0; border: 6px solid transparent; background: linear-gradient(180deg, #D2AC5E, #BB964C) padding-box; background-clip: padding-box; color: #10223A; font-size: 13px; font-weight: 700; }
-.auth.auth--rd2 .auth-card .rd-label-row button.rd-field-help:hover, .auth.auth--rd2 .auth-card .field > .campo-ajuda:hover { background: linear-gradient(180deg, #E0C281, #CDAA62) padding-box; background-clip: padding-box; }
-.auth.auth--rd2 .auth-card .rd-label-row button.rd-field-help:focus-visible, .auth.auth--rd2 .auth-card .field > .campo-ajuda:focus-visible { outline: 2px solid #F3F5F7; outline-offset: 0; }
-/* campos: aresta inteira de 1 px mais um anel exterior de 1 px, para o contraste ≥ 3:1 mesmo com posições fracionárias */
-.auth--rd2 .auth-card .input { height: 44px; border: 1px solid #9FB3C2; border-radius: 12px; background-color: rgba(5, 16, 28, .62); box-shadow: 0 0 0 1px rgba(159, 179, 194, .55); }
-.auth--rd2 .auth-card .input:hover { border-color: #C2D2DD; box-shadow: 0 0 0 1px rgba(194, 210, 221, .6); }
-.auth--rd2 .auth-card .input:focus-visible { border-color: var(--lg-turq); box-shadow: 0 0 0 3px rgba(58, 164, 173, .45); background-color: rgba(5, 18, 32, .8); }
-.auth--rd2 .auth-card .input[aria-invalid="true"] { border-color: #FF8F83; box-shadow: 0 0 0 1px rgba(255, 143, 131, .55); }
-.auth--rd2 .auth-card .input:-webkit-autofill, .auth--rd2 .auth-card .input:-webkit-autofill:hover, .auth--rd2 .auth-card .input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #0B2036 inset; }
-.auth--rd2 .auth-card .campo-ico .input { padding-left: 44px; background-position: 13px 50%; background-size: 18px 18px; }
-.auth--rd2 .auth-card .pw-olho { width: 32px; height: 32px; right: 6px; }
-.auth--rd2 .auth-card a { color: #8FD0D6; }
-.auth--rd2 .auth-card a:hover { color: #C2E8EB; }
-/* aviso/erro: linha reservada (o botão não se move no 401); o resumo de validação cresce em altura em vez de ter barra interna */
-.auth--rd2 .auth-aviso { margin: 0 0 4px; grid-template-rows: auto minmax(var(--aviso-min), auto); }
-.auth--rd2 .auth-aviso .auth-dica { font-size: 13px; line-height: 1.4; text-align: center; }
-.auth--rd2 .auth-aviso > .err, .auth--rd2 .auth-aviso > .resumo-erros { min-height: 0; max-height: none; overflow: visible; margin: 2px 0 0; padding: 4px 10px; font-size: 13px; line-height: 1.35; }
-.auth--rd2 .auth-aviso > .resumo-erros { margin-bottom: 8px; }
-.auth--rd2 .auth-aviso > .resumo-erros ul { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; }
-.auth--rd2 .auth-aviso > .resumo-erros li { margin: 0; }
-
-/* botão Entrar: pequeno, centrado, dourado da identidade, sombra discreta, sem seta */
-.auth--rd2 .auth-card form > .btn-entrar {
-  width: 68%; min-width: 150px; height: 40px; margin: 0 auto; gap: 8px; border: 1px solid #D3B26E; border-radius: 10px; font-size: 15px; font-weight: 600; letter-spacing: .01em; color: #10223A;
-  background: linear-gradient(180deg, #CDAA62 0%, #BB964C 58%, #A98640 100%);
-  box-shadow: 0 3px 10px rgba(2, 8, 16, .35), inset 0 1px 0 rgba(255, 255, 255, .28);
-}
-.auth--rd2 .auth-card form > .btn-entrar:hover { filter: brightness(1.07); box-shadow: 0 4px 12px rgba(2, 8, 16, .4), inset 0 1px 0 rgba(255, 255, 255, .32); }
-.auth--rd2 .auth-card form > .btn-entrar:active { transform: translateY(1px); filter: brightness(.96); box-shadow: 0 1px 4px rgba(2, 8, 16, .4), inset 0 1px 0 rgba(255, 255, 255, .2); }
-.auth--rd2 .auth-card form > .btn-entrar:focus-visible { outline: 3px solid #F3F5F7; outline-offset: 3px; }
-.auth--rd2 .btn-roda { border-color: rgba(16, 34, 58, .30); border-top-color: #10223A; width: 16px; height: 16px; }
-
-/* rodapé: só o fio discreto e os dois textos, centrados */
-.auth--rd2 .auth-rodape { gap: 2px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(160, 182, 198, .22); }
-.auth--rd2 .auth-rodape p { font-size: 12px; line-height: 1.45; color: var(--lg-txt2); }
-
-/* ecrãs largos: mesmo desenho, proporcionalmente maior */
-@media (min-width: 1700px) {
-  .auth.auth--rd2 { --aviso-min: 30px; }
-  .auth--rd2 .auth-card { width: 600px; padding: 30px 34px; } .auth--rd2 .auth-card h1 { font-size: 28px; } .auth--rd2 .auth-card .sub { font-size: 15px; }
-  .auth--rd2 .auth-card .input { height: 48px; } .auth--rd2 .auth-card .field label { font-size: 15px; }
-  .auth--rd2 .auth-card form > .btn-entrar { height: 44px; font-size: 16px; } .auth--rd2 .auth-rodape p { font-size: 13px; }
-}
-@media (min-width: 2200px) {
-  .auth--rd2 .auth-card { width: 720px; padding: 38px 44px; border-radius: 26px; } .auth--rd2 .auth-card h1 { font-size: 34px; } .auth--rd2 .auth-card .sub { font-size: 18px; margin-bottom: 18px; }
-  .auth--rd2 .auth-card .input { height: 56px; font-size: 17px; border-radius: 14px; } .auth--rd2 .auth-card .field label { font-size: 18px; }
-  .auth--rd2 .auth-card .campo-ico .input { padding-left: 52px; background-size: 22px 22px; background-position: 16px 50%; }
-  .auth--rd2 .auth-card form > .btn-entrar { height: 52px; font-size: 19px; border-radius: 12px; } .auth--rd2 .auth-rodape p { font-size: 15px; } .auth--rd2 .auth-aviso .auth-dica { font-size: 16px; }
-  .auth.auth--rd2 > .auth-main { padding-right: 140px; } .auth.auth--rd2 { --aviso-min: 32px; }
-}
-/* tablet vertical e telemóvel: marca por cima, painel por baixo, conjunto centrado na vertical */
-@media (max-width: 900px) {
-  .auth.auth--rd2 { display: flex; flex-direction: column; justify-content: center; align-items: stretch; --sim: clamp(104px, 27vw, 200px); --aviso-min: 30px; }
-  .auth--rd2 .auth-cena::before { display: none; }
-  .auth--rd2 .rd2-marca { flex: none; padding: 20px 16px 12px; background: none; }
-  .auth--rd2 .rd2-lema { font-size: max(12px, calc(var(--sim) * .068)); letter-spacing: .14em; }
-  .auth--rd2 .rd2-lema::before, .auth--rd2 .rd2-lema::after { width: 1em; }
-  .auth.auth--rd2 > .auth-main { width: 100%; padding: 8px 16px 24px; }
-  .auth--rd2 .auth-card { width: 100%; max-width: 460px; margin: 0 auto; padding: 22px 20px; }
-  .auth--rd2 .auth-card .input { height: 48px; font-size: 16px; }
-  .auth--rd2 .auth-card form > .btn-entrar { width: 70%; height: 44px; }
-}
-@media (max-width: 400px) { .auth--rd2 .auth-card { padding: 20px 16px; } .auth--rd2 .auth-card h1 { font-size: 22px; } }
-@media (prefers-reduced-motion: reduce) { .auth--rd2 .auth-card { animation: none; } .auth--rd2 .auth-card form > .btn-entrar { transition: none; } }
-@media (forced-colors: active) { .auth--rd2 .auth-card form > .btn-entrar { border: 2px solid ButtonText; background: ButtonFace; color: ButtonText; } .auth--rd2 .rd2-lema { color: CanvasText; } }

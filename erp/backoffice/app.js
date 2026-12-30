@@ -423,9 +423,7 @@
   }
 
   /* ---------- Ecrãs de autenticação ---------- */
-  function authLayout(inner, mod) {
-    // RD-EXEX-LOGIN-002: só o login (mod='rd2') usa o fundo contínuo e a marca à esquerda; os restantes ecrãs ficam como estavam.
-    if (mod === 'rd2') return `<div class="auth auth--rd2"><div class="auth-cena" aria-hidden="true"><img class="auth-cena-img" src="assets/login-rd2-fundo.svg" alt="" width="1672" height="941" decoding="async"></div><div class="rd2-marca"><img class="rd2-simbolo" src="assets/login-rd2-simbolo.png" width="720" height="738" alt="" decoding="async"><p class="rd2-nome">Razão Dinâmica</p><p class="rd2-lema">Consultoria e Contabilidade</p></div><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
+  function authLayout(inner) {
     // RD-UI-LOGIN-001: cenário único (SVG estático + camada de brilho animada), logótipo oficial e cartão real por cima.
     return `<div class="auth"><div class="auth-cena" aria-hidden="true"><img class="auth-cena-img" src="assets/login-cena.svg" alt="" width="1672" height="941" decoding="async"></div><img class="auth-logo" src="assets/logo-3d-vertical.svg" width="1040" height="830" alt="Razão Dinâmica, consultoria e contabilidade"><main id="conteudo" class="auth-main"><div class="auth-card">${inner}</div></main></div>`;
   }
@@ -439,9 +437,8 @@
       <button class="btn btn-primary btn-block btn-entrar" type="submit"><span class="btn-rotulo">${app.real ? 'Entrar' : 'Continuar'}</span><span class="btn-roda" aria-hidden="true"></span></button>
     </form>
     <div class="auth-rodape">
-      <p class="muted legal-login">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações.</p>
-      <p class="muted legal-login"><a href="#/s02-legal">Informação legal e privacidade</a>.</p>
-    </div>`, 'rd2');
+      <p class="muted legal-login">Ao entrar, aceita as regras de uso interno e fica ciente do registo de ações. <a href="#/s02-legal">Informação legal e privacidade</a>.</p>
+    </div>`);
   S['s02-alterar-palavra'] = () => authLayout(`<h1 tabindex="-1" id="ptitle">${app.deveMudarPw ? 'Defina a sua palavra-passe' : 'Alterar palavra-passe'}</h1><p class="sub">${app.deveMudarPw ? 'A palavra-passe temporária só serve para o primeiro acesso. ' : ''}Escolha uma nova, com 12 ou mais caracteres, letras e números.</p>
     <form data-form="mudar-pw" novalidate>
       <div class="field"><label for="pw0">Palavra-passe atual</label><input class="input input-lg" id="pw0" type="password" autocomplete="current-password"></div>

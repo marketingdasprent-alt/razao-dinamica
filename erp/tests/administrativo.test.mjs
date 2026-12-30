@@ -9,12 +9,12 @@ import { auditar } from '../worker/auth.mjs';
 const get = (env, ck, c) => tratar(pedido('GET', c, null, ck), env);
 const post = (env, ck, c, b) => tratar(pedido('POST', c, b, ck), env);
 
-test('Administrativo altera a avença e vê a equipa, mas não cria contas', async () => {
+test('Administrativo não vê nem altera a avença, não vê a equipa e não cria contas', async () => {
   const { env, ck, mk } = await ambiente();
   const c = await mk({});
   const r = (await (await post(env, ck.af, '/api/clientes', { cliente: { ...c, fee: 320 } })).json()).cliente;
-  assert.equal(r.fee, 320);
-  assert.equal((await get(env, ck.af, '/api/utilizadores')).status, 200);
+  assert.equal(r.fee, undefined);
+  assert.equal(await falha(get(env, ck.af, '/api/utilizadores')), 403);
   assert.equal(await falha(post(env, ck.af, '/api/utilizadores', { email: 'novo@t.pt', nome: 'Novo', cargo: 'administrador', palavra: 'Palavra-Segura-123' })), 403);
   assert.equal(await falha(get(env, ck.tc1, '/api/utilizadores')), 403);
 });

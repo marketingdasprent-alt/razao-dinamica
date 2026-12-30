@@ -112,6 +112,12 @@ test('importação CSV: prévia não grava; com erros recusa; sem erros grava tu
   assert.equal((await (await tratar(pedido('GET', '/api/arranque', null, ck.sg), env)).json()).clientes.length, 0);
   const porEmail = `${cab}\nD, Lda;503000000;Coletiva;Ativo;mensal;cc1@t.pt;tc1@t.pt;11/2026`;
   assert.equal((await (await tratar(pedido('POST', '/api/clientes/prever', { csv: porEmail }, ck.sg), env)).json()).linhas[0].erro, undefined);
+  // Folha exportada por quem não vê emails: o nome serve se for único entre as contas ativas.
+  const nome = async (id) => (await env.DB.prepare('SELECT nome FROM utilizadores WHERE id = ?').bind(id).first()).nome;
+  const porNome = `${cab}\nE, Lda;503000000;Coletiva;Ativo;mensal;${await nome(ids.cc1)};${await nome(ids.tc1)};11/2026`;
+  assert.equal((await (await tratar(pedido('POST', '/api/clientes/prever', { csv: porNome }, ck.sg), env)).json()).linhas[0].erro, undefined);
+  await env.DB.prepare('UPDATE utilizadores SET nome = ? WHERE id = ?').bind(await nome(ids.cc1), ids.cc2).run(); // nome repetido: ambíguo
+  assert.ok((await (await tratar(pedido('POST', '/api/clientes/prever', { csv: porNome }, ck.sg), env)).json()).linhas[0].erro, 'nome repetido é recusado');
   const r = await (await tratar(pedido('POST', '/api/clientes/importar', { csv: bom }, ck.sg), env)).json();
   assert.equal(r.importados, 2);
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes/importar', { csv: bom }, ck.sg), env)), 422);
@@ -124,11 +130,35 @@ test('alterações ficam na auditoria', async () => {
   assert.equal(results.length, 1);
 });
 
-test('avença: só Sócio/Administrador alteram; Contabilista preserva o valor', async () => {
+test('avença: só o Administrador vê e altera; Contabilista preserva o valor', async () => {
   const { env, ids, ck } = await ambiente();
   const c = (await (await tratar(pedido('POST', '/api/clientes', { cliente: cli(ids, { fee: 250 }) }, ck.sg), env)).json()).cliente;
   assert.equal(c.fee, 250);
   const r = (await (await tratar(pedido('POST', '/api/clientes', { cliente: { ...c, fee: 999, name: 'Renomeado' } }, ck.cc1), env)).json()).cliente;
-  assert.equal(r.fee, 250); assert.equal(r.name, 'Renomeado');
+  assert.equal(r.fee, undefined); assert.equal(r.name, 'Renomeado');
+  assert.equal((await env.DB.prepare('SELECT honorario h FROM clientes WHERE id = ?').bind(c.id).first()).h, 250);
   assert.equal(await falha(tratar(pedido('POST', '/api/clientes', { cliente: { ...r, fee: -5 } }, ck.sg), env)), 422);
+});
+test('Carteira do Administrativo: exportar e reimportar sem editar, preservando meses e responsáveis', async () => {
+  await import('../backoffice/perfis.js');
+  const { linhasCarteira, csvDeLinhas } = globalThis.RDUI;
+  const origem = await ambiente(), destino = await ambiente();
+  const ler = async ({env, ck}) => (await tratar(pedido('GET', '/api/arranque', null, ck.af), env)).json();
+  const importar = async ({env, ck}, csv) => (await tratar(pedido('POST', '/api/clientes/importar', { csv }, ck.af), env)).json();
+  const { ids } = origem;
+  const inicial = [
+    'nome;nif;tipo;estado;regime;cc;tecnico;primeiro_mes',
+    `A, Lda;501442600;Coletiva;Ativo;mensal;${ids.cc1};${ids.tc1};2026-09`,
+    `B, Lda;502000007;Coletiva;Ativo;trimestral;${ids.cc2};${ids.tc2};2026-10`,
+  ].join('\n');
+  assert.equal((await importar(origem, inicial)).importados, 2);
+  const { clientes, utilizadores } = await ler(origem);
+  const csv = csvDeLinhas(linhasCarteira(clientes, utilizadores, true));
+  assert.doesNotMatch(csv, /@t\.pt/);
+  assert.equal((await ler(destino)).clientes.length, 0);
+  assert.equal((await importar(destino, csv)).importados, 2);
+  const d = destino.ids;
+  assert.deepEqual((await ler(destino)).clientes.map(c => [c.name, c.firstMonth, c.cc, c.tc]).sort(), [
+    ['A, Lda', '2026-09', d.cc1, d.tc1], ['B, Lda', '2026-10', d.cc2, d.tc2]
+  ]);
 });

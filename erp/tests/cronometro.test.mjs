@@ -104,18 +104,19 @@ test('horas: tarefa concluída aceita tempo manual e continua concluída', async
   assert.deepEqual([t.col, t.seconds], ['Concluída', 1800]);
 });
 
-test('horas: correção só pelo próprio ou SG/AD/AF, com versão e auditoria antes e depois', async () => {
+test('horas: correção só pelo próprio ou SG/AD, com versão e auditoria antes e depois', async () => {
   const { env, ck, t1 } = await base();
   const h = { id: uuid('H'), activity: 'IVA', seconds: 1800, date: hoje, task: t1.id, note: 'a', origin: 'manual' };
   await post(env, ck.tc1, '/api/horas', h);
   const corr = (k, b) => post(env, ck[k], '/api/horas/corrigir', { id: h.id, ...b });
   assert.equal(await falha(corr('tc2', { seconds: 600, versao: 1 })), 403);
   assert.equal(await falha(corr('cc1', { seconds: 600, versao: 1 })), 403); // CC vê, mas não corrige o tempo alheio
+  assert.equal(await falha(corr('af', { seconds: 600, versao: 1 })), 403); // o Administrativo só mexe nas suas horas
   assert.equal(await falha(corr('tc1', { seconds: 0, versao: 1 })), 422);
   assert.equal(await falha(corr('tc1', { seconds: 600, versao: 5 })), 409);
   let r = (await (await corr('tc1', { seconds: 2400, note: 'b', versao: 1 })).json()).registo;
   assert.deepEqual([r.seconds, r.note, r.versao], [2400, 'b', 2]);
-  r = (await (await corr('af', { seconds: 2700, versao: 2 })).json()).registo;
+  r = (await (await corr('sg', { seconds: 2700, versao: 2 })).json()).registo;
   assert.equal(r.seconds, 2700);
   const { results } = await env.DB.prepare("SELECT detalhe FROM auditoria WHERE acao = 'horas.corrigidas' ORDER BY id").all();
   assert.deepEqual(results.map((x) => JSON.parse(x.detalhe)), [

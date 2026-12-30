@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, falha } from './_helpers.mjs';
+import { ambiente, ambienteLeads, falha } from './_helpers.mjs';
 import { listar, operar } from '../worker/leads.mjs';
 import { criarUtilizador } from '../worker/auth.mjs';
-import { garantirCargosPadrao, carregarAcesso } from '../worker/permissoes.mjs';
+import { garantirCargosPadrao, carregarAcesso, INICIAIS } from '../worker/permissoes.mjs';
 
 // Contas com cargo novo guardam o código de perfil «AU» (coluna antiga): o CRM tem de decidir pelo cargo, não por esse código.
 async function conta(db, cargo, nome) {
@@ -14,8 +14,13 @@ async function conta(db, cargo, nome) {
 }
 
 test('CRM segue o cargo: contabilista trabalha leads, técnico não vê, auditor só lê, mesmo com perfil AU', async () => {
-  const { env, ids } = await ambiente(); const db = env.DB;
+  const { env, ids } = await ambienteLeads(); const db = env.DB;
   await garantirCargosPadrao(db);
+  // Os pré-definidos são só três; o CRM decide pelas permissões do cargo, por isso ensaia-se com cargos personalizados equivalentes.
+  for (const [id, nome, legado] of [['contabilista', 'Contabilista', 'legado-cc'], ['tecnico', 'Técnico', 'legado-tc'], ['auditor', 'Auditor', 'legado-au']]) {
+    await db.prepare('INSERT OR IGNORE INTO cargos (id,nome,sistema,legado,ambito,permissoes,ver,criado_em,atualizado_em) VALUES (?,?,0,NULL,?,?,1,1,1)')
+      .bind(id, nome, INICIAIS[legado].ambito, JSON.stringify(id === 'contabilista' ? [...INICIAIS[legado].permissoes, 'leads.gerir'] : INICIAIS[legado].permissoes)).run();
+  }
   const adm = { id: ids.sg, perfil: 'SG' };
   const ct = await conta(db, 'contabilista', 'Ct Novo'), tc = await conta(db, 'tecnico', 'Tc Novo'), au = await conta(db, 'auditor', 'Au Novo');
   const { lead } = await operar(db, adm, { acao: 'criar', lead: { nome: 'Sintético', email: 'qa@teste.pt' } });

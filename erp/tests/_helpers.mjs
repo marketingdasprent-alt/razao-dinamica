@@ -28,3 +28,14 @@ export async function ambiente() {
 }
 // C1: reautenticação da sessão (B03), exigida antes de revelar credenciais do cofre.
 export const confirmar = (env, ck, palavra = 'Palavra-Segura-123') => tratar(pedido('POST', '/api/auth/confirmar', { palavra }, ck), env);
+// Ações sensíveis da equipa (criar conta, repor palavra, mudar cargo) pedem confirmação da palavra-passe (A1).
+// Os testes confirmam antes de montar o cenário e esquecem a confirmação depois, para não mascarar os testes de reautenticação.
+export const confirmarTodos = async (env, ck) => { for (const k of Object.keys(ck)) await confirmar(env, ck[k]); };
+export const esquecerConfirmacoes = (env) => env.DB.prepare('UPDATE sessoes SET reautenticada_ate = NULL').run();
+export async function ambienteConfirmado() { const a = await ambiente(); await confirmarTodos(a.env, a.ck); return a; }
+// A2: leads exigem leads.gerir. Os testes dos leads concedem-na ao cargo Administrativo (o Administrador tem-na sempre).
+export async function ambienteLeads() {
+  const a = await ambienteConfirmado();
+  await a.env.DB.prepare("UPDATE cargos SET permissoes = json_insert(permissoes, '$[#]', 'leads.gerir') WHERE id IN ('administrativo', 'legado-cc')").run();
+  return a;
+}

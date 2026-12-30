@@ -72,16 +72,17 @@ test('horas: envio repetido não duplica; interno nunca é faturável', async ()
   assert.equal(await falha(post(env, ck.tc1, '/api/horas', { ...h, seconds: 7200 })), 409);
 });
 
-test('horas: visibilidade por perfil (TC próprio, CC carteira, SG/AD/AU/AF tudo)', async () => {
+test('horas: visibilidade por perfil (TC próprio, CC carteira, SG/AD/AU tudo, AF só as suas)', async () => {
   const { env, ids, ck, mk } = await ambiente();
   const a = await mk(); const b = await mk({ name: 'B', nif: '502000007', cc: ids.cc2, tc: ids.tc2 });
   await post(env, ck.tc1, '/api/horas', hora({ client: a.id })); await post(env, ck.tc2, '/api/horas', hora({ client: b.id })); await post(env, ck.tc2, '/api/horas', hora());
+  await post(env, ck.af, '/api/horas', hora());
   const n = async (k) => (await (await tratar(pedido('GET', `/api/horas?de=${hoje}&ate=${hoje}`, null, ck[k]), env)).json()).horas.length;
-  assert.deepEqual([await n('tc1'), await n('tc2'), await n('cc1'), await n('cc2'), await n('sg'), await n('ad'), await n('au'), await n('af')], [1, 2, 1, 1, 3, 3, 3, 3]);
+  assert.deepEqual([await n('tc1'), await n('tc2'), await n('cc1'), await n('cc2'), await n('sg'), await n('ad'), await n('au'), await n('af')], [1, 2, 1, 1, 4, 4, 4, 1]);
   assert.equal(await falha(tratar(pedido('GET', '/api/horas?de=x&ate=y', null, ck.sg), env)), 400);
 });
 
-test('horas: só o próprio, o Administrador ou o Administrativo apagam, e tudo fica auditado', async () => {
+test('horas: só o próprio ou o Administrador apagam (o Administrativo só as suas), e tudo fica auditado', async () => {
   const { env, ck } = await ambiente(); const h = hora();
   await post(env, ck.tc1, '/api/horas', h);
   assert.equal(await falha(post(env, ck.tc2, '/api/horas/apagar', { id: h.id })), 403);
@@ -89,7 +90,10 @@ test('horas: só o próprio, o Administrador ou o Administrativo apagam, e tudo 
   assert.equal((await post(env, ck.sg, '/api/horas/apagar', { id: h.id })).status, 200);
   assert.equal(await falha(post(env, ck.sg, '/api/horas/apagar', { id: h.id })), 404);
   const h2 = hora(); await post(env, ck.tc1, '/api/horas', h2);
-  assert.equal((await post(env, ck.af, '/api/horas/apagar', { id: h2.id })).status, 200);
+  assert.equal(await falha(post(env, ck.af, '/api/horas/apagar', { id: h2.id })), 403); // alheia
+  assert.equal((await post(env, ck.sg, '/api/horas/apagar', { id: h2.id })).status, 200);
+  const h3 = hora(); await post(env, ck.af, '/api/horas', h3);
+  assert.equal((await post(env, ck.af, '/api/horas/apagar', { id: h3.id })).status, 200); // a sua
   const n = async (a) => (await env.DB.prepare('SELECT COUNT(*) AS n FROM auditoria WHERE acao = ?').bind(a).first()).n;
-  assert.deepEqual([await n('horas.registadas'), await n('horas.apagadas')], [2, 2]);
+  assert.deepEqual([await n('horas.registadas'), await n('horas.apagadas')], [3, 3]);
 });

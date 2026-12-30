@@ -8,9 +8,10 @@ import { OBRIGACOES, versaoRegra } from '../worker/obrigacoes.mjs';
 await import('../backoffice/perfis.js');
 const UI = globalThis.RDUI;
 
-test('regras fiscais: no menu de gestão dos dois perfis e só valida quem tem a permissão do cargo', () => {
-  for (const papel of ['AD', 'AF']) assert.ok(UI.navegacao(papel, true).find((g) => g.items.some((i) => i.slug === 'regras-fiscais')), papel);
-  assert.equal(UI.validaRegras(new Set(['obrigacoes.regras'])), true);
+test('regras fiscais: painel retirado do menu (regras confirmadas) e só valida quem tem a permissão do cargo', () => {
+  for (const papel of ['AD', 'AF']) assert.ok(!UI.navegacao(papel, true).some((g) => g.items.some((i) => i.slug === 'regras-fiscais')), papel);
+  assert.equal(UI.validaRegras(new Set(['obrigacoes.validar_regras'])), true);
+  assert.equal(UI.validaRegras(new Set(['obrigacoes.regras'])), false); assert.equal(UI.confirmaRegime(new Set(['obrigacoes.regras'])), true);
   for (const p of [new Set(['obrigacoes.editar']), null, undefined]) assert.equal(UI.validaRegras(p), false);
 });
 
@@ -32,7 +33,8 @@ test('regras fiscais: API devolve dúvidas e nota; as dúvidas não mudam a vers
   assert.ok(!versaoRegra(OBRIGACOES.find((r) => r.id === 'ies')).includes(antes.find((r) => r.id === 'ies').duvida));
   const post = (k, b) => tratar(pedido('POST', '/api/obrigacoes/regras/validar', b, ck[k]), env);
   assert.equal(await falha(post('cc1', { id: 'dmr' })), 403);
-  assert.equal((await post('af', { id: 'dmr', nota: 'Confirmado pelo CC (teste)' })).status, 200);
+  assert.equal(await falha(post('af', { id: 'dmr' })), 403, 'Administrativo não valida');
+  assert.equal((await post('sg', { id: 'dmr', nota: 'Confirmado pelo CC (teste)' })).status, 200);
   const r = (await ler()).find((x) => x.id === 'dmr');
-  assert.deepEqual([r.estado, r.nota, r.validadoPor], ['validada', 'Confirmado pelo CC (teste)', 'Pessoa af']);
+  assert.deepEqual([r.estado, r.nota, r.validadoPor], ['validada', 'Confirmado pelo CC (teste)', 'Pessoa sg']);
 });

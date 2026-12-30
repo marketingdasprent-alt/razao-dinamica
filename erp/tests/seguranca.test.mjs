@@ -46,9 +46,10 @@ test('B02: com ACCESS_AUD e ACCESS_EQUIPA, só passa JWT válido; isentos e sem 
     const agora = Math.floor(Date.now() / 1000);
     const bom = { aud: [AUD], iss: `https://${EQ}`, exp: agora + 300, nbf: agora - 5, email: 'pessoa@exemplo.test' };
     const r = async (jwt, caminho = '/api/auth/eu', metodo = 'GET') => completo(env, new Request(origem + caminho, { method: metodo, headers: { ...(jwt ? { 'cf-access-jwt-assertion': jwt } : {}), origin: origem, 'content-type': 'application/json' }, body: metodo === 'POST' ? '{}' : undefined }));
-    // Sem JWT: 403 sem detalhe, também nas páginas estáticas.
+    // Sem JWT: 403 sem detalhe na API da equipa. As páginas estáticas passam (B7): o portal precisa delas.
     const sem = await r(null); assert.equal(sem.status, 403); assert.deepEqual(await sem.json(), { erro: 'Acesso negado.' });
-    assert.equal((await r(null, '/')).status, 403);
+    assert.equal((await r(null, '/')).status, 200);
+    assert.equal((await r(null, '/api/clientes', 'POST')).status, 403);
     // Válido: passa ao Worker (401 por falta de sessão, não 403).
     assert.equal((await r(await assinar(par, bom))).status, 401);
     assert.equal((await r(await assinar(par, { ...bom, aud: AUD }))).status, 401); // aud como texto
@@ -93,7 +94,7 @@ test('B03: falhas na confirmação contam para o bloqueio da conta', async () =>
   const { env, ck } = await ambiente();
   for (let i = 0; i < 5; i++) assert.equal(await falha(confirmar(env, ck.af, 'errada-' + i + 'abcdef')), 403);
   assert.equal(await falha(confirmar(env, ck.af)), 429); // bloqueada, mesmo com a palavra certa
-  assert.equal(await falha(tratar(pedido('POST', '/api/auth/entrar', { email: 'af@t.pt', palavra: PW }), env)), 429);
+  assert.equal(await falha(tratar(pedido('POST', '/api/auth/entrar', { email: 'af@t.pt', palavra: PW }), env)), 401); // A4: igual a conta inexistente
   assert.ok(await env.DB.prepare("SELECT 1 FROM auditoria WHERE acao = 'login.bloqueado'").first());
 });
 
@@ -123,6 +124,7 @@ test('B04: desativar, reativar, repor e terminar sessões; só Administrador, nu
   const voltou = await tratar(pedido('POST', '/api/auth/entrar', { email: 'af@t.pt', palavra: PW }), env);
   assert.equal(voltou.status, 200); const ckAf = voltou.headers.get('set-cookie').split(';')[0];
   // Repor: palavra forte devolvida uma vez, a antiga deixa de servir, obriga a mudar.
+  await confirmar(env, ck.sg);
   const rep = await post(env, ck.sg, '/api/utilizadores/repor', { id: ids.cc1 });
   assert.match(rep.headers.get('cache-control'), /no-store/);
   const { palavra } = await rep.json();
@@ -141,7 +143,7 @@ test('B04: desativar, reativar, repor e terminar sessões; só Administrador, nu
   assert.equal(criado.palavra.length, 20);
   const lista = (await (await get(env, ck.sg, '/api/utilizadores')).json()).utilizadores;
   assert.ok('sessoes' in lista[0] && 'bloqueado' in lista[0]);
-  assert.ok(!('sessoes' in (await (await get(env, ckAf, '/api/utilizadores')).json()).utilizadores[0]));
+  assert.equal(await falha(get(env, ckAf, '/api/utilizadores')), 403); // o Administrativo não vê a equipa
   // Auditoria sem palavras-passe.
   const aud = JSON.stringify((await env.DB.prepare("SELECT acao, detalhe FROM auditoria WHERE acao LIKE 'utilizador.%'").all()).results);
   for (const a of ['utilizador.desativado', 'utilizador.reativado', 'utilizador.palavra_reposta', 'utilizador.sessoes_terminadas', 'utilizador.criado']) assert.ok(aud.includes(a), a);
@@ -195,9 +197,27 @@ test('B06: 20 falhas por IP em 15 min dão 429, sem afetar outros IPs nem o bloq
   // Falhas antigas saem da janela.
   await DB.prepare('UPDATE login_falhas_ip SET em = ?').bind(Date.now() - 16 * 60 * 1000).run();
   assert.equal((await entrar('p23@t.pt', PW, '198.51.100.7')).status, 200);
-  // Bloqueio por conta continua: 5 falhas na mesma conta, IPs diferentes.
-  for (let i = 0; i < 5; i++) await falha(entrar('p22@t.pt', 'errada-123456', '203.0.113.' + i));
-  assert.equal(await falha(entrar('p22@t.pt', PW, '203.0.113.50')), 429);
+  // A4.1: 5 falhas da mesma conta a partir da mesma ligação bloqueiam essa ligação (401, como conta inexistente), não a conta toda.
+  for (let i = 0; i < 5; i++) await falha(entrar('p22@t.pt', 'errada-123456', '203.0.113.1'));
+  assert.equal(await falha(entrar('p22@t.pt', PW, '203.0.113.1')), 401);
+  assert.equal((await entrar('p22@t.pt', PW, '203.0.113.2')).status, 200); // outra ligação entra
+  // 20 falhas da conta, de ligações diferentes: bloqueia a conta toda (401) até o Administrador desbloquear.
+  for (let i = 0; i < 20; i++) await falha(entrar('p21@t.pt', 'errada-123456', '203.0.113.' + (10 + i)));
+  assert.equal(await falha(entrar('p21@t.pt', PW, '203.0.113.99')), 401);
+});
+
+test('A4.1: o Administrador vê a conta bloqueada e desbloqueia; os outros cargos não', async () => {
+  const { env, ck, ids } = await ambiente();
+  const entrar = (email, palavra, ip) => tratar(new Request(origem + '/api/auth/entrar', { method: 'POST', headers: { origin: origem, 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ email, palavra }) }), env);
+  for (let i = 0; i < 5; i++) await falha(entrar('af@t.pt', 'errada-123456', '203.0.113.7'));
+  assert.equal(await falha(entrar('af@t.pt', PW, '203.0.113.7')), 401);
+  const lista = async () => (await (await tratar(pedido('GET', '/api/utilizadores', null, ck.sg), env)).json()).utilizadores.find((u) => u.id === ids.af);
+  assert.equal((await lista()).bloqueado, 1);
+  assert.equal(await falha(tratar(pedido('POST', '/api/utilizadores/desbloquear', { id: ids.af }, ck.tc1), env)), 403);
+  assert.equal((await tratar(pedido('POST', '/api/utilizadores/desbloquear', { id: ids.af }, ck.sg), env)).status, 200);
+  assert.equal((await lista()).bloqueado, 0);
+  assert.equal((await entrar('af@t.pt', PW, '203.0.113.7')).status, 200);
+  assert.ok(await env.DB.prepare("SELECT 1 FROM auditoria WHERE acao = 'utilizador.desbloqueado'").first());
 });
 
 test('B06: sessão termina com 30 min de inatividade; ultimo_uso grava no máximo uma vez por minuto', async () => {

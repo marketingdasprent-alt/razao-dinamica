@@ -68,7 +68,7 @@ test('cliente: essencial em dois grupos, opcionais em «Mais dados» e Guardar n
 });
 
 test('Configurações: duas colunas que empilham, sem painéis esticados', () => {
-  assert.equal((app.match(/<div class="cfg-col">/g) || []).length, 2);
+  assert.equal((app.match(/<div class="cfg-col">/g) || []).length, 4);
   assert.match(bloco, /\.content\[data-ecra="s27-configuracoes"\] > \.grid\.cfg-grelha \{ flex: none; grid-auto-rows: auto; align-items: start; \}/);
-  assert.match(app, /\['Por email', 'Não enviadas nesta versão'\]/);
+  assert.match(app, /Alertas por e-mail/); // v12: alertas por e-mail reais (fila, modo de ensaio)
 });

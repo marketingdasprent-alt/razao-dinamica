@@ -103,6 +103,7 @@ test('Layout 1180–1399: medição real em Chrome (largura 1280 e 1366) sem rol
     const b = await ferr.abrir({ porta, email: 'administrador@ensaio.test', palavra: process.env.ERP_ENSAIO_PALAVRA, largura, altura: 800 });
     try {
       await b.ir('#/s05-novo-cliente', 900);
+      await b.avaliar(`new Promise((ok) => { let n = 0; const t = setInterval(() => { if (document.querySelector('.cf-essencial') || ++n > 50) { clearInterval(t); ok(1); } }, 100); })`);
       const m = await b.avaliar(`(() => { const f = document.querySelector('.cf-essencial'); const g = [...f.children].map((x) => x.getBoundingClientRect()); return { ov: document.documentElement.scrollWidth > innerWidth, lado: g.length > 1 && Math.abs(g[0].top - g[1].top) < 4 && g[0].right <= g[1].left + 1 }; })()`);
       assert.equal(m.ov, false, 'sem rolagem horizontal a ' + largura); assert.equal(m.lado, true, 'painéis lado a lado a ' + largura);
     } finally { await b.fechar(); }

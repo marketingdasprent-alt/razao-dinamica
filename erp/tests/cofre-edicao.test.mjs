@@ -41,16 +41,15 @@ test('cofre: só apaga o campo pedido; apagar tudo retira a credencial', async (
 
 test('cofre: alteração simultânea recusada em vez de perder a outra', async () => {
   const { env, acesso, guardar, ver } = await montar();
-  const original = env.DB.prepare; let uma = true;
-  env.DB.prepare = (sql) => {
-    if (uma && /INSERT INTO segredos/.test(sql)) { uma = false; // outra pessoa grava entre a leitura e a escrita
-      const s = original('UPDATE segredos SET iv = ? WHERE acesso = ?').bind('outro', acesso.id);
-      return { bind: (...a) => ({ run: async () => { await s.run(); return original(sql).bind(...a).run(); } }) }; }
-    return original(sql);
+  const original = env.DB.prepare, loteOriginal = env.DB.batch; let uma = true;
+  // A escrita da credencial vai num lote com a auditoria; outra pessoa grava entre a leitura e esse lote.
+  env.DB.batch = async (l) => {
+    if (uma && l.some((x) => /INSERT INTO segredos/.test(x._sql))) { uma = false; await original('UPDATE segredos SET iv = ? WHERE acesso = ?').bind('outro', acesso.id).run(); }
+    return loteOriginal(l);
   };
   const antes = await original('SELECT iv FROM segredos').first();
   assert.equal((await guardar({ utilizador: 'u9' })).status, 409);
-  env.DB.prepare = original;
+  env.DB.batch = loteOriginal;
   await original('UPDATE segredos SET iv = ?').bind(antes.iv).run();
   assert.deepEqual(await ver(), { u: 'u1', p: 'Antiga#1', c: '77' });
 });

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, falha } from './_helpers.mjs';
+import { ambiente, ambienteLeads, falha } from './_helpers.mjs';
 import { listar, operar } from '../worker/leads.mjs';
 import { paraSql } from '../scripts/importar-leads.mjs';
 test('CRM: dono, autorização de edição e histórico não ampliam acesso', async()=>{
- const {env,ids}=await ambiente(); const db=env.DB;
+ const {env,ids}=await ambienteLeads(); const db=env.DB;
  const sg={id:ids.sg,perfil:'SG'}, a={id:ids.cc1,perfil:'CC'}, b={id:ids.cc2,perfil:'CC'};
  const {lead}=await operar(db,sg,{acao:'criar',lead:{nome:'Sintético',email:'qa@teste.pt'}});
  await operar(db,sg,{acao:'atribuir',id:lead.id,versao:1,utilizador:a.id});
@@ -17,7 +17,7 @@ test('CRM: dono, autorização de edição e histórico não ampliam acesso', as
  assert.equal(await falha(operar(db,b,{acao:'conversa',id:lead.id,corpo:'Não permitido'})),404);
 });
 test('CRM: quatro exports repetidos preservam IDs e restringem dono não mapeado', async()=>{
- const {env,ids}=await ambiente(); const id='00000000-0000-4000-8000-000000000001';
+ const {env,ids}=await ambienteLeads(); const id='00000000-0000-4000-8000-000000000001';
  const lead={id,nome:'Teste',email:'qa@teste.pt',criado_em:'2026-12-18',estado:'Qualificado',atribuido_a:'origem-remota'};
  const row={id,lead_id:id,corpo:'Histórico',criado_em:'2026-12-18'};
  const r=paraSql([lead],[row],[row],[{...row,acao:'atribuido'}]); assert.deepEqual(r.erros,[]);

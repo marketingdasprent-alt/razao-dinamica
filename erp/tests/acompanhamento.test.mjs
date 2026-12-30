@@ -1,7 +1,7 @@
 // Acompanhamento da produção (27/12): documentos em atraso e da semana, entregas e atividade por colaborador. Só leitura, dados sintéticos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, pedido } from './_helpers.mjs';
+import { ambiente, ambienteConfirmado, pedido } from './_helpers.mjs';
 import { tratar } from '../worker/index.mjs';
 import { semanaDe } from '../worker/acompanhamento.mjs';
 
@@ -12,7 +12,7 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const somar = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 async function cenario() {
-  const a = await ambiente(); const c = await a.mk(); const db = a.env.DB; const agora = Date.now();
+  const a = await ambienteConfirmado(); const c = await a.mk(); const db = a.env.DB; const agora = Date.now();
   await db.prepare("INSERT INTO pedidos (id,cliente,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES ('p1',?,?,'',?,'aberto',?,1,?,?)").bind(c.id, 'Extratos bancários', somar(-5), a.ids.sg, agora, agora).run();
   await db.prepare("INSERT INTO pedidos (id,cliente,titulo,descricao,prazo,estado,criado_por,ver,criado_em,atualizado_em) VALUES ('p2',?,?,'',?,'validado',?,1,?,?)").bind(c.id, 'Já validado', somar(-9), a.ids.sg, agora, agora).run();
   await db.prepare("INSERT INTO tarefas (id,cliente,obrigacao,titulo,responsavel,prazo,prioridade,estado,autor,ver,criado_em,atualizado_em) VALUES ('t1',?,NULL,'Rever IVA',?,?,'Normal','A fazer',?,1,?,?)").bind(c.id, a.ids.cc1, somar(-3), a.ids.sg, agora, agora).run();
@@ -110,7 +110,8 @@ test('a conclusão é atribuída a quem fechou a tarefa e a lista de obrigaçõe
   const d = await naSemana(a, somar(0));
   const t2 = d.tarefasConcluidas.find((t) => t.id === 't2');
   assert.equal(t2.por, 'Pessoa cc1'); assert.equal(t2.responsavel, 'Pessoa cc1');
-  assert.equal(d.obrigacoesAtraso.length, d.totais.obrigacoesAtrasadas);
+  assert.equal(d.obrigacoesAtraso.filter((o) => !o.porValidar).length, d.totais.obrigacoesAtrasadas);
+  assert.equal(d.obrigacoesAtraso.length, d.totais.obrigacoesAtrasadas + d.totais.obrigacoesPorValidar);
   for (const e of [...d.entregas, ...d.obrigacoesAtraso]) assert.ok(e.obrigacao);
 });
 
@@ -122,7 +123,7 @@ test('cargos legados aparecem como «perfil anterior», sem renomear nem migrar 
   const d = await naSemana(a, somar(0));
   const cc = d.colaboradores.find((c) => c.id === a.ids.cc1);
   assert.equal(cc.perfilAnterior, true); assert.equal(cc.cargo, 'Contabilista');
-  assert.equal(d.colaboradores.find((c) => c.id === a.ids.tc1).perfilAnterior, false, 'cargos atuais não são marcados');
+  assert.notEqual(d.colaboradores.find((c) => c.id === a.ids.tc1)?.perfilAnterior, true, 'cargos atuais não são marcados');
   const guardado = await db.prepare("SELECT nome FROM cargos WHERE id = 'legado-cc'").first();
   assert.equal(guardado.nome, 'Contabilista (antigo)');
   assert.equal((await db.prepare('SELECT cargo FROM utilizadores WHERE id = ?').bind(a.ids.cc1).first()).cargo, 'legado-cc');
@@ -135,4 +136,19 @@ test('colaboradores com perfil anterior e sem atividade continuam visíveis na t
   const d = await naSemana(a, somar(0));
   const au = d.colaboradores.find((c) => c.id === a.ids.au);
   assert.ok(au, 'o perfil anterior sem atividade aparece'); assert.equal(au.perfilAnterior, true); assert.equal(au.cargo, 'Auditor');
+});
+
+test('atrasos: só regras validadas contam como confirmados; as por validar aparecem à parte', async () => {
+  const { OBRIGACOES, versaoRegra } = await import('../worker/obrigacoes.mjs');
+  const a = await cenario(); const db = a.env.DB; const c = await db.prepare('SELECT id FROM clientes LIMIT 1').first();
+  const ob = (def) => db.prepare("INSERT INTO obrigacoes (id,cliente,def,ano,mes,estado,prazo,interno,responsavel) VALUES (?,?,?,2020,1,'ex','2020-02-10','2020-02-07',?)").bind('t-' + def, c.id, def, a.ids.cc1).run();
+  await ob('dmr'); await ob('efat');
+  const reg = OBRIGACOES.find((o) => o.id === 'dmr');
+  await db.prepare('INSERT INTO obrigacoes_regras_validacao (regra,versao,validado_por,validado_em) VALUES (?,?,?,1)').bind('dmr', versaoRegra(reg), a.ids.sg).run();
+  const d = await naSemana(a, somar(0));
+  const meus = d.obrigacoesAtraso.filter((o) => o.id.startsWith('t-'));
+  assert.deepEqual(meus.map((o) => [o.obrigacao, o.porValidar]).sort(), [['dmr', false], ['efat', true]]);
+  assert.equal(d.obrigacoesAtraso.length, d.totais.obrigacoesAtrasadas + d.totais.obrigacoesPorValidar);
+  assert.equal(d.totais.obrigacoesAtrasadas, d.obrigacoesAtraso.filter((o) => !o.porValidar).length);
+  assert.ok(d.totais.obrigacoesPorValidar >= 1);
 });

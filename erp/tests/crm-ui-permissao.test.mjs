@@ -1,10 +1,10 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ambiente} from './_helpers.mjs';
+import {ambiente, ambienteLeads} from './_helpers.mjs';
 import {operar,listar,autorizado} from '../worker/leads.mjs';
 import {readFileSync} from 'node:fs';
 test('UI contract: effective lead edit permission follows grant, owner, revoke and admin',async()=>{
- const {env,ids}=await ambiente(),db=env.DB,s={id:ids.sg,perfil:'SG'},a={id:ids.af,perfil:'AF'},b={id:ids.cc1,perfil:'CC'};
+ const {env,ids}=await ambienteLeads(),db=env.DB,s={id:ids.sg,perfil:'SG'},a={id:ids.af,perfil:'AF'},b={id:ids.cc1,perfil:'CC'};
  const {lead}=await operar(db,s,{acao:'criar',lead:{nome:'QA',email:'qa@teste.pt'}});
  await operar(db,s,{acao:'atribuir',id:lead.id,versao:1,utilizador:a.id});
  assert.equal((await listar(db,a))[0].podeEditar,false);assert.equal(await autorizado(db,a),false);

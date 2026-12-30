@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, falha } from './_helpers.mjs';
+import { ambiente, ambienteLeads, falha } from './_helpers.mjs';
 import { operar } from '../worker/leads.mjs';
 test('configuração administrativa: consultar, conceder e revogar sem ampliar a carteira', async()=>{
- const {env,ids}=await ambiente(); const db=env.DB;
+ const {env,ids}=await ambienteLeads(); const db=env.DB;
  const sg={id:ids.sg,perfil:'SG'}, ad={id:ids.ad,perfil:'AD'}, a={id:ids.cc1,perfil:'CC'}, b={id:ids.cc2,perfil:'CC'};
  for(const perfil of ['AF','CC','TC','AU']) assert.equal(await falha(operar(db,{id:ids.af,perfil},{acao:'configuracao'})),403);
  const config=await operar(db,ad,{acao:'configuracao'});

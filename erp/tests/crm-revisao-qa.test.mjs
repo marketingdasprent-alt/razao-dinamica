@@ -1,13 +1,13 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ambiente,falha} from './_helpers.mjs';
+import {ambiente,ambienteLeads,falha} from './_helpers.mjs';
 import {operar,listar} from '../worker/leads.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,existsSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 test('CRM: assignment rejects unsupported/inactive; denied mutations leave free lead unchanged',async()=>{
- const {env,ids}=await ambiente(),db=env.DB,sg={id:ids.sg,perfil:'SG'};
+ const {env,ids}=await ambienteLeads(),db=env.DB,sg={id:ids.sg,perfil:'SG'};
  const {lead}=await operar(db,sg,{acao:'criar',lead:{nome:'QA',email:'qa@teste.pt'}});
  for(const id of [ids.tc1,ids.au]) assert.equal(await falha(operar(db,sg,{acao:'atribuir',id:lead.id,versao:1,utilizador:id})),422);
  await db.prepare('UPDATE utilizadores SET ativo=0 WHERE id=?').bind(ids.cc2).run();

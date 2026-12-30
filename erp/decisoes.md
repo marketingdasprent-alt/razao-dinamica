@@ -6,3 +6,7 @@
 2026-12-22 | Publicada a atualização do ERP. Manter IVA e acessos pendentes sem dados de origem confirmados. Não restaurar o projeto Supabase em hibernação sobre dados existentes.
 
 2026-12-22 | Tipo de acesso retirado da interface. Novos registos usam o valor interno da importação e a edição conserva o anterior.
+2026-12-28 | F3 mantém a chave pendente se envio e limpeza falharem. J03 grava as novas tentativas com a auditoria no mesmo lote.
+2026-12-29 | RD-UX-REFINEMENT-001 mantém filtros na apresentação e pagina cartões por coluna quando a altura disponível não chega.
+2026-12-29 | R11 | Testar a reimportação do CSV do Administrativo entre duas bases fictícias independentes, conferindo meses e responsáveis sem expor emails da equipa.
+2026-12-30 | Consolidar a partir de 787d287, preservar as duas series historicas 0025-0027 e a numeracao 0040, manter erp-sb e prototipos fora da entrega e integrar o site separadamente.

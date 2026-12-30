@@ -658,7 +658,7 @@
   .form-consent>span:not(.field-error){flex:1 1 0;min-width:0;}
   .form-consent>.field-error{flex:0 0 100%;}
   .form-privacy-note{margin:22px 0;color:#53616a;font-size:13px;line-height:1.55;}
-  .form-privacy-note a{color:var(--teal);text-decoration:underline;text-underline-offset:3px;}
+  .form-privacy-note a,.form-status a{color:var(--teal);text-decoration:underline;text-underline-offset:3px;}
   .form-submit{display:flex;margin-inline:auto;border:0;cursor:pointer;}
   .form-submit:disabled{cursor:wait;filter:saturate(.5);}
   .form-status{min-height:22px;margin-top:13px;font-size:13px;color:var(--teal);}

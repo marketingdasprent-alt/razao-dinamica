@@ -162,7 +162,7 @@ function Consent(){
 }
 
 function LeadForm(){
-  return <form className="contact-form reveal" id="leadForm" action="https://script.google.com/macros/s/AKfycbx9Gp6hVY8t9DinxcBK_f1SJ143np4Cx0aKlyzTPhe5AqXUJnulfKAYiSNbD7QvOOLo/exec" method="post">
+  return <form className="contact-form reveal" id="leadForm" method="post">
     <div className="form-grid">
       <label className="form-wide"><span>Nome completo *</span><input type="text" name="nome" autoComplete="name" required /></label>
       <label className="form-wide"><span>Empresa</span><input type="text" name="empresa" autoComplete="organization" /></label>
@@ -172,8 +172,8 @@ function LeadForm(){
       <label className="form-wide"><span>Mensagem / principal desafio</span><textarea name="mensagem" rows="5"></textarea></label>
       <label className="form-wide consent-field"><input type="checkbox" name="consentimento" value="Aceito" required /><span>Li e aceito que os meus dados sejam utilizados para responder a este pedido, nos termos da <a href="../privacidade.html">Política de Privacidade</a>.</span></label>
     </div>
-    <button className="btn-primary form-submit" type="submit">Solicitar contacto</button>
-    <p className="form-status" id="formStatus" role="status" aria-live="polite"></p>
+    <button className="btn-primary form-submit" type="submit" disabled>Solicitar contacto</button>
+    <p className="form-status" id="formStatus" role="status" aria-live="polite">Para enviar o pedido, ative o JavaScript ou escreva para <a href="mailto:geral@razaodinamica.pt">geral@razaodinamica.pt</a>.</p>
   </form>;
 }
 

@@ -45,6 +45,8 @@
   ]
 }
 </script>
+<!-- Sem JavaScript o formulário não envia: mostra-o com o email de contacto. -->
+<noscript><style>#leadForm.reveal{opacity:1;transform:none}</style></noscript>
 </head>
 <body id="top">
 
@@ -438,7 +440,7 @@
       </address>
       <p class="selected-location" id="selectedLocation" aria-live="polite"></p>
     </div>
-    <form class="contact-form reveal" id="leadForm" action="https://script.google.com/macros/s/AKfycbx9Gp6hVY8t9DinxcBK_f1SJ143np4Cx0aKlyzTPhe5AqXUJnulfKAYiSNbD7QvOOLo/exec" method="post">
+    <form class="contact-form reveal" id="leadForm" method="post">
       <div class="form-grid">
         <label><span>Nome *</span><input type="text" name="nome" autocomplete="given-name" required></label>
         <label><span>Apelido *</span><input type="text" name="apelido" autocomplete="family-name" required></label>
@@ -450,8 +452,8 @@
         <label class="form-wide form-consent"><input type="checkbox" name="consentimento" value="Aceito" required> <span>Li e aceito o tratamento dos meus dados nos termos da <a href="privacidade.html">Política de Privacidade</a>. *</span></label>
       </div>
       <p class="form-privacy-note">Os dados submetidos serão utilizados pela Razão Dinâmica para responder ao seu pedido, nos termos da nossa <a href="privacidade.html">Política de Privacidade</a>.</p>
-      <button class="btn-primary form-submit" type="submit">Enviar pedido <span class="go">→</span></button>
-      <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+      <button class="btn-primary form-submit" type="submit" disabled>Enviar pedido <span class="go">→</span></button>
+      <p class="form-status" id="formStatus" role="status" aria-live="polite">Para enviar o pedido, ative o JavaScript ou escreva para <a href="mailto:geral@razaodinamica.pt">geral@razaodinamica.pt</a>.</p>
     </form>
   </div>
 </section>

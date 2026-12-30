@@ -315,17 +315,21 @@ function crmDeviceType(){
     var serviceSelect = document.getElementById('serviceSelect');
     var previousFocus = null;
     var activeService = '';
-    var services = {
-      'Contabilidade': { number:'01', description:'Acompanhamos a organização contabilística da empresa e transformamos a informação financeira numa base clara para a gestão.', items:['Organização e acompanhamento contabilístico','Preparação de balancetes e demonstrações financeiras','Informação de apoio à gestão'] },
-      'Fiscalidade': { number:'02', description:'Apoiamos a empresa no acompanhamento fiscal e na organização das obrigações aplicáveis à sua atividade.', items:['Acompanhamento das obrigações fiscais','Organização da informação necessária','Esclarecimento de dúvidas fiscais correntes'] },
-      'Consultoria de gestão': { number:'03', description:'Analisamos a informação do negócio para apoiar decisões mais informadas e adequadas aos objetivos da empresa.', items:['Leitura de indicadores de gestão','Apoio à análise de decisões','Acompanhamento da evolução do negócio'] },
-      'Planeamento financeiro': { number:'04', description:'Ajudamos a organizar previsões e necessidades financeiras para dar maior clareza ao planeamento da empresa.', items:['Preparação de previsões financeiras','Acompanhamento de orçamento e tesouraria','Análise de necessidades de financiamento'] },
-      'Auditoria interna': { number:'05', description:'Realizamos uma leitura independente dos processos e controlos internos para ajudar a identificar riscos e oportunidades de melhoria.', items:['Revisão de processos internos','Análise de controlos e procedimentos','Identificação de áreas a acompanhar'] }
-    };
+    // Os textos vivem na secção "Desafios e soluções"; a janela lê-os dali para não haver duas cópias.
+    function serviceData(service){
+      var solutions = Array.prototype.slice.call(document.querySelectorAll('[data-solution]'));
+      var index = solutions.findIndex(function(item){ return item.getAttribute('data-solution') === service; });
+      if (index === -1) return null;
+      return {
+        number: String(index + 1).padStart(2, '0'),
+        description: solutions[index].querySelector('p').textContent,
+        items: Array.prototype.map.call(solutions[index].querySelectorAll('li'), function(item){ return item.textContent; })
+      };
+    }
 
     function focusable(){ return Array.prototype.slice.call(panel.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')); }
     function openModal(service, trigger){
-      var data = services[service];
+      var data = serviceData(service);
       if (!data) return;
       activeService = service;
       previousFocus = trigger || document.activeElement;
@@ -347,11 +351,6 @@ function crmDeviceType(){
     }
 
     document.querySelectorAll('[data-service-detail]').forEach(function(trigger){
-      if (trigger.matches('.solution-card')) {
-        trigger.removeAttribute('role');
-        trigger.removeAttribute('tabindex');
-        trigger.removeAttribute('aria-label');
-      }
       trigger.addEventListener('click', function(event){
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -455,73 +454,36 @@ function crmDeviceType(){
     });
   })();
 
-  // Circular service navigation: one active card, flanked by its real neighbours.
+  // Challenge selector: one solution open at a time, always one open when shown side by side.
   (function(){
-    var track = document.querySelector('.solutions-track');
-    var previous = document.querySelector('.solution-prev');
-    var next = document.querySelector('.solution-next');
-    var count = document.querySelector('.solution-count');
-    if (!track) return;
-    var cards = Array.prototype.slice.call(track.querySelectorAll('.solution-card'));
-    var activeIndex = 0;
-    var pointerStartX = null;
-    var transition = null;
-
-    function circular(index){
-      return (index + cards.length) % cards.length;
-    }
-
-    function render(direction){
-      var visible = [circular(activeIndex - 1), activeIndex, circular(activeIndex + 1)];
-      cards.forEach(function(card, index){
-        var position = visible.indexOf(index);
-        var isVisible = position !== -1;
-        var isActive = index === activeIndex;
-        card.classList.toggle('is-visible', isVisible);
-        card.classList.toggle('is-active', isActive);
-        card.style.order = isVisible ? String(position + 1) : '';
-        card.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
-        card.setAttribute('data-carousel-index', String(index));
+    var toggles = Array.prototype.slice.call(document.querySelectorAll('.challenge-toggle'));
+    if (!toggles.length) return;
+    var sideBySide = window.matchMedia('(min-width:861px)');
+    function open(selected){
+      toggles.forEach(function(toggle){
+        var isOpen = toggle === selected;
+        toggle.setAttribute('aria-expanded', String(isOpen));
+        document.getElementById(toggle.getAttribute('aria-controls')).hidden = !isOpen;
       });
-      if (count) count.textContent = String(activeIndex + 1).padStart(2, '0') + ' / ' + String(cards.length).padStart(2, '0');
-      if (transition) transition.cancel();
-      if (direction && track.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        transition = track.animate([
-          { opacity:.72, transform:'translateX(' + (direction > 0 ? '12px' : '-12px') + ')' },
-          { opacity:1, transform:'translateX(0)' }
-        ], { duration:240, easing:'cubic-bezier(.2,.7,.2,1)' });
-      }
     }
-
-    function move(direction){
-      activeIndex = circular(activeIndex + direction);
-      render(direction);
-    }
-    if (previous) previous.addEventListener('click', function(){ move(-1); });
-    if (next) next.addEventListener('click', function(){ move(1); });
-    cards.forEach(function(card, index){
-      card.addEventListener('click', function(event){
-        if (event.target.closest('a')) return;
-        if (index === circular(activeIndex - 1)) move(-1);
-        else if (index === circular(activeIndex + 1)) move(1);
+    toggles.forEach(function(toggle){
+      toggle.addEventListener('click', function(){
+        var wasOpen = toggle.getAttribute('aria-expanded') === 'true';
+        if (wasOpen && sideBySide.matches) return;
+        // Mantém o desafio tocado no mesmo sítio do ecrã, sem o ajuste automático de scroll do browser.
+        var root = document.documentElement;
+        var top = toggle.getBoundingClientRect().top;
+        root.style.overflowAnchor = 'none';
+        open(wasOpen ? null : toggle);
+        window.scrollBy({ top: toggle.getBoundingClientRect().top - top, behavior:'instant' });
+        window.requestAnimationFrame(function(){
+          window.requestAnimationFrame(function(){ root.style.overflowAnchor = ''; });
+        });
       });
     });
-    track.addEventListener('keydown', function(event){
-      if (event.key === 'ArrowRight') { event.preventDefault(); move(1); }
-      if (event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
-      if (event.key === 'Home') { event.preventDefault(); activeIndex = 0; render(0); }
-      if (event.key === 'End') { event.preventDefault(); activeIndex = cards.length - 1; render(0); }
+    sideBySide.addEventListener('change', function(){
+      if (sideBySide.matches && !toggles.some(function(toggle){ return toggle.getAttribute('aria-expanded') === 'true'; })) open(toggles[0]);
     });
-    track.addEventListener('pointerdown', function(event){ pointerStartX = event.clientX; }, { passive:true });
-    track.addEventListener('pointerup', function(event){
-      if (pointerStartX === null) return;
-      var distance = event.clientX - pointerStartX;
-      pointerStartX = null;
-      if (Math.abs(distance) > 45) move(distance < 0 ? 1 : -1);
-    }, { passive:true });
-    track.addEventListener('pointercancel', function(){ pointerStartX = null; });
-    window.addEventListener('resize', function(){ render(0); });
-    render(0);
   })();
 
   // Preserve the selected office as simple page state for the contact conversation.

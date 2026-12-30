@@ -45,8 +45,8 @@
   ]
 }
 </script>
-<!-- Sem JavaScript o formulário não envia: mostra-o com o email de contacto. -->
-<noscript><style>#leadForm.reveal{opacity:1;transform:none}</style></noscript>
+<!-- Sem JavaScript: mostra o formulário com o email de contacto e abre as soluções de todos os desafios. -->
+<noscript><style>#leadForm.reveal{opacity:1;transform:none}#desafio .challenge-list,#desafio .challenge-item,#desafio .challenge-panel{display:block}#desafio .challenge-item{margin-bottom:18px}#desafio .challenge-toggle::after{display:none}</style></noscript>
 </head>
 <body id="top">
 
@@ -180,56 +180,112 @@
         <div class="arrow" style="text-align:right;">→</div>
       </a>
     </div>
-
-    <div class="solutions-explorer reveal" aria-labelledby="solutions-title">
-      <div class="solutions-bar">
-        <div><div class="section-tag">Explorar soluções</div><h3 id="solutions-title">Escolha a frente que precisa de clareza.</h3></div>
-        <div class="solutions-controls"><span class="solution-count mono" aria-live="polite">01 / 05</span><button type="button" class="solution-prev" aria-label="Serviço anterior">←</button><button type="button" class="solution-next" aria-label="Serviço seguinte">→</button></div>
-      </div>
-      <div class="solutions-track" tabindex="0" aria-label="Soluções da Razão Dinâmica">
-        <article class="solution-card" tabindex="0" role="button" data-service-detail="Contabilidade" aria-label="Conhecer o serviço de Contabilidade"><div class="solution-image"><img src="assets/images/banner-explorar-01-1280.webp" srcset="assets/images/banner-explorar-01-640.webp 640w, assets/images/banner-explorar-01-1280.webp 1280w" sizes="(max-width:540px) calc(100vw - 52px), 380px" width="1280" height="720" alt="" loading="lazy" decoding="async"><span class="visual-label mono">CONTABILIDADE / RAZÃO</span><span class="solution-index mono">01</span></div><div class="solution-body"><span class="solution-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 5h20v22H6zM10 11h12M10 16h12M10 21h7"/></svg></span><h4>Contabilidade</h4><p>Escrituração, balancetes e demonstrações financeiras organizadas para apoiar decisões.</p><a href="#servico-modal" data-service-detail="Contabilidade" aria-label="Conhecer serviço de Contabilidade">Conhecer serviço →</a></div></article>
-        <article class="solution-card" tabindex="0" role="button" data-service-detail="Fiscalidade" aria-label="Conhecer o serviço de Fiscalidade"><div class="solution-image"><img src="assets/images/banner-explorar-02-1280.webp" srcset="assets/images/banner-explorar-02-640.webp 640w, assets/images/banner-explorar-02-1280.webp 1280w" sizes="(max-width:540px) calc(100vw - 52px), 380px" width="1280" height="720" alt="" loading="lazy" decoding="async"><span class="visual-label mono">FISCALIDADE / CONFORMIDADE</span><span class="solution-index mono">02</span></div><div class="solution-body"><span class="solution-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 4h16v24H8zM12 10h8M12 15h8M12 20h5M21 22l2 2 4-5"/></svg></span><h4>Fiscalidade</h4><p>Obrigações declarativas, planeamento e acompanhamento fiscal com critério.</p><a href="#servico-modal" data-service-detail="Fiscalidade" aria-label="Conhecer serviço de Fiscalidade">Conhecer serviço →</a></div></article>
-        <article class="solution-card" tabindex="0" role="button" data-service-detail="Consultoria de gestão" aria-label="Conhecer o serviço de Consultoria de gestão"><div class="solution-image"><img src="assets/images/banner-explorar-03-1280.webp" srcset="assets/images/banner-explorar-03-640.webp 640w, assets/images/banner-explorar-03-1280.webp 1280w" sizes="(max-width:540px) calc(100vw - 52px), 380px" width="1280" height="720" alt="" loading="lazy" decoding="async"><span class="visual-label mono">GESTÃO / ESTRATÉGIA</span><span class="solution-index mono">03</span></div><div class="solution-body"><span class="solution-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25l7-8 5 4 10-13M20 8h7v7"/></svg></span><h4>Consultoria de gestão</h4><p>Indicadores transformados em leitura de negócio e apoio à decisão.</p><a href="#servico-modal" data-service-detail="Consultoria de gestão" aria-label="Conhecer serviço de Consultoria de gestão">Conhecer serviço →</a></div></article>
-        <article class="solution-card" tabindex="0" role="button" data-service-detail="Planeamento financeiro" aria-label="Conhecer o serviço de Planeamento financeiro"><div class="solution-image"><img src="assets/images/banner-explorar-04-1280.webp" srcset="assets/images/banner-explorar-04-640.webp 640w, assets/images/banner-explorar-04-1280.webp 1280w" sizes="(max-width:540px) calc(100vw - 52px), 380px" width="1280" height="720" alt="" loading="lazy" decoding="async"><span class="visual-label mono">PLANEAMENTO / PROJEÇÃO</span><span class="solution-index mono">04</span></div><div class="solution-body"><span class="solution-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25V15M12 25V9M19 25V13M26 25V5M3 27h26"/></svg></span><h4>Planeamento financeiro</h4><p>Projeções, orçamento e estrutura financeira alinhados com os objetivos da empresa.</p><a href="#servico-modal" data-service-detail="Planeamento financeiro" aria-label="Conhecer serviço de Planeamento financeiro">Conhecer serviço →</a></div></article>
-        <article class="solution-card" tabindex="0" role="button" data-service-detail="Auditoria interna" aria-label="Conhecer o serviço de Auditoria interna"><div class="solution-image"><img src="assets/images/banner-explorar-05-1280.webp" srcset="assets/images/banner-explorar-05-640.webp 640w, assets/images/banner-explorar-05-1280.webp 1280w" sizes="(max-width:540px) calc(100vw - 52px), 380px" width="1280" height="720" alt="" loading="lazy" decoding="async"><span class="visual-label mono">AUDITORIA / CONTROLO</span><span class="solution-index mono">05</span></div><div class="solution-body"><span class="solution-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7M10 14l3 3 5-6"/></svg></span><h4>Auditoria interna</h4><p>Uma leitura independente dos processos e controlos para antecipar riscos.</p><a href="#servico-modal" data-service-detail="Auditoria interna" aria-label="Conhecer serviço de Auditoria interna">Conhecer serviço →</a></div></article>
-      </div>
-    </div>
   </div>
 </section>
 
 <section class="section" id="desafio">
   <div class="wrap">
     <div class="compact-section-head reveal">
-      <div class="section-tag">Desafios</div>
+      <div class="section-tag">Desafios e soluções</div>
       <h2 class="section-title">Qual é o desafio do seu negócio hoje?</h2>
     </div>
 
-    <div class="challenge-grid">
-      <a href="#contacto" class="challenge-card reveal" data-service="Contabilidade">
-        <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 4h18v24H7zM11 10h10M11 15h10M11 20h7"/></svg></span>
-        <span class="challenge-q">Quero organizar a minha contabilidade.</span>
-        <span class="challenge-a">Contabilidade <span class="arrow">→</span></span>
-      </a>
-      <a href="#contacto" class="challenge-card reveal" data-service="Fiscalidade">
-        <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 5h16v22H8zM12 11h8M12 16h8M12 21h5M22 23l2 2 4-5"/></svg></span>
-        <span class="challenge-q">Quero reduzir os riscos fiscais da empresa.</span>
-        <span class="challenge-a">Fiscalidade <span class="arrow">→</span></span>
-      </a>
-      <a href="#contacto" class="challenge-card reveal" data-service="Planeamento financeiro">
-        <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25V15M12 25V9M19 25V13M26 25V5M3 27h26"/></svg></span>
-        <span class="challenge-q">Preciso de mais controlo sobre as minhas finanças.</span>
-        <span class="challenge-a">Planeamento financeiro <span class="arrow">→</span></span>
-      </a>
-      <a href="#contacto" class="challenge-card reveal" data-service="Consultoria de gestão">
-        <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25l7-8 5 4 10-13M20 8h7v7"/></svg></span>
-        <span class="challenge-q">Quero melhorar a gestão do meu negócio.</span>
-        <span class="challenge-a">Consultoria de gestão <span class="arrow">→</span></span>
-      </a>
-      <a href="#contacto" class="challenge-card reveal" data-service="Auditoria interna">
-        <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7M10 14l3 3 5-6"/></svg></span>
-        <span class="challenge-q">Preciso de uma análise independente aos processos.</span>
-        <span class="challenge-a">Auditoria interna <span class="arrow">→</span></span>
-      </a>
+    <div class="challenge-list">
+      <div class="challenge-item">
+        <h3><button class="challenge-toggle" type="button" id="challenge-toggle-01" aria-expanded="true" aria-controls="challenge-panel-01">
+          <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 4h18v24H7zM11 10h10M11 15h10M11 20h7"/></svg></span>
+          <span><span class="challenge-q">Quero organizar a minha contabilidade.</span><span class="challenge-service">Contabilidade</span></span>
+        </button></h3>
+        <div class="challenge-panel" id="challenge-panel-01" role="region" aria-labelledby="challenge-toggle-01" data-solution="Contabilidade">
+          <img src="assets/images/banner-explorar-01-1280.webp" srcset="assets/images/banner-explorar-01-640.webp 640w, assets/images/banner-explorar-01-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 44px), 620px" width="1280" height="720" alt="" loading="lazy" decoding="async">
+          <div class="challenge-solution">
+            <h4>Contabilidade</h4>
+            <p>Acompanhamos a organização contabilística da empresa e transformamos a informação financeira numa base clara para a gestão.</p>
+            <ul>
+              <li>Organização e acompanhamento contabilístico</li>
+              <li>Preparação de balancetes e demonstrações financeiras</li>
+              <li>Informação de apoio à gestão</li>
+            </ul>
+            <a class="btn-primary" href="#contacto" data-service="Contabilidade">Falar sobre este serviço <span class="go">→</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="challenge-item">
+        <h3><button class="challenge-toggle" type="button" id="challenge-toggle-02" aria-expanded="false" aria-controls="challenge-panel-02">
+          <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 5h16v22H8zM12 11h8M12 16h8M12 21h5M22 23l2 2 4-5"/></svg></span>
+          <span><span class="challenge-q">Quero reduzir os riscos fiscais da empresa.</span><span class="challenge-service">Fiscalidade</span></span>
+        </button></h3>
+        <div class="challenge-panel" id="challenge-panel-02" role="region" aria-labelledby="challenge-toggle-02" data-solution="Fiscalidade" hidden>
+          <img src="assets/images/banner-explorar-02-1280.webp" srcset="assets/images/banner-explorar-02-640.webp 640w, assets/images/banner-explorar-02-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 44px), 620px" width="1280" height="720" alt="" loading="lazy" decoding="async">
+          <div class="challenge-solution">
+            <h4>Fiscalidade</h4>
+            <p>Apoiamos a empresa no acompanhamento fiscal e na organização das obrigações aplicáveis à sua atividade.</p>
+            <ul>
+              <li>Acompanhamento das obrigações fiscais</li>
+              <li>Organização da informação necessária</li>
+              <li>Esclarecimento de dúvidas fiscais correntes</li>
+            </ul>
+            <a class="btn-primary" href="#contacto" data-service="Fiscalidade">Falar sobre este serviço <span class="go">→</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="challenge-item">
+        <h3><button class="challenge-toggle" type="button" id="challenge-toggle-03" aria-expanded="false" aria-controls="challenge-panel-03">
+          <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25l7-8 5 4 10-13M20 8h7v7"/></svg></span>
+          <span><span class="challenge-q">Quero melhorar a gestão do meu negócio.</span><span class="challenge-service">Consultoria de gestão</span></span>
+        </button></h3>
+        <div class="challenge-panel" id="challenge-panel-03" role="region" aria-labelledby="challenge-toggle-03" data-solution="Consultoria de gestão" hidden>
+          <img src="assets/images/banner-explorar-03-1280.webp" srcset="assets/images/banner-explorar-03-640.webp 640w, assets/images/banner-explorar-03-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 44px), 620px" width="1280" height="720" alt="" loading="lazy" decoding="async">
+          <div class="challenge-solution">
+            <h4>Consultoria de gestão</h4>
+            <p>Analisamos a informação do negócio para apoiar decisões mais informadas e adequadas aos objetivos da empresa.</p>
+            <ul>
+              <li>Leitura de indicadores de gestão</li>
+              <li>Apoio à análise de decisões</li>
+              <li>Acompanhamento da evolução do negócio</li>
+            </ul>
+            <a class="btn-primary" href="#contacto" data-service="Consultoria de gestão">Falar sobre este serviço <span class="go">→</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="challenge-item">
+        <h3><button class="challenge-toggle" type="button" id="challenge-toggle-04" aria-expanded="false" aria-controls="challenge-panel-04">
+          <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 25V15M12 25V9M19 25V13M26 25V5M3 27h26"/></svg></span>
+          <span><span class="challenge-q">Preciso de mais controlo sobre as minhas finanças.</span><span class="challenge-service">Planeamento financeiro</span></span>
+        </button></h3>
+        <div class="challenge-panel" id="challenge-panel-04" role="region" aria-labelledby="challenge-toggle-04" data-solution="Planeamento financeiro" hidden>
+          <img src="assets/images/banner-explorar-04-1280.webp" srcset="assets/images/banner-explorar-04-640.webp 640w, assets/images/banner-explorar-04-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 44px), 620px" width="1280" height="720" alt="" loading="lazy" decoding="async">
+          <div class="challenge-solution">
+            <h4>Planeamento financeiro</h4>
+            <p>Ajudamos a organizar previsões e necessidades financeiras para dar maior clareza ao planeamento da empresa.</p>
+            <ul>
+              <li>Preparação de previsões financeiras</li>
+              <li>Acompanhamento de orçamento e tesouraria</li>
+              <li>Análise de necessidades de financiamento</li>
+            </ul>
+            <a class="btn-primary" href="#contacto" data-service="Planeamento financeiro">Falar sobre este serviço <span class="go">→</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="challenge-item">
+        <h3><button class="challenge-toggle" type="button" id="challenge-toggle-05" aria-expanded="false" aria-controls="challenge-panel-05">
+          <span class="challenge-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="8"/><path d="m20 20 7 7M10 14l3 3 5-6"/></svg></span>
+          <span><span class="challenge-q">Preciso de uma análise independente aos processos.</span><span class="challenge-service">Auditoria interna</span></span>
+        </button></h3>
+        <div class="challenge-panel" id="challenge-panel-05" role="region" aria-labelledby="challenge-toggle-05" data-solution="Auditoria interna" hidden>
+          <img src="assets/images/banner-explorar-05-1280.webp" srcset="assets/images/banner-explorar-05-640.webp 640w, assets/images/banner-explorar-05-1280.webp 1280w" sizes="(max-width:860px) calc(100vw - 44px), 620px" width="1280" height="720" alt="" loading="lazy" decoding="async">
+          <div class="challenge-solution">
+            <h4>Auditoria interna</h4>
+            <p>Realizamos uma leitura independente dos processos e controlos internos para ajudar a identificar riscos e oportunidades de melhoria.</p>
+            <ul>
+              <li>Revisão de processos internos</li>
+              <li>Análise de controlos e procedimentos</li>
+              <li>Identificação de áreas a acompanhar</li>
+            </ul>
+            <a class="btn-primary" href="#contacto" data-service="Auditoria interna">Falar sobre este serviço <span class="go">→</span></a>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

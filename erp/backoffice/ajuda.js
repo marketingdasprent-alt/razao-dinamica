@@ -12,7 +12,8 @@
     's11-tarefas-lista': 'Consulte as tarefas, filtre o que procura e abra uma tarefa para trabalhar nela.',
     's12-tarefas-kanban': 'As colunas mostram a fase de cada tarefa. Abra uma tarefa para consultar ou atualizar o trabalho.',
     's13-detalhe-tarefa': 'Confira o responsável e o prazo, atualize o estado e registe o tempo efetivamente trabalhado.',
-    's17-documentos': 'Procure documentos por cliente. Confira o ficheiro e o cliente antes de registar um documento.',
+    's17-documentos': 'Aqui vê os ficheiros guardados por cliente, ano e pasta. Escolha o ano e, se precisar, o cliente, o mês, a obrigação ou a pasta. Só aparecem clientes com documentos no período escolhido; a falta de documentos não significa falta de obrigações. Os pedidos ainda por responder estão em Pedidos de documentos.',
+    'acompanhamento-producao': 'Resumo só de leitura do que o gabinete fez. Use «Semana anterior» e «Semana seguinte» para mudar o período; os valores «em atraso» são sempre os de hoje. Abra um cartão para ver a lista que gerou o número. Os movimentos recentes mostram trabalho feito, não entradas e saídas de sessão.',
     's18-pedidos-documentos': 'Consulte o que foi pedido a cada cliente, o prazo e as respostas recebidas.',
     's19-registo-horas': 'Consulte o tempo por pessoa, cliente e período. O cronómetro conta apenas o contexto ativo; os outros ficam em pausa. A lista Tarefa mostra as suas tarefas gravadas e ainda abertas. Uma obrigação usa o cliente e a atividade pelo botão Cronometrar; não aparece como uma tarefa separada.',
     's07-cofre-acessos': 'Procure o acesso do cliente. A revelação de uma credencial depende das suas permissões e fica registada.',
@@ -77,8 +78,10 @@
     });
     const h1 = area.querySelector('#ptitle');
     if (h1 && !area.querySelector('[data-action="painel-ajuda"], [data-action="posto-ajuda"]')) {
-      const b = doc.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm ajuda-painel';
-      b.dataset.action = 'painel-ajuda'; b.textContent = 'Como funciona';
+      // RD-UX-03: mesmo componente da aplicação (um ícone, um texto, altura única).
+      const b = doc.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm rd-help-action ajuda-painel';
+      b.dataset.action = 'painel-ajuda'; b.setAttribute('aria-haspopup', 'dialog');
+      b.innerHTML = '<svg class="i" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>Como funciona</span>';
       const cab = h1.closest('.page-head,.dash-head,.fc-head,.cl-head,.map-head');
       let alvo = cab?.querySelector('.actions,.od-acoes,.fc-actions,.cl-head-act');
       if (!alvo && cab) { alvo = doc.createElement('div'); alvo.className = 'cl-head-act'; cab.append(alvo); }
